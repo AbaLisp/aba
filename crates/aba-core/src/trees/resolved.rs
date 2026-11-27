@@ -42,6 +42,7 @@ pub enum Op {
     Len,
     Get,
     Panic,
+    CBitFieldRange,
     GenLock,
     /// A number, an enum's number or a char's code point as the number
     /// type its `Result` holds: `(u8 300)`, `(i64 Direction/West)`.

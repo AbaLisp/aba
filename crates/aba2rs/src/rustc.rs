@@ -40,6 +40,7 @@ pub enum Make {
     /// Nothing to run: the program is only checked.
     Check,
     Program,
+    CLibrary,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -242,7 +243,11 @@ impl Rustc {
     ) -> io::Result<Built> {
         let linked = self.cargo(rust, named, needs_lockfile, work_folder, options, false)?;
         // Cargo checks local crate changes and the saved resolution on each build.
-        let cache_program = linked.is_none();
+        let libraries: Vec<_> = rust
+            .lines()
+            .filter_map(|line| line.strip_prefix(externs::LINK_LIBRARY))
+            .collect();
+        let cache_program = linked.is_none() && libraries.is_empty() && make != Make::CLibrary;
         let keyed = format!("{rust}\n// runtime {}\n", runtime::version());
         match make {
             _ if !cache_program => {}
@@ -253,6 +258,7 @@ impl Rustc {
                     return Ok(Built::Program(program));
                 }
             }
+            Make::CLibrary => {}
         }
         let runtime = self.runtime(work_folder)?;
         let source = work_folder.join("program.rs");
@@ -262,7 +268,14 @@ impl Rustc {
             .lines()
             .filter_map(|line| line.strip_prefix(externs::LINK_FOLDER))
             .collect();
-        let refusals = self.run(&source, &output, make, &runtime, &folders, linked.as_ref())?;
+        let refusals = self.run(
+            &source,
+            &output,
+            make,
+            &runtime,
+            (&folders, &libraries),
+            linked.as_ref(),
+        )?;
         if !refusals.is_empty() {
             return Ok(Built::Refused(refusals));
         }
@@ -279,6 +292,7 @@ impl Rustc {
                     .flatten();
                 Built::Program(kept.unwrap_or(output))
             }
+            Make::CLibrary => Built::Program(output),
         })
     }
 
@@ -366,7 +380,7 @@ impl Rustc {
         output: &Path,
         make: Make,
         runtime: &Path,
-        folders: &[&str],
+        (folders, libraries): (&[&str], &[&str]),
         linked: Option<&crates::Linked>,
     ) -> io::Result<Vec<Refusal>> {
         let mut crate_args: Vec<std::ffi::OsString> = Vec::new();
@@ -391,9 +405,13 @@ impl Rustc {
         let _turn = RustcTurn::take();
         let emit = match make {
             Make::Check => "--emit=metadata",
-            Make::Program => "--emit=link",
+            Make::Program | Make::CLibrary => "--emit=link",
         };
-        let ran = Command::new(&self.path)
+        let mut command = Command::new(&self.path);
+        if make == Make::CLibrary {
+            command.args(["--crate-type", "cdylib"]);
+        }
+        let ran = command
             .args([
                 "--edition",
                 "2021",
@@ -413,6 +431,11 @@ impl Rustc {
                     format!("link-arg=-Wl,-rpath,{folder}"),
                 ]
             }))
+            .args(
+                libraries
+                    .iter()
+                    .flat_map(|path| ["-C".to_owned(), format!("link-arg={path}")]),
+            )
             // rustc walks a form nested deep with a stack as deep.
             .env("RUST_MIN_STACK", RUSTC_STACK_BYTES.to_string())
             .arg(emit)

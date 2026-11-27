@@ -268,6 +268,18 @@ impl Checker {
                 };
                 Ok(typed(ty, used))
             }
+            Found::Global { key, .. }
+                if self
+                    .contracts
+                    .get(&key)
+                    .is_some_and(|contract| contract.unsafe_call) =>
+            {
+                Err(
+                    Diagnostic::error(Code::BadForm, format!("`{name}` is unsafe"))
+                        .at(span)
+                        .help(format!("call it explicitly: (unsafe ({name} ...))")),
+                )
+            }
             Found::Global { key, slot, ty, .. } => {
                 let giving = use_ == Use::Move && !ty.is_copy();
                 let takes = giving;
@@ -452,6 +464,18 @@ impl Checker {
                     let Some((index, field_ty)) = self.field_of(def, field) else {
                         return Err(self.unknown_field(def, field, key.span));
                     };
+                    if self
+                        .types
+                        .borrow()
+                        .c_layout(def)
+                        .and_then(|layout| layout.bit_fields.get(index))
+                        .is_some_and(Option::is_some)
+                    {
+                        return Err(error(
+                            "a C bit-field needs a checked write",
+                            "change the field with put!",
+                        ));
+                    }
                     steps.push(RefStep::Field(index as u32));
                     ty = field_ty;
                 }

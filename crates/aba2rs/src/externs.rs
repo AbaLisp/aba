@@ -2,7 +2,7 @@
 //! becomes a declaration and a Rust function that crosses each value; an
 //! `(extern "C")` struct gets a `#[repr(C)]` twin.
 
-use aba_core::types::{CStruct, CType, FnType, Link, Mode, Type};
+use aba_core::types::{CCallbackContext, CStruct, CType, FnType, Link, Mode, Type};
 
 use crate::names;
 use crate::printer::{self, Unnamed};
@@ -11,6 +11,7 @@ use crate::shape;
 /// What starts a line of the Rust that names a folder a library is in.
 /// rustc is told to look there.
 pub const LINK_FOLDER: &str = "// aba links from: ";
+pub const LINK_LIBRARY: &str = "// aba links library: ";
 
 fn twin_name(name: &str) -> String {
     format!("C_{}", names::type_ident(name))
@@ -37,12 +38,21 @@ pub fn c_type_text(c: &CType) -> String {
         CType::Ptr => "*mut std::ffi::c_void".to_string(),
         CType::Bytes => "*mut u8".to_string(),
         CType::Void => "()".to_string(),
+        CType::Callback { params, ret, .. } => format!(
+            "unsafe extern \"C\" fn({}) -> {}",
+            params
+                .iter()
+                .map(c_type_text)
+                .collect::<Vec<_>>()
+                .join(", "),
+            c_type_text(ret)
+        ),
         CType::Struct(layout) => twin_name(&layout.name),
         CType::Array(item, length) => format!("[{}; {length}]", c_type_text(item)),
     }
 }
 
-fn to_c(c: &CType, value: &str) -> String {
+pub(crate) fn to_c(c: &CType, value: &str) -> String {
     match c {
         CType::Bool => format!("u8::from({value})"),
         CType::Char => format!("u32::from({value})"),
@@ -60,7 +70,7 @@ fn to_c(c: &CType, value: &str) -> String {
     }
 }
 
-fn from_c(c: &CType, value: &str) -> String {
+pub(crate) fn from_c(c: &CType, value: &str) -> String {
     match c {
         CType::Bool => format!("({value} != 0)"),
         CType::Char => format!("rt::c_char_of({value})"),
@@ -91,6 +101,8 @@ fn linked_name(library: Option<&str>) -> Option<String> {
 pub fn c_function_text(rust_name: &str, link: &Link, function: &FnType) -> String {
     let Link::C {
         library,
+        header_library,
+        native_shim,
         symbol,
         params,
         ret,
@@ -101,12 +113,17 @@ pub fn c_function_text(rust_name: &str, link: &Link, function: &FnType) -> Strin
         return String::new();
     };
     let declared = format!("c_{rust_name}");
+    let shim_link = native_shim
+        .as_ref()
+        .map_or_else(String::new, |path| format!("{LINK_LIBRARY}{path}\n"));
     let fixed = variadic.unwrap_or(params.len()).min(params.len());
     let mut c_parameters: Vec<String> = Vec::with_capacity(params.len() + 1);
     let mut parameters: Vec<String> = Vec::with_capacity(params.len() + 1);
     let mut before: Vec<String> = Vec::new();
     let mut given: Vec<String> = Vec::with_capacity(params.len());
     let mut after: Vec<String> = Vec::new();
+    let mut callbacks = Vec::new();
+    let mut context_argument = None;
     for (index, (c, parameter)) in params.iter().zip(&function.params).enumerate() {
         let name = format!("a{index}");
         let written = printer::parameter_text(parameter, Unnamed::Elided);
@@ -127,6 +144,25 @@ pub fn c_function_text(rust_name: &str, link: &Link, function: &FnType) -> Strin
             false => name.clone(),
         };
         match (c, changes) {
+            (
+                CType::Callback {
+                    params,
+                    ret,
+                    context,
+                },
+                _,
+            ) => {
+                let Type::Function(callback) = &parameter.ty else {
+                    unreachable!("callback ABI parameters have Aba function types");
+                };
+                before.push(callback_text(
+                    index, params, ret, *context, callback, &written,
+                ));
+                callbacks.push(index);
+                if let Some(context) = context {
+                    context_argument = Some((context.argument, format!("state_pointer_{index}")));
+                }
+            }
             (CType::Str, _) => {
                 before.push(format!("let {crossing}_text = rt::c_string(&{name});"));
                 before.push(format!("let {crossing} = {crossing}_text.as_ptr();"));
@@ -166,6 +202,10 @@ pub fn c_function_text(rust_name: &str, link: &Link, function: &FnType) -> Strin
             c_parameters.push(format!("p{index}: {c_parameter}"));
         }
     }
+    if let Some((index, pointer)) = context_argument {
+        given.insert(index, pointer);
+        c_parameters.insert(index, format!("context: {}", c_type_text(&CType::Ptr)));
+    }
     if variadic.is_some() {
         c_parameters.push("...".to_string());
     }
@@ -179,15 +219,21 @@ pub fn c_function_text(rust_name: &str, link: &Link, function: &FnType) -> Strin
         Some((folder, _)) if !folder.is_empty() => format!("{LINK_FOLDER}{folder}\n"),
         _ => String::new(),
     };
-    let link_line = match linked_name(library.as_deref()) {
-        Some(name) => format!("{folder_line}#[link(name = {name:?})]\n"),
-        None => String::new(),
+    let link_line = match (header_library, library.as_deref()) {
+        (true, Some(path)) => format!("{folder_line}{shim_link}{LINK_LIBRARY}{path}\n"),
+        _ => match linked_name(library.as_deref()) {
+            Some(name) => format!("{folder_line}#[link(name = {name:?})]\n"),
+            None => String::new(),
+        },
     };
     let result = match shape::normal(&function.ret) {
         Type::Nil => String::new(),
         other => format!(" -> {}", printer::type_text(&other, Unnamed::Result)),
     };
     let call = format!("function({})", given.join(", "));
+    let call = callbacks.into_iter().rev().fold(call, |call, index| {
+        format!("rt::with_c_callback(&CALLBACK_{index}, state_pointer_{index}, || {{ {call} }})")
+    });
     let called = match blocking {
         true => format!(
             "let called = rt::Unshared(move || unsafe {{ {call} }});\n    let result = rt::blocking(called);"
@@ -218,6 +264,61 @@ pub fn c_function_text(rust_name: &str, link: &Link, function: &FnType) -> Strin
         before.join("\n    "),
         after.join("\n    "),
         from_c(ret, "result")
+    )
+}
+
+/// The trampoline pairs a C ABI function with the Aba value lent for this call.
+/// Its slot is private to this trampoline and contains a pointer to the matching
+/// RefCell only on the calling thread until the raw C call returns.
+fn callback_text(
+    index: usize,
+    params: &[CType],
+    ret: &CType,
+    context: Option<CCallbackContext>,
+    callback: &FnType,
+    written: &str,
+) -> String {
+    let context_index = context.map(|context| context.parameter);
+    let mut arguments = callback.params.iter();
+    let mut given = Vec::new();
+    let mut c_parameters = Vec::with_capacity(params.len());
+    for (position, c) in params.iter().enumerate() {
+        let name = format!("p{position}");
+        c_parameters.push(format!("{name}: {}", c_type_text(c)));
+        if Some(position) == context_index {
+            continue;
+        }
+        let parameter = arguments.next().expect("the callback has the checked ABI");
+        let value = from_c(c, &name);
+        given.push(if !shape::is_plain_copy(&shape::normal(&parameter.ty)) {
+            format!("&{value}")
+        } else {
+            value
+        });
+    }
+    let c_parameters = c_parameters.join(", ");
+    let c_result = c_type_text(ret);
+    let invoke = format!("(body)({})", given.join(", "));
+    let result = to_c(ret, &invoke);
+    let provided = context_index.map_or_else(
+        || "None".to_owned(),
+        |position| format!("Some(p{position})"),
+    );
+    let get_body = if callback.changes {
+        "&mut *state.try_borrow_mut().unwrap_or_else(|_| rt::panic(\"C reentered a mutable Aba callback\"))"
+    } else {
+        "&*state.borrow()"
+    };
+    format!(
+        "std::thread_local! {{ static CALLBACK_{index}: std::cell::Cell<*mut std::ffi::c_void> = const {{ std::cell::Cell::new(std::ptr::null_mut()) }}; }}\n\
+         unsafe extern \"C\" fn c{index}({c_parameters}) -> {c_result} {{\n\
+         rt::run_c_callback(|| {{\n\
+         let active = rt::c_callback_state(&CALLBACK_{index}, {provided});\n\
+         let state = unsafe {{ &*active.cast::<std::cell::RefCell<{written}>>() }};\n\
+         let body = {get_body};\n\
+         {result}\n}})\n}}\n\
+         let mut callback_state_{index} = std::cell::RefCell::new(a{index});\n\
+         let state_pointer_{index} = std::ptr::from_mut(&mut callback_state_{index}).cast::<std::ffi::c_void>();"
     )
 }
 

@@ -12,7 +12,7 @@ use crate::trees::ast::{
     TraitExpr, VariantCase,
 };
 use crate::trees::form::{Form, FormKind};
-use crate::types::{Mode, TypeText};
+use crate::types::{CCallbackContext, Mode, TypeText};
 
 const NOT_YET: [&str; 1] = ["quote"];
 
@@ -152,6 +152,22 @@ fn lower_annotated(names: &[Form], inner: &Form, span: Span) -> Result<Expr, Dia
             derive(items, &mut lowered, span)?;
             continue;
         }
+        if let FormKind::List(items) = &name.kind
+            && matches!(items.first().map(|item| &item.kind), Some(FormKind::Symbol(word)) if word == "export")
+        {
+            let help = "@(export \"C\") on an Aba function's contract";
+            let [_, abi] = items.as_slice() else {
+                return Err(bad_form(name.span, "write the ABI to export to", help));
+            };
+            if !matches!(&abi.kind, FormKind::Str(word) if word == "C") {
+                return Err(bad_form(abi.span, "only the C ABI can be exported", help));
+            }
+            let ExprKind::Contract(contract) = &mut lowered.kind else {
+                return Err(bad_form(span, "a C export goes on a contract", help));
+            };
+            contract.c_export = true;
+            continue;
+        }
         if let FormKind::List(items) = &name.kind {
             let link = extern_expr(items, name.span)?;
             match &mut lowered.kind {
@@ -191,6 +207,17 @@ fn lower_annotated(names: &[Form], inner: &Form, span: Span) -> Result<Expr, Dia
                 format!("`@{word}` is written `@(derive {written})`"),
                 format!("@(derive {written})\n(contract P (struct [x:f64]) \"doc\")"),
             ));
+        }
+        if matches!(&name.kind, FormKind::Symbol(word) if word == "unsafe") {
+            let ExprKind::Contract(contract) = &mut lowered.kind else {
+                return Err(bad_form(
+                    span,
+                    "`@unsafe` goes on a contract",
+                    "mark the raw contract",
+                ));
+            };
+            contract.unsafe_call = true;
+            continue;
         }
         if matches!(&name.kind, FormKind::Symbol(word) if word == "test") {
             match &mut lowered.kind {
@@ -296,6 +323,7 @@ fn extern_expr(items: &[Form], span: Span) -> Result<ExternExpr, Diagnostic> {
     let help = "write @(extern \"C\" \"libm\") or @(extern \"Rust\" \"rt\" \"rt::println\")";
     let mut blocking = false;
     let mut variadic = None;
+    let mut callback_context = None;
     let Some((head, rest)) = items.split_first() else {
         return Err(not_yet(span, "this annotation"));
     };
@@ -310,11 +338,28 @@ fn extern_expr(items: &[Form], span: Span) -> Result<ExternExpr, Diagnostic> {
     while let Some(item) = items.next() {
         match &item.kind {
             FormKind::Str(text) => texts.push(text.clone()),
-            FormKind::Symbol(name) if texts.as_slice() == ["Rust"] => {
+            FormKind::Symbol(name) if matches!(texts.as_slice(), [abi] if abi == "Rust" || abi == "C") =>
+            {
                 texts.push(name.clone());
                 named_dependency = true;
             }
             FormKind::Keyword(option) if option == "blocking" => blocking = true,
+            FormKind::Keyword(option) if option == "callback-context" => {
+                let Some(context) = items.next().and_then(c_callback_context) else {
+                    return Err(bad_form(
+                        item.span,
+                        "invalid C callback context mapping",
+                        "write :callback-context {:callback 0 :argument 1 :parameter 1} with zero-based indices",
+                    ));
+                };
+                if callback_context.replace(context).is_some() {
+                    return Err(bad_form(
+                        item.span,
+                        "duplicate C callback context",
+                        "give one context mapping",
+                    ));
+                }
+            }
             FormKind::Keyword(option) if option == "variadic" => {
                 let count = items.next().and_then(|n| match n.kind {
                     FormKind::Int(n) => usize::try_from(n).ok().filter(|n| *n > 0),
@@ -353,7 +398,7 @@ fn extern_expr(items: &[Form], span: Span) -> Result<ExternExpr, Diagnostic> {
                 return Err(bad_form(
                     item.span,
                     format!("unknown extern option `:{option}`"),
-                    "the options are :blocking, :variadic N for a C function, and :size N for a C struct",
+                    "C function options are :blocking, :variadic, and :callback-context. A C struct can use :size",
                 ));
             }
             _ => return Err(bad_form(item.span, "extern takes text", help)),
@@ -369,7 +414,43 @@ fn extern_expr(items: &[Form], span: Span) -> Result<ExternExpr, Diagnostic> {
         blocking,
         variadic,
         size,
+        c_layout: None,
+        header_library: false,
+        callback_context,
+        c_bit_fields: Vec::new(),
+        native_shim: None,
         span,
+    })
+}
+
+fn c_callback_context(form: &Form) -> Option<CCallbackContext> {
+    let FormKind::Table(entries) = &form.kind else {
+        return None;
+    };
+    if entries.len() != 6 {
+        return None;
+    }
+    let mut callback = None;
+    let mut argument = None;
+    let mut parameter = None;
+    for [key, value] in entries.as_chunks::<2>().0 {
+        let (FormKind::Keyword(key), FormKind::Int(value)) = (&key.kind, &value.kind) else {
+            return None;
+        };
+        let target = match key.as_str() {
+            "callback" => &mut callback,
+            "argument" => &mut argument,
+            "parameter" => &mut parameter,
+            _ => return None,
+        };
+        if target.replace(usize::try_from(*value).ok()?).is_some() {
+            return None;
+        }
+    }
+    Some(CCallbackContext {
+        callback: callback?,
+        argument: argument?,
+        parameter: parameter?,
     })
 }
 
@@ -422,6 +503,14 @@ fn lower_list(items: &[Form], span: Span) -> Result<Expr, Diagnostic> {
             )),
         },
         "do" => Ok(expr(ExprKind::Do(body(args)?), span)),
+        "unsafe" => match args {
+            [call] => Ok(expr(ExprKind::UnsafeCall(Box::new(lower(call)?)), span)),
+            _ => Err(bad_form(
+                span,
+                "`unsafe` needs one call",
+                "(unsafe (raw-call ...))",
+            )),
+        },
         "tuple" => Ok(if args.is_empty() {
             expr(ExprKind::Nil, span)
         } else {
@@ -901,6 +990,18 @@ fn lower_contract(args: &[Form], span: Span) -> Result<Expr, Diagnostic> {
                     kind: FormKind::Symbol(head),
                     ..
                 },
+            ] if head == "c-type" => (ContractKind::CHeaderType, rest),
+            [
+                Form {
+                    kind: FormKind::Symbol(head),
+                    ..
+                },
+            ] if head == "c-function" => (ContractKind::CHeaderFunction, rest),
+            [
+                Form {
+                    kind: FormKind::Symbol(head),
+                    ..
+                },
                 cases @ ..,
             ] if head == "variant" && !cases.is_empty() => {
                 (ContractKind::Variant(variant_cases(cases)?), rest)
@@ -975,6 +1076,8 @@ fn lower_contract(args: &[Form], span: Span) -> Result<Expr, Diagnostic> {
             hash: false,
             comp: false,
             export: false,
+            c_export: false,
+            unsafe_call: false,
             test: false,
             sources,
             params,

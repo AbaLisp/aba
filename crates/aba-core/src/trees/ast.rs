@@ -5,7 +5,7 @@
 use std::rc::Rc;
 
 use crate::errors::span::Span;
-use crate::types::{Mode, TypeText};
+use crate::types::{CBitField, CCallbackContext, Mode, TypeText};
 
 #[derive(Debug, Clone)]
 pub struct Expr {
@@ -50,6 +50,9 @@ pub enum ContractKind {
     /// `(handle)`: an opaque type whose values native code makes.
     Handle,
     RustType,
+    CHeaderType,
+    CHeaderFunction,
+    CHeaderHandle,
 }
 
 #[derive(Debug, Clone)]
@@ -117,6 +120,9 @@ pub struct ContractExpr {
     /// Derives Comp, field by field as Rust's derived `PartialOrd` does.
     pub comp: bool,
     pub export: bool,
+    /// Marked `@(export "C")`: a function callable from a C library.
+    pub c_export: bool,
+    pub unsafe_call: bool,
     /// Marked `@test`: a function `aba test` runs, as Rust's `#[test]`.
     pub test: bool,
     /// The source names a struct holding borrows declares: `src` in
@@ -141,6 +147,12 @@ pub struct ExternExpr {
     pub variadic: Option<usize>,
     /// `:size 16`, on a C struct: the bytes its layout must come to.
     pub size: Option<(u64, Span)>,
+    /// Alignment and field offsets from the C header, in bytes.
+    pub c_layout: Option<(usize, Vec<usize>)>,
+    pub header_library: bool,
+    pub callback_context: Option<CCallbackContext>,
+    pub c_bit_fields: Vec<Option<CBitField>>,
+    pub native_shim: Option<String>,
     pub span: Span,
 }
 
@@ -214,6 +226,7 @@ pub enum ExprKind {
     Name(String),
     Keyword(String),
     Call(Box<Expr>, Vec<Expr>),
+    UnsafeCall(Box<Expr>),
     If(Box<Expr>, Box<Expr>, Box<Expr>),
     Do(Vec<Expr>),
     Fn(Rc<FnExpr>),
@@ -260,6 +273,7 @@ impl Expr {
             | ExprKind::Tuple(items)
             | ExprKind::Do(items) => any(items),
             ExprKind::Call(head, args) => head.breaks_out() || any(args),
+            ExprKind::UnsafeCall(call) => call.breaks_out(),
             ExprKind::If(cond, then, other) => {
                 cond.breaks_out() || then.breaks_out() || other.breaks_out()
             }
@@ -290,6 +304,7 @@ impl Expr {
             | ExprKind::Do(items)
             | ExprKind::Loop(items) => any(items),
             ExprKind::Call(head, args) => head.may_leave() || any(args),
+            ExprKind::UnsafeCall(call) => call.may_leave(),
             ExprKind::If(cond, then, other) => {
                 cond.may_leave() || then.may_leave() || other.may_leave()
             }

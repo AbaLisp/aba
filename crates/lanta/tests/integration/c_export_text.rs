@@ -1,0 +1,102 @@
+//! A C caller uses text returned by an Aba library.
+
+use std::process::Command;
+
+#[test]
+fn c_consumer_reads_drops_and_checks_exported_text() {
+    let dir = std::env::temp_dir().join(format!("aba-c-export-text-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("text_demo.aba"),
+        r#"(use aba/def)
+(use aba/compare)
+(use aba/flow)
+(use aba/io)
+(use aba/utf8)
+@(export "C")
+(contract decorate [str] Result<String str>)
+(defn decorate [text]
+  (if (== text "panic") (panic "text fixture panic")
+  (if (== text "reject") (Err "text fixture error")
+    (do
+      (var output (own-text text))
+      (append! output "!")
+      (Ok output)))))
+"#,
+    )
+    .unwrap();
+    let built = Command::new(env!("CARGO_BIN_EXE_aba"))
+        .current_dir(&dir)
+        .args(["build", "--lib", "--offline", "text_demo.aba"])
+        .output()
+        .unwrap();
+    assert!(
+        built.status.success(),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+
+    std::fs::write(
+        dir.join("consumer.c"),
+        r#"#include "text_demo.h"
+#include <assert.h>
+#include <string.h>
+
+int main(void) {
+    const unsigned char input[] = { 'h', 0xc3, 0xa9, 0 };
+    const unsigned char expected[] = { 'h', 0xc3, 0xa9, 0, '!' };
+    AbaText *text = NULL;
+    assert(aba_decorate((AbaTextView){ input, sizeof input }, &text) == ABA_OK);
+    assert(text != NULL);
+    AbaTextView view = aba_text_view(text);
+    assert(view.len == sizeof expected);
+    assert(memcmp(view.data, expected, view.len) == 0);
+
+    const unsigned char invalid[] = { 0xff };
+    AbaText *unchanged = text;
+    assert(aba_decorate((AbaTextView){ invalid, sizeof invalid }, &unchanged) == ABA_INVALID_UTF8);
+    assert(unchanged == text);
+    assert(aba_decorate((AbaTextView){ (const unsigned char *)"reject", 6 }, &unchanged) == ABA_ERROR);
+    assert(unchanged == text);
+    assert(aba_decorate((AbaTextView){ (const unsigned char *)"panic", 5 }, &unchanged) == ABA_PANIC);
+    assert(unchanged == text);
+    aba_text_drop(text);
+
+    assert(aba_decorate((AbaTextView){ NULL, 0 }, &text) == ABA_OK);
+    view = aba_text_view(text);
+    assert(view.len == 1 && view.data[0] == '!');
+    aba_text_drop(text);
+    return 0;
+}
+"#,
+    )
+    .unwrap();
+    let compiled = Command::new("cc")
+        .current_dir(&dir)
+        .args(["-std=c11", "-Wall", "-Wextra", "-Werror", "consumer.c"])
+        .arg(format!(
+            "./{}text_demo{}",
+            std::env::consts::DLL_PREFIX,
+            std::env::consts::DLL_SUFFIX
+        ))
+        .arg(format!("-Wl,-rpath,{}", dir.display()))
+        .args(["-o", "consumer"])
+        .output()
+        .unwrap();
+    assert!(
+        compiled.status.success(),
+        "{}",
+        String::from_utf8_lossy(&compiled.stderr)
+    );
+
+    let ran = Command::new(dir.join("consumer"))
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert!(
+        ran.status.success(),
+        "{:?}: {}",
+        ran.status,
+        String::from_utf8_lossy(&ran.stderr)
+    );
+}

@@ -130,6 +130,9 @@ impl Checker {
         refused: &dyn Fn() -> Diagnostic,
     ) -> Result<(CType, Type), Diagnostic> {
         let ty = self.resolve(text, span)?;
+        if matches!(&ty, Type::Handle(handle) if handle.c_pointer) {
+            return Ok((CType::Ptr, ty));
+        }
         let layout = match &ty {
             Type::Struct(def) => self.types.borrow().c_layout(def).cloned(),
             _ => None,
@@ -196,8 +199,12 @@ impl Checker {
         if !link.args.is_empty() {
             return Err(bad(link.span, "a C struct binds to no library", help));
         }
-        if link.variadic.is_some() {
-            return Err(bad(link.span, ":variadic is for a C function", help));
+        if link.variadic.is_some() || link.callback_context.is_some() {
+            return Err(bad(
+                link.span,
+                "function options are for a C function",
+                help,
+            ));
         }
         if link.blocking {
             return Err(bad(link.span, ":blocking is for a C function", help));
@@ -219,7 +226,7 @@ impl Checker {
         fields: Vec<CType>,
         link: &ExternExpr,
     ) -> Result<Arc<CStruct>, Diagnostic> {
-        let Some(layout) = CStruct::new(name, fields) else {
+        let Some(mut layout) = CStruct::new(name, fields) else {
             return Err(too_big(link.span, name));
         };
         if let Some((size, span)) = link.size
@@ -243,6 +250,16 @@ impl Checker {
             ))
             .help("check each field's type against the C header"));
         }
+        if let Some((align, fields)) = &link.c_layout
+            && (layout.align != *align || layout.fields.iter().map(|(_, offset)| offset).ne(fields))
+        {
+            return Err(bad(
+                link.span,
+                format!("`{name}` has an unsupported C field layout"),
+                "import a C record with the target's ordinary field alignment",
+            ));
+        }
+        layout.bit_fields.clone_from(&link.c_bit_fields);
         Ok(Arc::new(layout))
     }
 
@@ -290,6 +307,13 @@ impl Checker {
                 "a native that finishes later gives a Chan<T> instead",
             ));
         }
+        if link.callback_context.is_some() && !link.header_library {
+            return Err(bad(
+                link.span,
+                "callback contexts require a C header",
+                "import the function with (c-function)",
+            ));
+        }
         match link.abi.as_str() {
             "C" => self.check_c(name, params, ret, link, span),
             "Rust" => self.check_rust(params, ret, link, span),
@@ -322,8 +346,31 @@ impl Checker {
             symbol.unwrap_or_else(|| name.rsplit('/').next().unwrap_or(name).replace('-', "_"));
         let mut c_params = Vec::with_capacity(params.len());
         let mut aba_params = Vec::with_capacity(params.len());
-        for param in params {
-            let (c, ty) = self.c_type(&param.ty, param.span)?;
+        for (index, param) in params.iter().enumerate() {
+            let (c, ty) = match &param.ty {
+                TypeText::Function(callback_params, callback_ret, ..) if link.header_library => {
+                    let context = link
+                        .callback_context
+                        .filter(|context| context.callback == index);
+                    let mut params = callback_params
+                        .iter()
+                        .map(|(_, ty)| self.c_type(ty, param.span).map(|(c, _)| c))
+                        .collect::<Result<Vec<_>, _>>()?;
+                    if let Some(context) = context {
+                        params.insert(context.parameter, CType::Ptr);
+                    }
+                    let (ret, _) = self.c_type(callback_ret, param.span)?;
+                    (
+                        CType::Callback {
+                            params,
+                            ret: Box::new(ret),
+                            context,
+                        },
+                        self.resolve(&param.ty, param.span)?,
+                    )
+                }
+                _ => self.c_type(&param.ty, param.span)?,
+            };
             let passes_pointer = param.mode == Mode::Mut;
             if c == CType::Void || (passes_pointer && c == CType::Str) {
                 return Err(not_for_c(param.span, &written(&param.ty)));
@@ -353,6 +400,8 @@ impl Checker {
         };
         let link = Link::C {
             library,
+            header_library: link.header_library,
+            native_shim: link.native_shim.clone(),
             symbol,
             params: c_params,
             ret: c_ret,

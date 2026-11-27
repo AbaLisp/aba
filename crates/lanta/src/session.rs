@@ -7,7 +7,8 @@ use std::sync::atomic::Ordering;
 
 use nu_ansi_term::Style;
 
-use crate::dependencies;
+use crate::c_bindings::CBinding;
+use crate::dependencies::{self, Declared};
 use crate::runtime_report::{self, Record};
 use crate::source::{FileSources, SourceLoader};
 use crate::stdlib;
@@ -116,6 +117,7 @@ pub struct Session {
     gathering_file: bool,
     expansions: Vec<macros::Expansion>,
     rust_dependencies: HashMap<(usize, String), String>,
+    c_dependencies: HashMap<(usize, String), CBinding>,
     offline: bool,
     /// Whether the type checker refused the last form, before it did anything.
     check_failed: bool,
@@ -334,6 +336,7 @@ impl Session {
             gathering_file: false,
             expansions: Vec::new(),
             rust_dependencies: HashMap::new(),
+            c_dependencies: HashMap::new(),
             offline: false,
             check_failed: false,
             early_run: Vec::new(),
@@ -382,17 +385,33 @@ impl Session {
             let Some(declaration) = dependencies::declaration(&form) else {
                 continue;
             };
-            let (alias, mut dependency) = declaration.map_err(Stop::panic)?;
+            let (alias, declared) = declaration.map_err(Stop::panic)?;
             let key = (id, alias.to_string());
-            if self.rust_dependencies.contains_key(&key) {
+            if self.rust_dependencies.contains_key(&key) || self.c_dependencies.contains_key(&key) {
                 return Err(Stop::panic(
                     Diagnostic::error(
                         Code::AlreadyDefined,
-                        format!("Rust dependency `{alias}` is declared twice"),
+                        format!("dependency `{alias}` is declared twice"),
                     )
                     .at(form.span),
                 ));
             }
+            let mut dependency = match declared {
+                Declared::Rust(dependency) => dependency,
+                Declared::C(dependency) => {
+                    let directory = self
+                        .dirs
+                        .last()
+                        .map(PathBuf::as_path)
+                        .unwrap_or(Path::new("."));
+                    let header = dependency.resolve(directory).map_err(|why| {
+                        Stop::panic(Diagnostic::error(Code::BadForm, why).at(form.span))
+                    })?;
+                    self.c_dependencies
+                        .insert(key, CBinding::new(header, form.span));
+                    continue;
+                }
+            };
             if let Some(path) = dependency.path.as_mut() {
                 let directory = self
                     .dirs
@@ -426,6 +445,25 @@ impl Session {
         let Some(link) = contract.link.as_mut().filter(|link| link.named_dependency) else {
             return Ok(());
         };
+        if link.abi == "C" {
+            let Some(alias) = link.args.first() else {
+                return Err(
+                    Diagnostic::error(Code::BadForm, "a C extern needs a dependency name")
+                        .at(link.span),
+                );
+            };
+            let binding = self
+                .c_dependencies
+                .get(&(link.span.source, alias.clone()))
+                .ok_or_else(|| {
+                    Diagnostic::error(
+                        Code::UnknownName,
+                        format!("no C dependency named `{alias}` in this file"),
+                    )
+                    .at(link.span)
+                })?;
+            return binding.resolve(contract);
+        }
         let [alias, path] = link.args.as_mut_slice() else {
             return Err(Diagnostic::error(
                 Code::BadForm,
@@ -471,6 +509,7 @@ impl Session {
         self.loading.clear();
         self.in_contract_file = false;
         self.rust_dependencies.clear();
+        self.c_dependencies.clear();
         self.expansions.clear();
         self.early_run.clear();
         self.program = Some(aba2rs::Program::new());
@@ -525,6 +564,12 @@ impl Session {
             _ => aba2rs::Make::Program,
         };
         let emitted = program.emit_for(&self.checker.types.borrow(), run);
+        if !emitted.c_export_errors.is_empty() {
+            for error in emitted.c_export_errors {
+                events(Event::Failure(error));
+            }
+            return Left::Refused;
+        }
         let mut refuse = |headline: String, help: &str| {
             let failure = Diagnostic::error(Code::BadForm, headline).help(help);
             events(Event::Failure(failure));
@@ -954,6 +999,10 @@ impl Session {
             return None;
         }
         let mut expr = lower(&form).ok()?;
+        if matches!(&expr.kind, ExprKind::Contract(contract) if matches!(contract.kind, ContractKind::CHeaderType | ContractKind::CHeaderFunction))
+        {
+            return None;
+        }
         self.resolve_extern_dependency(&mut expr).ok()?;
         let ExprKind::Contract(contract) = &mut expr.kind else {
             return None;
@@ -1220,10 +1269,17 @@ impl Session {
         self.gathering_file = gathering_file;
         self.compiled = compiled;
         let program = self.program.take()?;
-        match outcome {
-            Outcome::Ran => Some(program.emit_for(&self.checker.types.borrow(), run)),
-            Outcome::Failed => None,
+        if outcome == Outcome::Failed {
+            return None;
         }
+        let emitted = program.emit_for(&self.checker.types.borrow(), run);
+        if !emitted.c_export_errors.is_empty() {
+            for error in emitted.c_export_errors {
+                events(Event::Failure(error));
+            }
+            return None;
+        }
+        Some(emitted)
     }
 
     /// Has rustc check the program in the file at `path`, and build it when `make` asks.
@@ -1292,6 +1348,37 @@ impl Session {
         let Some(emitted) = self.emit_file_as(path, run, events) else {
             return (Outcome::Failed, None, Places::default());
         };
+        self.compile_emitted(path, work_folder, make, &emitted, events)
+    }
+
+    /// Builds the native C library and returns its header on success.
+    pub fn compile_c_library(
+        &mut self,
+        path: &Path,
+        work_folder: &Path,
+        events: &mut dyn FnMut(Event),
+    ) -> Option<(PathBuf, String)> {
+        let mut emitted = self.emit_file_as(path, &aba2rs::Run::CLibrary, events)?;
+        let Some(header) = emitted.c_header.take() else {
+            events(Event::Failure(
+                Diagnostic::error(Code::BadForm, "the file has no C exports")
+                    .help("mark an Aba function contract @(export \"C\")"),
+            ));
+            return None;
+        };
+        let (_, library, _) =
+            self.compile_emitted(path, work_folder, aba2rs::Make::CLibrary, &emitted, events);
+        library.map(|library| (library, header))
+    }
+
+    fn compile_emitted(
+        &mut self,
+        path: &Path,
+        work_folder: &Path,
+        make: aba2rs::Make,
+        emitted: &aba2rs::Emitted,
+        events: &mut dyn FnMut(Event),
+    ) -> (Outcome, Option<PathBuf>, Places) {
         let mut fail = |headline: String, help: &str| {
             let failure = Diagnostic::error(Code::BadForm, headline).help(help);
             events(Event::Failure(failure));
@@ -1324,18 +1411,16 @@ impl Session {
             offline: self.offline,
             lock,
         };
-        let built = match rustc.build_emitted(&emitted, work_folder, make, options) {
+        let built = match rustc.build_emitted(emitted, work_folder, make, options) {
             // The generic functions' bodies are checked too.
             Ok(aba2rs::Built::Refused(refusals)) => aba2rs::Built::Refused(refusals),
-            Ok(built) => {
-                match rustc.generic_refusals_with_options(&emitted, work_folder, options) {
-                    Ok(refusals) if !refusals.is_empty() => aba2rs::Built::Refused(refusals),
-                    Ok(_) => built,
-                    Err(error) => {
-                        return fail("rustc could not be run".to_string(), &error.to_string());
-                    }
+            Ok(built) => match rustc.generic_refusals_with_options(emitted, work_folder, options) {
+                Ok(refusals) if !refusals.is_empty() => aba2rs::Built::Refused(refusals),
+                Ok(_) => built,
+                Err(error) => {
+                    return fail("rustc could not be run".to_string(), &error.to_string());
                 }
-            }
+            },
             Err(error) => return fail("rustc could not be run".to_string(), &error.to_string()),
         };
         let refusals = match built {
@@ -1357,7 +1442,7 @@ impl Session {
             Some(line.to_string())
         };
         for refusal in &refusals {
-            let failure = aba2rs::diagnostic(refusal, &emitted, &snippet);
+            let failure = aba2rs::diagnostic(refusal, emitted, &snippet);
             events(Event::Failure(self.with_macro_template(failure)));
         }
         (Outcome::Failed, None, Places::default())

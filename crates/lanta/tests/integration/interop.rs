@@ -576,3 +576,390 @@ fn rust_text_views_cannot_outlive_their_owner() {
     assert!(!errors.contains(&Code::ContractMismatch.id()), "{errors}");
     assert!(errors.contains("distance.aba:8:"), "{errors}");
 }
+
+#[test]
+fn a_c_program_calls_an_aba_export_with_a_record_by_value() {
+    let dir = folder("c-export-record");
+    std::fs::write(
+        dir.join("points.aba"),
+        r#"(use aba/def)
+@(extern "C")
+(contract Point (struct [x:f32 y:f32]))
+@(export "C")
+(contract shift [Point f32] Point)
+(defn shift [point dx] (Point :x (+ (get point :x) dx) :y (get point :y)))
+"#,
+    )
+    .unwrap();
+    let built = aba(&["build", "--lib", "--offline", "points.aba"], &dir);
+    assert!(
+        built.status.success(),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+    std::fs::write(
+        dir.join("consumer.c"),
+        r#"#include "points.h"
+
+int main(void) {
+    AbaPoint output = aba_shift((AbaPoint){.x = 3.0f, .y = 7.0f}, 2.0f);
+    return output.x == 5.0f && output.y == 7.0f ? 0 : 1;
+}
+"#,
+    )
+    .unwrap();
+    let compiled = Command::new("cc")
+        .args(["-std=c11", "-Wall", "-Wextra", "-Werror", "consumer.c"])
+        .args(["-L.", "-lpoints", "-o", "consumer"])
+        .current_dir(&dir)
+        .output()
+        .expect("cc runs");
+    assert!(
+        compiled.status.success(),
+        "{}",
+        String::from_utf8_lossy(&compiled.stderr)
+    );
+    let ran = Command::new(dir.join("consumer"))
+        .env("LD_LIBRARY_PATH", &dir)
+        .env("DYLD_LIBRARY_PATH", &dir)
+        .output()
+        .expect("the C consumer runs");
+    assert!(
+        ran.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ran.stderr)
+    );
+}
+
+#[test]
+fn a_c_export_rejects_an_aba_only_type_at_its_contract() {
+    let dir = folder("c-export-unsupported");
+    std::fs::write(
+        dir.join("unsupported.aba"),
+        r#"(use aba/def)
+@(export "C")
+(contract global-values [] Array<i32 3>)
+(defn global-values [] [1 2 3])
+"#,
+    )
+    .unwrap();
+    let result = aba(&["check", "--offline", "unsupported.aba"], &dir);
+    let errors = String::from_utf8_lossy(&result.stderr);
+    assert_eq!(result.status.code(), Some(1), "{errors}");
+    assert!(errors.contains("unsupported.aba:3:1"), "{errors}");
+    assert!(
+        errors.contains("C exports cannot return `Array<i32 3>`"),
+        "{errors}"
+    );
+}
+
+const C_POINT_DEPENDENCY: &str =
+    r#"(depends-on point {:c-library "libpoint.so" :header "point.h" :c-flags ["-DPOINT_WIDE"]})"#;
+const C_POINT_IMPORT: &str = r#"@(extern "C" point "Point")
+(contract Point (c-type))"#;
+const C_POINT_MOVE: &str = r#"@(extern "C" point "move_point")
+@unsafe
+(contract move-point (c-function))"#;
+
+fn make_c_point_library(name: &str) -> PathBuf {
+    let dir = folder(name);
+    std::fs::write(
+        dir.join("point.h"),
+        r#"typedef struct { int x; int y; } Point;
+typedef Point Position;
+typedef struct { int x; int y; } Velocity;
+typedef struct __attribute__((packed)) { int x; int y; } Packed;
+#ifdef POINT_WIDE
+typedef long Delta;
+#else
+typedef int Delta;
+#endif
+Point move_point(Position point, Delta delta);
+int header_only(void);
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("point.c"),
+        "#include \"point.h\"\nPoint move_point(Position point, Delta delta) { point.x += (int)delta; return point; }",
+    )
+    .unwrap();
+    let build = Command::new("cc")
+        .current_dir(&dir)
+        .args([
+            "-shared",
+            "-fPIC",
+            "-DPOINT_WIDE",
+            "point.c",
+            "-o",
+            "libpoint.so",
+        ])
+        .output()
+        .expect("compile the C fixture");
+    assert!(
+        build.status.success(),
+        "{}",
+        String::from_utf8_lossy(&build.stderr)
+    );
+    dir
+}
+
+#[test]
+fn c_header_supplies_an_imported_record_and_function_signature() {
+    let dir = make_c_point_library("c-header");
+    std::fs::write(
+        dir.join("point.aba"),
+        format!(
+            r#"(use aba/def) (use aba/io)
+{C_POINT_DEPENDENCY}
+{C_POINT_IMPORT}
+@(extern "C" point "Position")
+(contract Position (c-type))
+@unsafe
+@(extern "C" point "move_point")
+(contract move-point (c-function))
+(contract moved [Position i64] Point)
+(defn moved [point delta] (unsafe (move-point point delta)))
+(println (show (get (moved (Point :x 3 :y 9) 5) :x)))"#
+        ),
+    )
+    .unwrap();
+    let ran = aba(&["run", "--offline", "point.aba"], &dir);
+    assert!(
+        ran.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ran.stderr)
+    );
+    assert_eq!(ran.stdout, b"8\n");
+}
+
+#[test]
+fn header_contracts_reject_unsafe_or_incompatible_calls_before_running() {
+    let dir = make_c_point_library("c-header-check");
+    let cases = [
+        (C_POINT_MOVE.to_owned(), "C type `Position` is not imported"),
+        (
+            format!("{C_POINT_IMPORT}\n{C_POINT_MOVE}\n(move-point (Point :x 1 :y 2) 3)"),
+            "`move-point` is unsafe",
+        ),
+        (
+            format!("{C_POINT_IMPORT}\n{C_POINT_MOVE}\n(def escaped move-point)"),
+            "`move-point` is unsafe",
+        ),
+        (
+            format!(
+                r#"{C_POINT_IMPORT}
+@(extern "C" point "Velocity")
+(contract Velocity (c-type))
+{C_POINT_MOVE}
+(unsafe (move-point (Velocity :x 1 :y 2) 3))
+"#
+            ),
+            "expected `Point`, found `Velocity`",
+        ),
+        (
+            r#"@(extern "C" point "Packed")
+(contract Packed (c-type))
+"#
+            .to_owned(),
+            "unsupported C field layout",
+        ),
+        (
+            r#"@unsafe
+@(extern "C" point "header_only")
+(contract header-only (c-function))
+"#
+            .to_owned(),
+            "point.aba:1:1",
+        ),
+    ];
+    for (source, expected) in cases {
+        std::fs::write(
+            dir.join("point.aba"),
+            format!("{C_POINT_DEPENDENCY}\n{source}"),
+        )
+        .unwrap();
+        let checked = aba(&["check", "--offline", "point.aba"], &dir);
+        let errors = String::from_utf8_lossy(&checked.stderr);
+        assert!(!checked.status.success(), "accepted {source}");
+        assert!(errors.contains(expected), "{errors}");
+    }
+}
+
+fn make_c_resource_library(name: &str) -> PathBuf {
+    let dir = folder(name);
+    std::fs::write(
+        dir.join("resources.h"),
+        r#"
+typedef struct Counter Counter;
+typedef struct Other Other;
+Counter *counter_create(int value);
+int counter_value(const Counter *counter);
+_Bool counter_valid(const Counter *counter);
+void counter_drop(Counter *counter);
+int counter_drops(void);
+Other *other_create(void);
+
+typedef struct { unsigned mode:2; unsigned armed:1; } Flags;
+Flags flags_make(void);
+Flags flags_flip(Flags flags);
+unsigned flags_code(Flags flags);
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("resources.c"),
+        r#"
+#include <stdlib.h>
+#include "resources.h"
+struct Counter { int value; };
+struct Other { int other; };
+static int drops;
+Counter *counter_create(int value) {
+    if (value < 0) return NULL;
+    Counter *result = malloc(sizeof *result);
+    if (result != NULL) result->value = value;
+    return result;
+}
+int counter_value(const Counter *counter) { return counter->value; }
+_Bool counter_valid(const Counter *counter) { return counter != NULL; }
+void counter_drop(Counter *counter) { ++drops; free(counter); }
+int counter_drops(void) { return drops; }
+Other *other_create(void) { return NULL; }
+Flags flags_make(void) { return (Flags){ .mode = 2, .armed = 1 }; }
+Flags flags_flip(Flags flags) { flags.armed ^= 1; return flags; }
+unsigned flags_code(Flags flags) { return flags.mode + 10 * flags.armed; }
+"#,
+    )
+    .unwrap();
+    let compile = Command::new("cc")
+        .current_dir(&dir)
+        .args(["-shared", "-fPIC", "resources.c", "-o", "libresources.so"])
+        .output()
+        .unwrap();
+    assert!(
+        compile.status.success(),
+        "{}",
+        String::from_utf8_lossy(&compile.stderr)
+    );
+    dir
+}
+
+#[test]
+fn imported_c_bit_fields_round_trip_without_truncating_writes() {
+    let dir = make_c_resource_library("c-bit-fields");
+    let imports = r#"(depends-on resources {:c-library "libresources.so" :header "resources.h"})
+@(extern "C" resources "Flags") (contract Flags (c-type))
+@unsafe @(extern "C" resources "flags_make") (contract flags-make (c-function))
+@unsafe @(extern "C" resources "flags_flip") (contract flags-flip (c-function))
+@unsafe @(extern "C" resources "flags_code") (contract flags-code (c-function))"#;
+    let script = dir.join("flags.aba");
+    std::fs::write(
+        &script,
+        format!(
+            r#"(use aba/io)
+{imports}
+(var original (unsafe (flags-make)))
+(println (show (get original :mode)))
+(put! original :mode 3)
+(println (show (unsafe (flags-code original))))
+(println (show (unsafe (flags-code (unsafe (flags-flip original))))))
+"#
+        ),
+    )
+    .unwrap();
+    let result = aba(&["run", "--offline", "flags.aba"], &dir);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert_eq!(result.stdout, b"2\n13\n3\n");
+
+    for (expression, command) in [("4", "check"), ("(too-wide)", "run")] {
+        std::fs::write(
+            &script,
+            format!(
+                r#"(use aba/def)
+{imports}
+(contract too-wide [] u32)
+(defn too-wide [] 4)
+(var original (unsafe (flags-make)))
+(put! original :mode {expression})"#
+            ),
+        )
+        .unwrap();
+        let result = aba(&[command, "--offline", "flags.aba"], &dir);
+        let error = String::from_utf8_lossy(&result.stderr);
+        assert!(!result.status.success(), "accepted {expression}");
+        assert!(
+            error.contains("C bit-field value is out of range"),
+            "{error}"
+        );
+    }
+}
+
+#[test]
+fn opaque_c_pointer_identity_and_owned_cleanup_cross_the_cli() {
+    let dir = make_c_resource_library("c-pointer-resource");
+    let imports = r#"(depends-on resources {:c-library "libresources.so" :header "resources.h"})
+@(extern "C" resources "Counter") (contract RawCounter (c-type))
+@(extern "C" resources "Other") (contract Other (c-type))
+@unsafe @(extern "C" resources "counter_create") (contract raw-create (c-function))
+@unsafe @(extern "C" resources "counter_value") (contract raw-value (c-function))
+@unsafe @(extern "C" resources "counter_valid") (contract raw-valid (c-function))
+@unsafe @(extern "C" resources "counter_drop") (contract raw-drop (c-function))
+@unsafe @(extern "C" resources "counter_drops") (contract raw-drops (c-function))
+@unsafe @(extern "C" resources "other_create") (contract raw-other (c-function))"#;
+    let script = dir.join("resources.aba");
+    std::fs::write(
+        &script,
+        format!(
+            r#"(use aba/def) (use aba/io)
+{imports}
+(contract Counter (struct [raw:RawCounter]))
+(impl Drop Counter
+  (defn drop! [counter]
+    (unsafe (raw-drop (get counter :raw)))
+    nil))
+(contract open-counter [i32] Result<Counter str>)
+(defn open-counter [count]
+  (def raw (unsafe (raw-create count)))
+  (if (unsafe (raw-valid raw))
+    (Ok (Counter :raw raw))
+    (Err "no counter")))
+(contract value [i32] Result<i32 str>)
+(defn value [count]
+  (def counter (try (open-counter count)))
+  (Ok (unsafe (raw-value (get counter :raw)))))
+(println (show (value 41)))
+(println (show (value -1)))
+(println (show (unsafe (raw-drops))))
+"#
+        ),
+    )
+    .unwrap();
+    let result = aba(&["run", "--offline", "resources.aba"], &dir);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert_eq!(result.stdout, b"(Ok 41)\n(Err \"no counter\")\n1\n");
+
+    std::fs::write(
+        &script,
+        format!("{imports}\n(unsafe (raw-value (unsafe (raw-other))))"),
+    )
+    .unwrap();
+    let result = aba(&["check", "--offline", "resources.aba"], &dir);
+    let errors = String::from_utf8_lossy(&result.stderr);
+    assert!(
+        !result.status.success(),
+        "a different C pointer was accepted"
+    );
+    assert!(
+        errors.contains("expected `RawCounter`, found `Other`"),
+        "{errors}"
+    );
+}

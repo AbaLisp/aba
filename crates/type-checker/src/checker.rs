@@ -29,6 +29,8 @@ pub struct ContractInfo {
     /// The global slot the definition will fill. A struct has none.
     pub slot: Option<Slot>,
     pub export: bool,
+    pub c_export: bool,
+    pub unsafe_call: bool,
     pub test: bool,
     /// A generic function's type parameters; its type mentions them.
     pub params: Vec<Rc<TypeParam>>,
@@ -41,6 +43,7 @@ pub struct GlobalInfo {
     pub slot: Slot,
     pub ty: Type,
     pub mutable: bool,
+    pub plain_function: bool,
     /// How it is kept: a `@static` is what a function may read.
     pub storage: Storage,
     pub test: bool,
@@ -268,6 +271,8 @@ impl Default for Checker {
                 head: "(contract Order (enum [Less Equal Greater]))".to_string(),
                 slot: None,
                 export: false,
+                c_export: false,
+                unsafe_call: false,
                 test: false,
                 params: Vec::new(),
                 link: None,
@@ -718,6 +723,8 @@ impl Checker {
             slot,
             ty: contract.map_or(ty, |c| c.ty.clone()),
             mutable,
+            plain_function: !mutable
+                && matches!(&node.kind, NodeKind::Function(function) if function.captured.is_empty()),
             storage,
             test: contract.is_some_and(|c| c.test),
             uses: std::mem::take(&mut scope.uses),

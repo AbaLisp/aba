@@ -10,7 +10,7 @@ use lanta::session::{Outcome, Session, with_big_stack};
 
 const USAGE: &str = "usage: aba [--eval FORMS]\n       aba FILE [ARGS...]\n       \
                      aba check [--offline] FILE\n       aba run [--offline] FILE [ARGS...]\n       \
-                     aba build [--offline] FILE\n       aba deps update [--offline] FILE\n       aba test FILE\n       \
+                     aba build [--offline] [--lib] FILE\n       aba deps update [--offline] FILE\n       aba test FILE\n       \
                      aba emit [--lib] FILE";
 
 const FAILED: u8 = 1;
@@ -66,6 +66,14 @@ fn run() -> ExitCode {
         (Some("check"), [file]) => {
             let file = std::path::PathBuf::from(file);
             with_big_stack(move || compile(&file, aba2rs::Make::Check, Vec::new(), offline))
+        }
+        (Some("build"), [library, file]) if library == "--lib" => {
+            let file = std::path::PathBuf::from(file);
+            with_big_stack(move || build_c_library(&file, offline))
+        }
+        (Some("build"), [library, option, file]) if library == "--lib" && option == "--offline" => {
+            let file = std::path::PathBuf::from(file);
+            with_big_stack(move || build_c_library(&file, true))
         }
         (Some("build"), [file]) => {
             let file = std::path::PathBuf::from(file);
@@ -198,6 +206,7 @@ fn compile(
         aba2rs::Make::Program => {
             session.compile_source_run(file, &folder.path, &mut record_failure)
         }
+        aba2rs::Make::CLibrary => unreachable!("the library has its own build command"),
     };
     for failure in &failures {
         eprintln!("{}", session.render(failure, repl::output_colour()));
@@ -246,6 +255,56 @@ fn build(file: &std::path::Path, offline: bool) -> ExitCode {
             ExitCode::from(FAILED)
         }
     }
+}
+
+fn build_c_library(file: &std::path::Path, offline: bool) -> ExitCode {
+    let folder = match WorkFolder::new() {
+        Ok(folder) => folder,
+        Err(error) => {
+            eprintln!("error: cannot make a folder to build in: {error}");
+            return ExitCode::from(FAILED);
+        }
+    };
+    let Some(stem) = file.file_stem() else {
+        eprintln!("error: the source file needs a name");
+        return ExitCode::from(FAILED);
+    };
+    let mut name = OsString::from(std::env::consts::DLL_PREFIX);
+    name.push(stem);
+    name.push(std::env::consts::DLL_SUFFIX);
+    let library = file.with_file_name(name);
+    let header = file.with_extension("h");
+    if file == library || file == header {
+        eprintln!(
+            "error: a library output would overwrite `{}`",
+            file.display()
+        );
+        return ExitCode::from(FAILED);
+    }
+
+    let mut session = Session::new();
+    session.set_offline(offline);
+    let mut failures = Vec::new();
+    let built = session.compile_c_library(file, &folder.path, &mut |event| {
+        if matches!(event, lanta::session::Event::Failure(_)) {
+            failures.push(event);
+        }
+    });
+    for failure in &failures {
+        eprintln!("{}", session.render(failure, repl::output_colour()));
+    }
+    let Some((built, declarations)) = built else {
+        return ExitCode::from(FAILED);
+    };
+    if let Err(error) = std::fs::copy(built, &library) {
+        eprintln!("error: cannot write `{}`: {error}", library.display());
+        return ExitCode::from(FAILED);
+    }
+    if let Err(error) = std::fs::write(&header, declarations) {
+        eprintln!("error: cannot write `{}`: {error}", header.display());
+        return ExitCode::from(FAILED);
+    }
+    ExitCode::SUCCESS
 }
 
 fn update_dependencies(file: &std::path::Path, offline: bool) -> ExitCode {

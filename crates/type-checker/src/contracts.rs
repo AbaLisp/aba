@@ -77,6 +77,17 @@ impl Checker {
             .label("a second contract")
             .help(format!("(clear {name}) frees the name first")));
         }
+        if contract.c_export
+            && (!matches!(contract.kind, ContractKind::Function(..))
+                || contract.link.is_some()
+                || !contract.params.is_empty())
+        {
+            return Err(Diagnostic::error(
+                Code::BadForm,
+                "only a nongeneric Aba function can be exported to C",
+            )
+            .at(span));
+        }
         let c_struct = match (&contract.link, &contract.kind) {
             (Some(link), ContractKind::Struct(_)) => Some(link),
             _ => None,
@@ -95,6 +106,8 @@ impl Checker {
                 head,
                 slot: Some(self.fresh_slot()),
                 export: contract.export,
+                c_export: false,
+                unsafe_call: contract.unsafe_call,
                 test: false,
                 params: Vec::new(),
                 link: Some(link),
@@ -116,6 +129,13 @@ impl Checker {
                 .help(format!("drop the < > after `{name}`"))
         };
         let (ty, head, def) = match &contract.kind {
+            ContractKind::CHeaderType | ContractKind::CHeaderFunction => {
+                return Err(Diagnostic::error(
+                    Code::BadForm,
+                    "a C header contract needs a named C dependency",
+                )
+                .at(span));
+            }
             ContractKind::Function(params, ret) => {
                 let params = self.params_of(params, &generic)?;
                 let ret = self.resolve_in(ret, span, &generic)?;
@@ -171,10 +191,12 @@ impl Checker {
                 (ty.clone(), head, Some(NewType::Alias(ty, c)))
             }
             ContractKind::Value(_) if !generic.is_empty() => return Err(not_generic("a value")),
-            ContractKind::Handle | ContractKind::RustType if !generic.is_empty() => {
+            ContractKind::Handle | ContractKind::RustType | ContractKind::CHeaderHandle
+                if !generic.is_empty() =>
+            {
                 return Err(not_generic("an opaque type"));
             }
-            ContractKind::Handle | ContractKind::RustType => {
+            ContractKind::Handle | ContractKind::RustType | ContractKind::CHeaderHandle => {
                 let rust_path = if matches!(contract.kind, ContractKind::RustType) {
                     let Some(path) = contract
                         .link
@@ -200,6 +222,7 @@ impl Checker {
                 let def = Rc::new(HandleDef {
                     name: name.clone(),
                     rust_path,
+                    c_pointer: matches!(contract.kind, ContractKind::CHeaderHandle),
                 });
                 let head = format!("(contract {name} ({kind}))");
                 (Type::Handle(def.clone()), head, Some(NewType::Handle(def)))
@@ -365,6 +388,8 @@ impl Checker {
             head,
             slot,
             export: contract.export,
+            c_export: contract.c_export,
+            unsafe_call: contract.unsafe_call,
             test: contract.test,
             params: generic,
             link: None,

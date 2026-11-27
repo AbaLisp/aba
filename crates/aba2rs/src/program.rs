@@ -4,13 +4,14 @@
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use aba_core::errors::span::Span;
+use aba_core::errors::{codes::Code, diagnostic::Diagnostic, span::Span};
 use aba_core::trees::ast::Storage;
 use aba_core::trees::resolved::{Bound, FnNode, Node, NodeKind, Slot};
 use aba_core::types::{EnumDef, FnType, Link, Type, Types};
 use type_checker::{Checked, Instances, NewType, Plan};
 
 use crate::body::{self, Body};
+use crate::c_exports;
 use crate::calls;
 use crate::code::{Var, Want};
 use crate::crates;
@@ -115,6 +116,8 @@ struct Method {
 /// The Rust a program means, with where each piece came from.
 pub struct Emitted {
     pub rust: String,
+    pub c_header: Option<String>,
+    pub c_export_errors: Vec<Diagnostic>,
     pub dependencies: Vec<crates::Dependency>,
     pub needs_lockfile: bool,
     /// The pieces of `rust` written for one place in the Aba source,
@@ -166,10 +169,18 @@ pub struct Placed {
     pub span: Span,
 }
 
+struct CExport {
+    slot: Slot,
+    name: String,
+    function: Rc<FnType>,
+    span: Span,
+}
+
 /// A program being gathered.
 #[derive(Default)]
 pub struct Program {
     items: Vec<Item>,
+    c_exports: Vec<CExport>,
     dependencies: Vec<crates::Dependency>,
 }
 
@@ -264,6 +275,16 @@ impl Program {
     fn add_plan(&mut self, plan: &Plan, span: Span) {
         match plan {
             Plan::Contract(name, info, new_type) => {
+                if info.c_export
+                    && let (Some(slot), Type::Function(function)) = (info.slot, &info.ty)
+                {
+                    self.c_exports.push(CExport {
+                        slot,
+                        name: name.clone(),
+                        function: Rc::clone(function),
+                        span,
+                    });
+                }
                 if let Some(new_type) = new_type {
                     self.items.push(Item::Type(new_type.clone()));
                 }
@@ -549,6 +570,8 @@ impl Program {
     /// Takes a session's `(clear name)`, written at `span`: the top-level values
     /// in `slots` are dropped here, and a type of that name is forgotten.
     pub fn clear(&mut self, name: &str, slots: &[Slot], span: Span) {
+        self.c_exports
+            .retain(|export| !slots.contains(&export.slot));
         let dropped: Vec<Slot> = slots
             .iter()
             .copied()
@@ -695,7 +718,7 @@ impl Program {
         }
         // A session runs the entries before the newest one again, with
         // what they print going nowhere.
-        if !matches!(run, Run::Whole | Run::Source | Run::Tests) {
+        if !matches!(run, Run::Whole | Run::Source | Run::Tests | Run::CLibrary) {
             main_lines.push("rt::mute(true);".to_string());
         }
         if matches!(run, Run::Source) {
@@ -733,7 +756,11 @@ impl Program {
                     text.push_str(&declarations::enum_text(definition));
                 }
                 Item::Type(NewType::Handle(definition)) => {
-                    if let Some(path) = &definition.rust_path {
+                    let path = definition
+                        .rust_path
+                        .as_deref()
+                        .or(definition.c_pointer.then_some("rt::Ptr"));
+                    if let Some(path) = path {
                         let name = names::type_ident(&definition.name);
                         text.push_str(&format!("type {name} = {path};\n"));
                     }
@@ -753,9 +780,9 @@ impl Program {
                     let line = value_line(&mut emitter, *slot, node, locals, *mutable, &mut text);
                     main_lines.push(line);
                 }
-                // A test program runs its tests, not its top-level forms, as
-                // a Rust test binary does not run main.
-                Item::Run { .. } if matches!(run, Run::Tests) => {}
+                // A C library initializes its values but runs no top-level
+                // actions. A test binary only runs the tests it was asked for.
+                Item::Run { .. } if matches!(run, Run::Tests | Run::CLibrary) => {}
                 Item::Run {
                     node,
                     locals,
@@ -823,7 +850,7 @@ impl Program {
         // What the top-level names hold is dropped as `main` ends. A
         // session says so only when it is done.
         match run {
-            Run::Whole | Run::Source | Run::Last { .. } => {}
+            Run::Whole | Run::Source | Run::Last { .. } | Run::CLibrary => {}
             Run::Tests => main_lines.push(self.tests_line(&emitter)),
             Run::Entry { .. } => main_lines.push("rt::mute(true);".to_string()),
             Run::End => main_lines.push("rt::mute(false);".to_string()),
@@ -832,6 +859,7 @@ impl Program {
             "fn main() {{\nrt::run(main_of_program);\n}}\nfn main_of_program() {{\n{}\n}}\n",
             main_lines.join("\n")
         ));
+        let (c_header, c_export_errors) = self.write_c_exports(&emitter, types, run, &mut text);
         if !generics.is_empty() {
             text.push_str(GENERIC_CHECKS);
             text.push_str(&generics);
@@ -889,13 +917,80 @@ impl Program {
             c_functions,
             crate_functions,
             rust,
+            c_header,
+            c_export_errors,
             places,
             unbuilt: emitter.unbuilt(),
             names: emitter.renamed(),
             numbered: emitter.marks(),
         }
     }
+
+    fn write_c_exports(
+        &self,
+        emitter: &Emitter<'_>,
+        types: &Types,
+        run: &Run,
+        rust: &mut String,
+    ) -> (Option<String>, Vec<Diagnostic>) {
+        if self.c_exports.is_empty() {
+            return (None, Vec::new());
+        }
+        let building_library = matches!(run, Run::CLibrary);
+        let mut header = c_exports::Header::new(types);
+        let mut symbols = HashSet::new();
+        let mut errors = Vec::new();
+        header.support("library-init", "", C_LIBRARY_INIT);
+        for (index, export) in self.c_exports.iter().enumerate() {
+            let symbol = c_exports::symbol(&export.name);
+            let report = |message| {
+                Diagnostic::error(Code::BadForm, message)
+                    .at(export.span)
+                    .label("in this C export contract")
+            };
+            if building_library
+                && !matches!(
+                    emitter.globals.get(&export.slot),
+                    Some(Global::Function { .. })
+                )
+            {
+                errors.push(report(format!(
+                    "C export `{}` needs an Aba function definition",
+                    export.name
+                )));
+                continue;
+            }
+            if !symbols.insert(symbol.clone()) {
+                errors.push(report(format!(
+                    "more than one C export would be named `{symbol}`"
+                )));
+                continue;
+            }
+            let path = emitter.function_path(export.slot);
+            match c_exports::export(&mut header, index, &symbol, &path, &export.function) {
+                Ok(code) => {
+                    header.add(code.prototype);
+                    if building_library {
+                        rust.push_str(&emitter.mark(export.span, &code.rust));
+                    }
+                }
+                Err(message) => errors.push(report(message)),
+            }
+        }
+        let (header, support) = header.finish();
+        if building_library {
+            rust.push_str(&support);
+        }
+        (Some(header), errors)
+    }
 }
+
+const C_LIBRARY_INIT: &str = "
+fn __aba_initialize_c_library() {
+        static INIT: std::sync::Once = std::sync::Once::new();
+        INIT.call_once(|| { rt::start(); main_of_program(); });
+}
+";
 
 fn shown_line(body: &mut Body, node: &Node, shown_as: &str) -> String {
     let declared = shape::normal(&node.ty);
@@ -947,6 +1042,8 @@ pub enum Run {
     /// are made, its forms are not run, and the test named as the program
     /// starts runs. With no test named, it says the names of its tests.
     Tests,
+    /// As a native library with C entry points, as `aba build --lib` builds.
+    CLibrary,
 }
 
 impl Run {
@@ -954,7 +1051,7 @@ impl Run {
     pub fn starts_at(&self) -> Option<usize> {
         match self {
             Run::Entry { starts_at } | Run::Last { starts_at } => Some(*starts_at),
-            Run::Whole | Run::Source | Run::End | Run::Tests => None,
+            Run::Whole | Run::Source | Run::End | Run::Tests | Run::CLibrary => None,
         }
     }
 }

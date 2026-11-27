@@ -63,6 +63,14 @@ pub enum Type {
     },
 }
 
+/// The zero-based positions of the callback and context in the C signatures.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CCallbackContext {
+    pub callback: usize,
+    pub argument: usize,
+    pub parameter: usize,
+}
+
 /// How a value crosses to C: the C type an extern contract's parameter or
 /// result has, or a C struct's field.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -88,6 +96,11 @@ pub enum CType {
     /// `Bytes`: a pointer to the first of a copy of them.
     Bytes,
     Void,
+    Callback {
+        params: Vec<CType>,
+        ret: Box<CType>,
+        context: Option<CCallbackContext>,
+    },
     Struct(Arc<CStruct>),
     /// `Array<T n>`, only as a C struct's field: `n` of `T` in a row.
     Array(Arc<CType>, usize),
@@ -131,7 +144,9 @@ impl CType {
             CType::I64 | CType::U64 | CType::F64 => 8,
             CType::I128 | CType::U128 => 16,
             CType::Isize | CType::Usize => size_of::<usize>(),
-            CType::Str | CType::Ptr | CType::Bytes => size_of::<*const u8>(),
+            CType::Str | CType::Ptr | CType::Bytes | CType::Callback { .. } => {
+                size_of::<*const u8>()
+            }
             CType::Void => 0,
             CType::Struct(layout) => layout.size,
             CType::Array(item, n) => item.size() * n,
@@ -150,7 +165,9 @@ impl CType {
             CType::I128 | CType::U128 => align_of::<u128>(),
             CType::F64 => align_of::<f64>(),
             CType::Isize | CType::Usize => align_of::<usize>(),
-            CType::Str | CType::Ptr | CType::Bytes => align_of::<*const u8>(),
+            CType::Str | CType::Ptr | CType::Bytes | CType::Callback { .. } => {
+                align_of::<*const u8>()
+            }
             CType::Void => 1,
             CType::Struct(layout) => layout.align,
             CType::Array(item, _) => item.align(),
@@ -167,6 +184,22 @@ pub struct CStruct {
     pub fields: Vec<(CType, usize)>,
     pub size: usize,
     pub align: usize,
+    pub bit_fields: Vec<Option<CBitField>>,
+}
+
+/// A C field backed by a limited number of integer bits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CBitField {
+    pub width: u8,
+    pub signed: bool,
+}
+
+impl CBitField {
+    pub fn bounds(self) -> (i128, i128) {
+        let maximum = (1_i128 << (self.width - u8::from(self.signed))) - 1;
+        let minimum = if self.signed { -maximum - 1 } else { 0 };
+        (minimum, maximum)
+    }
 }
 
 /// The most bytes a C type may take: as in Rust, a size must fit an
@@ -202,6 +235,7 @@ impl CStruct {
             fields: placed,
             size,
             align,
+            bit_fields: Vec::new(),
         })
     }
 }
@@ -213,6 +247,8 @@ pub enum Link {
     /// types. A `mut` parameter passes a pointer.
     C {
         library: Option<String>,
+        header_library: bool,
+        native_shim: Option<String>,
         symbol: String,
         params: Vec<CType>,
         ret: CType,
@@ -483,6 +519,7 @@ impl Types {
 pub struct HandleDef {
     pub name: String,
     pub rust_path: Option<String>,
+    pub c_pointer: bool,
 }
 
 impl PartialEq for HandleDef {

@@ -19,6 +19,55 @@ mod rt {
             .hash_one(value)
     }
 
+    type CallbackSlot = std::thread::LocalKey<std::cell::Cell<*mut std::ffi::c_void>>;
+
+    /// Register a borrowed callback for the extent of the native call.
+    pub fn with_c_callback<T>(
+        slot: &'static CallbackSlot,
+        state: *mut std::ffi::c_void,
+        call: impl FnOnce() -> T,
+    ) -> T {
+        struct Restore<'a> {
+            slot: &'a std::cell::Cell<*mut std::ffi::c_void>,
+            previous: *mut std::ffi::c_void,
+        }
+
+        impl Drop for Restore<'_> {
+            fn drop(&mut self) {
+                self.slot.set(self.previous);
+            }
+        }
+
+        slot.with(|slot| {
+            let _restore = Restore { slot, previous: slot.replace(state) };
+            call()
+        })
+    }
+
+    pub fn c_callback_state(
+        slot: &'static CallbackSlot,
+        context: Option<*mut std::ffi::c_void>,
+    ) -> *mut std::ffi::c_void {
+        let active = slot.try_with(std::cell::Cell::get).unwrap_or(std::ptr::null_mut());
+        if active.is_null() || context.is_some_and(|context| context != active) {
+            panic("C invoked an Aba callback outside its same-thread call");
+        }
+        active
+    }
+
+    /// An Aba unwind cannot cross the native frame. C provides no safe
+    /// return value for this unexpected failure.
+    pub fn run_c_callback<T>(run: impl FnOnce() -> T) -> T {
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(run)) {
+            Ok(result) => result,
+            Err(_) => {
+                eprintln!("panic: Aba callback cannot return safely to C");
+                flush();
+                std::process::exit(101);
+            }
+        }
+    }
+
     /// An address a C function gave, kept as the number it is so that it
     /// may go to another thread.
     #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -51,6 +100,24 @@ mod rt {
     std::thread_local! {
         /// The Aba place of the code this thread runs, by its number.
         static PLACE: std::cell::Cell<u32> = const { std::cell::Cell::new(NOWHERE) };
+        static C_EXPORT_CATCHES_PANIC: std::cell::Cell<bool> = const {
+            std::cell::Cell::new(false)
+        };
+    }
+
+    /// Lets a fallible C export catch an Aba panic without changing the
+    /// process-wide panic hook or the handling of panics on other threads.
+    pub fn contain_c_export_panic<T>(body: impl FnOnce() -> T) -> Result<T, ()> {
+        struct Restore(bool);
+
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                C_EXPORT_CATCHES_PANIC.with(|active| active.set(self.0));
+            }
+        }
+
+        let _restore = Restore(C_EXPORT_CATCHES_PANIC.with(|active| active.replace(true)));
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(body)).map_err(|_| ())
     }
 
     /// Proof that the place of the code running was just noted: what a
@@ -194,6 +261,7 @@ mod rt {
             frames.push((function, place));
             frames.len()
         });
+        let frame = Frame;
         if depth > MOST_CALLS {
             PLACE.with(|current| current.set(place));
             stop(
@@ -202,7 +270,7 @@ mod rt {
                 "give the recursion an end, or use a loop",
             );
         }
-        Frame
+        frame
     }
 
     impl Drop for Frame {
@@ -227,8 +295,8 @@ mod rt {
         })
     }
 
-    /// Stops the program, as Aba's `panic` does, at the place last noted.
-    /// Nothing is dropped on the way out.
+    /// Reports a panic at the last noted place. An ordinary program exits.
+    /// A fallible C export unwinds only to its Rust boundary.
     pub fn stop(headline: &str, label: &str, help: &str) -> ! {
         flush();
         let place = PLACE.with(std::cell::Cell::get);
@@ -242,6 +310,9 @@ mod rt {
             _ => eprintln!("panic: {headline}"),
         }
         flush();
+        if C_EXPORT_CATCHES_PANIC.with(std::cell::Cell::get) {
+            std::panic::resume_unwind(Box::new(()));
+        }
         std::process::exit(101)
     }
 
@@ -251,6 +322,13 @@ mod rt {
     }
 
     /// `(panic message)`.
+    pub fn c_bit_range<T: Copy + Into<i128>>(value: T, minimum: i128, maximum: i128, here: Here) -> T {
+        if !(minimum..=maximum).contains(&value.into()) {
+            panic_at("C bit-field value is out of range", here);
+        }
+        value
+    }
+
     pub fn panic_at(message: &str, _here: Here) -> ! {
         stop(message, "", "")
     }

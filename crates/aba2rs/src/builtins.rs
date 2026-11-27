@@ -212,6 +212,18 @@ impl Body<'_, '_> {
                 let enabled = self.write(&args[0], &Want::Value(Type::Bool));
                 Code::value(format!("rt::gen_lock({enabled})"), &Type::Bool)
             }
+            Op::CBitFieldRange => {
+                let value = self.write(&args[0], &Want::Value(value_type.clone()));
+                let minimum = self.write(&args[1], &Want::Value(Type::I128));
+                let maximum = self.write(&args[2], &Want::Value(Type::I128));
+                Code::value(
+                    format!(
+                        "rt::c_bit_range({value}, {minimum}, {maximum}, {})",
+                        self.here()
+                    ),
+                    value_type,
+                )
+            }
             Op::Panic => {
                 let message = self.code(&args[0]).to_borrow();
                 let here = self.here();

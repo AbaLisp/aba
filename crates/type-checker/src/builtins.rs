@@ -1660,6 +1660,12 @@ impl Checker {
         };
         let (old, old_name, _) = keep(scope, "old", read.of(part.holds.clone()));
         let (_, value_node) = self.check(value, scope, Some(&part.holds), Use::Move)?;
+        let value_node = match part.op {
+            PlaceOp::PutField(field) => {
+                self.checked_c_bit_field(&part.of, field as usize, value, value_node)?
+            }
+            _ => value_node,
+        };
         let mut args: Vec<Node> = index.map(at).into_iter().collect();
         args.push(value_node);
         steps.push(
@@ -2094,6 +2100,12 @@ impl Checker {
                 let value_node = match early {
                     Some(node) => node,
                     None => self.check(value, scope, Some(&part.holds), Use::Move)?.1,
+                };
+                let value_node = match part.op {
+                    PlaceOp::PutField(field) => {
+                        self.checked_c_bit_field(&part.of, field as usize, value, value_node)?
+                    }
+                    _ => value_node,
                 };
                 // a value put into a part that borrows is marked with the part's type, so
                 // the borrow checker can tell what is borrowed under which source name

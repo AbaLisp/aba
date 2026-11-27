@@ -6,6 +6,8 @@
 // them by value costs nothing on the normal path
 #![allow(clippy::result_large_err)]
 
+mod c_bindings;
+mod c_headers;
 pub mod dependencies;
 pub mod output;
 pub mod repl;

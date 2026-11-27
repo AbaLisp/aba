@@ -4,6 +4,8 @@
 
 mod body;
 mod builtins;
+mod c_export_text;
+mod c_exports;
 mod calls;
 mod code;
 mod crates;

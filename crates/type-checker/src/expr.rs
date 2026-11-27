@@ -23,7 +23,7 @@ use aba_core::trees::resolved::{
     Arg, Const, FnNode, Hook, Named, Node, NodeKind, Op, Pat, Place, SelectNode, Wrap,
 };
 use aba_core::trees::resolved::{RefStep, Slot};
-use aba_core::types::{FnType, Mode, Param, StructDef, Type};
+use aba_core::types::{CType, FnType, Link, Mode, Param, StructDef, Type};
 
 type Checked = Result<(Type, Node), Diagnostic>;
 
@@ -738,7 +738,15 @@ impl Checker {
             .at(span)
             .label("a keyword names a struct field")
             .help("use it in (Point :x 1.0), (get p :x) or (put! p :x 2.0)")),
-            ExprKind::Call(head, args) => self.check_call(head, args, span, scope, expected),
+            ExprKind::Call(head, args) => {
+                self.check_call(head, args, (span, false), scope, expected)
+            }
+            ExprKind::UnsafeCall(call) => match &call.kind {
+                ExprKind::Call(head, args) => {
+                    self.check_call(head, args, (call.span, true), scope, expected)
+                }
+                _ => Err(Diagnostic::error(Code::BadForm, "`unsafe` needs a call").at(span)),
+            },
             ExprKind::If(cond, then, other) => {
                 // a value made for the condition is dropped before a branch runs, as Rust
                 // drops the temporaries of an `if`'s condition
@@ -2649,7 +2657,7 @@ impl Checker {
         &self,
         head: &Expr,
         args: &[Expr],
-        span: Span,
+        (span, explicit_unsafe): (Span, bool),
         scope: &mut Scope,
         expected: Option<&Type>,
     ) -> Checked {
@@ -2677,6 +2685,32 @@ impl Checker {
                 return self.check_case_call(name, case?, args, span, scope, expected);
             }
             match self.find(name, scope) {
+                Found::Global {
+                    key,
+                    slot,
+                    ty: Type::Function(function),
+                    ..
+                } if explicit_unsafe
+                    && self
+                        .contracts
+                        .get(&key)
+                        .is_some_and(|contract| contract.unsafe_call) =>
+                {
+                    let named = aba_core::trees::resolved::Named {
+                        written: name.as_str().into(),
+                        held: key.as_str().into(),
+                        span: head.span,
+                    };
+                    scope.uses.insert(key);
+                    let callee = NodeKind::Use {
+                        place: Place::Global(slot),
+                        named,
+                        gives: false,
+                        takes: false,
+                    }
+                    .of(Type::Function(function.clone()));
+                    return self.check_args(name, callee, &function, args, span, scope);
+                }
                 Found::Builtin => return self.check_builtin(name, args, span, scope, expected),
                 Found::Struct(key) => {
                     let def = self.structs[&key].clone();
@@ -2719,6 +2753,24 @@ impl Checker {
         self.check_args(&name, callee, &function, args, span, scope)
     }
 
+    fn plain_c_callback(&self, node: &Node) -> bool {
+        match &node.kind {
+            NodeKind::Function(function) | NodeKind::MakeClosure(function, _) => {
+                function.captured.is_empty()
+            }
+            NodeKind::Use {
+                place: Place::Global(_),
+                named,
+                ..
+            } => self
+                .globals
+                .get(named.held.as_ref())
+                .is_some_and(|global| global.plain_function),
+            NodeKind::Scoped { body, .. } => self.plain_c_callback(body),
+            _ => false,
+        }
+    }
+
     pub(super) fn check_args(
         &self,
         name: &str,
@@ -2732,10 +2784,26 @@ impl Checker {
         if function.params.len() != args.len() {
             return Err(count_error(span, &name, &plural(function.params.len())));
         }
+        let c_parameters = match &callee.kind {
+            NodeKind::Use {
+                place: Place::Global(_),
+                named,
+                ..
+            } => self
+                .contracts
+                .get(named.held.as_ref())
+                .and_then(|contract| match &contract.link {
+                    Some(Link::C { params, .. }) => Some(params),
+                    _ => None,
+                }),
+            _ => None,
+        };
         let mut nodes = Vec::with_capacity(args.len());
         let mut held = Vec::new();
         let later = Self::to_hold(&args.iter().collect::<Vec<_>>());
-        for ((param, arg), later_leaves) in function.params.iter().zip(args).zip(later) {
+        for (index, ((param, arg), later_leaves)) in
+            function.params.iter().zip(args).zip(later).enumerate()
+        {
             let wrong = |found: &Type| {
                 let mut error = Diagnostic::error(Code::WrongArgumentType, "wrong argument type")
                     .at(arg.span)
@@ -2783,6 +2851,22 @@ impl Checker {
                         None => self.infer(arg, scope, Some(&param.ty), use_)?,
                     };
                     let (found, node) = self.passed(&param.ty, found, node, arg.span, use_)?;
+                    if let Some(CType::Callback { context, .. }) =
+                        c_parameters.and_then(|params| params.get(index))
+                    {
+                        if matches!(&found, Type::Function(function) if function.once) {
+                            return Err(Diagnostic::error(
+                                Code::WrongArgumentType,
+                                "C callbacks must be callable more than once",
+                            )
+                            .at(arg.span));
+                        }
+                        if context.is_none() && !self.plain_c_callback(&node) {
+                            return Err(Diagnostic::error(Code::WrongArgumentType, "a C callback without a context must be a noncapturing Aba function")
+                                .at(arg.span)
+                                .help("pass a plain function, or use a C binding with :callback-context"));
+                        }
+                    }
                     // a parameter that asks for a borrow is lent a value
                     // that has a name, as Rust's `px(&pt)` is
                     let (found, node) = match &param.ty {
@@ -3146,6 +3230,13 @@ impl Checker {
             _ => None,
         };
         if let Some(layout) = c_layout {
+            if !layout.bit_fields.is_empty() {
+                return Err(Diagnostic::error(
+                    Code::BadForm,
+                    "a C bit-field record cannot be converted to raw bytes",
+                )
+                .at(span));
+            }
             let node = NodeKind::CBytes {
                 value: Box::new(node),
                 layout,
@@ -3249,6 +3340,54 @@ impl Checker {
         ))
     }
 
+    pub(super) fn checked_c_bit_field(
+        &self,
+        record: &Type,
+        field: usize,
+        value: &Expr,
+        node: Node,
+    ) -> Result<Node, Diagnostic> {
+        let Type::Struct(def) = record else {
+            return Ok(node);
+        };
+        let Some(bits) = self
+            .types
+            .borrow()
+            .c_layout(def)
+            .and_then(|layout| layout.bit_fields.get(field).copied())
+            .flatten()
+        else {
+            return Ok(node);
+        };
+        let (minimum, maximum) = bits.bounds();
+        let known = match &node.kind {
+            NodeKind::Const(Const::Int(n)) => Some(*n),
+            NodeKind::Const(Const::UInt(n)) => i128::try_from(*n).ok(),
+            _ => None,
+        };
+        if let Some(known) = known {
+            if (minimum..=maximum).contains(&known) {
+                return Ok(node);
+            }
+            return Err(
+                Diagnostic::error(Code::BadForm, "C bit-field value is out of range")
+                    .at(value.span)
+                    .help(format!("write a value between {minimum} and {maximum}")),
+            );
+        }
+        let ty = node.ty.clone();
+        Ok(NodeKind::Builtin {
+            op: Op::CBitFieldRange,
+            args: vec![
+                node,
+                NodeKind::Const(Const::Int(minimum)).of(Type::I128),
+                NodeKind::Const(Const::Int(maximum)).of(Type::I128),
+            ],
+            span: value.span,
+        }
+        .of(ty))
+    }
+
     fn check_struct(
         &self,
         def: &Rc<StructDef>,
@@ -3261,6 +3400,13 @@ impl Checker {
         if let (Some(layout), [arg]) = (c_layout, args)
             && !matches!(arg.kind, ExprKind::Keyword(_))
         {
+            if !layout.bit_fields.is_empty() {
+                return Err(Diagnostic::error(
+                    Code::BadForm,
+                    "a C bit-field record cannot be made from raw bytes",
+                )
+                .at(span));
+            }
             return self.c_struct_from(def, layout, arg, span, scope);
         }
         let help = format!(
@@ -3317,6 +3463,8 @@ impl Checker {
             let later = Self::to_hold(&given.iter().map(|(_, value)| *value).collect::<Vec<_>>());
             for ((index, value), later_leaves) in given.iter().zip(later) {
                 let (_, node) = self.check(value, scope, Some(&fields[*index]), Use::Move)?;
+                let node =
+                    self.checked_c_bit_field(&Type::Struct(def.clone()), *index, value, node)?;
                 let node = self.hold_if_leaving(node, later_leaves, value.span, scope, &mut held);
                 // each value of a field that borrows is marked with the field's type, so
                 // the borrow checker can tell what is borrowed under which source name
