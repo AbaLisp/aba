@@ -13,6 +13,11 @@ fn c_consumer_reads_drops_and_checks_exported_text() {
 (use aba/flow)
 (use aba/io)
 (use aba/utf8)
+@(extern "C")
+(contract Text (struct [case:i32 default:i32 float:i32]))
+@(export "C")
+(contract echo-tag [own Text] Text)
+(defn echo-tag [text] text)
 @(export "C")
 (contract decorate [str] Result<String str>)
 (defn decorate [text]
@@ -43,6 +48,8 @@ fn c_consumer_reads_drops_and_checks_exported_text() {
 #include <string.h>
 
 int main(void) {
+    AbaRecord_Text value = aba_echo_tag((AbaRecord_Text){ .case_ = 7, .default_ = 8, .float_ = 9 });
+    assert(value.case_ == 7 && value.default_ == 8 && value.float_ == 9);
     const unsigned char input[] = { 'h', 0xc3, 0xa9, 0 };
     const unsigned char expected[] = { 'h', 0xc3, 0xa9, 0, '!' };
     AbaText *text = NULL;
@@ -68,6 +75,7 @@ int main(void) {
     aba_text_drop(text);
     return 0;
 }
+
 "#,
     )
     .unwrap();
@@ -99,4 +107,41 @@ int main(void) {
         ran.status,
         String::from_utf8_lossy(&ran.stderr)
     );
+}
+
+#[test]
+fn owned_text_helper_collisions_are_reported_at_the_export_contract() {
+    let dir = std::env::temp_dir().join(format!("aba-c-export-names-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("names.aba"),
+        r#"(use aba/def)
+(use aba/utf8)
+@(export "C")
+(contract text_drop [i32] i32)
+(defn text_drop [value] value)
+@(export "C")
+(contract text_view [str] String)
+(defn text_view [value] (own-text value))
+"#,
+    )
+    .unwrap();
+    for args in [vec!["check"], vec!["build", "--lib"]] {
+        let output = Command::new(env!("CARGO_BIN_EXE_aba"))
+            .current_dir(&dir)
+            .args(args)
+            .args(["--offline", "names.aba"])
+            .output()
+            .unwrap();
+        let errors = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success(), "{errors}");
+        for symbol in ["aba_text_drop", "aba_text_view"] {
+            assert!(
+                errors.contains(&format!(
+                    "C export `{symbol}` conflicts with an owned-text helper"
+                )),
+                "{errors}"
+            );
+        }
+    }
 }

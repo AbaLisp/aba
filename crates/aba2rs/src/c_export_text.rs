@@ -58,6 +58,10 @@ pub unsafe extern "C" fn aba_text_drop(text: *mut std::ffi::c_void) {
 }
 "#;
 
+pub(crate) fn reserves_symbol(header: &Header<'_>, symbol: &str) -> bool {
+    header.has_support("owned-text") && matches!(symbol, "aba_text_view" | "aba_text_drop")
+}
+
 fn is_text(ty: &Type) -> bool {
     matches!(ty, Type::Str | Type::String)
 }
@@ -129,6 +133,7 @@ fn body(converted: &[String], call: &str, output: bool) -> String {
         "{check_output}\
          let result = rt::contain_c_export_panic(|| -> Result<_, i32> {{\n        \
          {}\n        __aba_initialize_c_library();\n        Ok({call})\n    }});\n    \
+         rt::flush();\n    \
          match result {{\n        \
          Ok(Ok({success})) => {{ {commit}aba_c_export::OK }}\n        \
          Ok(Err(code)) => code,\n        \

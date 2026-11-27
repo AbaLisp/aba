@@ -653,11 +653,56 @@ fn a_c_export_rejects_an_aba_only_type_at_its_contract() {
     );
 }
 
+#[test]
+fn check_rejects_a_c_export_without_a_definition() {
+    let dir = folder("missing-c-export");
+    std::fs::write(
+        dir.join("missing.aba"),
+        "@(export \"C\")\n(contract missing [] i32)\n",
+    )
+    .unwrap();
+    let checked = aba(&["check", "--offline", "missing.aba"], &dir);
+    let errors = String::from_utf8_lossy(&checked.stderr);
+    assert!(!checked.status.success());
+    assert!(
+        errors.contains("needs an Aba function definition"),
+        "{errors}"
+    );
+    assert!(errors.contains("missing.aba:2:1"), "{errors}");
+}
+
+#[test]
+fn a_failed_header_install_leaves_the_previous_library_in_place() {
+    let dir = folder("c-export-install");
+    std::fs::write(
+        dir.join("answer.aba"),
+        "(use aba/def)\n@(export \"C\")\n(contract answer [] i32)\n(defn answer [] 42)\n",
+    )
+    .unwrap();
+    std::fs::create_dir(dir.join("answer.h")).unwrap();
+    let library = dir.join(format!(
+        "{}answer{}",
+        std::env::consts::DLL_PREFIX,
+        std::env::consts::DLL_SUFFIX
+    ));
+    std::fs::write(&library, b"previous library").unwrap();
+    let built = aba(&["build", "--lib", "--offline", "answer.aba"], &dir);
+    assert!(!built.status.success());
+    let errors = String::from_utf8_lossy(&built.stderr);
+    assert!(
+        errors.contains("header output is not a regular file"),
+        "{errors}"
+    );
+    assert_eq!(std::fs::read(library).unwrap(), b"previous library");
+}
+
 const C_POINT_DEPENDENCY: &str =
     r#"(depends-on point {:c-library "libpoint.so" :header "point.h" :c-flags ["-DPOINT_WIDE"]})"#;
 const C_POINT_IMPORT: &str = r#"@(extern "C" point "Point")
 (contract Point (c-type))"#;
-const C_POINT_MOVE: &str = r#"@(extern "C" point "move_point")
+const C_POINT_MOVE: &str = r#"@(extern "C" point "Delta")
+(contract Delta (c-type))
+@(extern "C" point "move_point")
 @unsafe
 (contract move-point (c-function))"#;
 
@@ -676,12 +721,15 @@ typedef int Delta;
 #endif
 Point move_point(Position point, Delta delta);
 int header_only(void);
+int object_export(void);
+Delta installed_delta(void);
 "#,
     )
     .unwrap();
+    std::fs::write(dir.join("object.c"), "int object_export = 42;").unwrap();
     std::fs::write(
         dir.join("point.c"),
-        "#include \"point.h\"\nPoint move_point(Position point, Delta delta) { point.x += (int)delta; return point; }",
+        "#include \"point.h\"\nPoint move_point(Position point, Delta delta) { point.x += (int)delta; return point; }\nDelta installed_delta(void) { return 4294967296L; }",
     )
     .unwrap();
     let build = Command::new("cc")
@@ -689,8 +737,10 @@ int header_only(void);
         .args([
             "-shared",
             "-fPIC",
+            "-g",
             "-DPOINT_WIDE",
             "point.c",
+            "object.c",
             "-o",
             "libpoint.so",
         ])
@@ -713,14 +763,14 @@ fn c_header_supplies_an_imported_record_and_function_signature() {
             r#"(use aba/def) (use aba/io)
 {C_POINT_DEPENDENCY}
 {C_POINT_IMPORT}
-@(extern "C" point "Position")
+{}
+@(extern "C" point-alias "Position")
 (contract Position (c-type))
-@unsafe
-@(extern "C" point "move_point")
-(contract move-point (c-function))
+{C_POINT_MOVE}
 (contract moved [Position i64] Point)
 (defn moved [point delta] (unsafe (move-point point delta)))
-(println (show (get (moved (Point :x 3 :y 9) 5) :x)))"#
+(println (show (get (moved (Point :x 3 :y 9) 5) :x)))"#,
+            C_POINT_DEPENDENCY.replacen("point {", "point-alias {", 1)
         ),
     )
     .unwrap();
@@ -734,10 +784,62 @@ fn c_header_supplies_an_imported_record_and_function_signature() {
 }
 
 #[test]
+fn two_modules_import_the_same_c_type_through_different_typedefs() {
+    let dir = make_c_point_library("c-typedef-modules");
+    std::fs::write(
+        dir.join("first.aba"),
+        format!(
+            r#"(use aba/def)
+{C_POINT_DEPENDENCY}
+{C_POINT_IMPORT}
+{C_POINT_MOVE}
+@export
+(contract moved [Point i64] i32)
+(defn moved [point delta] (get (unsafe (move-point point delta)) :x))"#
+        ),
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("second.aba"),
+        format!(
+            r#"{C_POINT_DEPENDENCY}
+@export
+@(extern "C" point "Position")
+(contract Position (c-type))"#
+        ),
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("main.aba"),
+        r#"(use aba/io)
+(import first)
+(import second)
+(println (show (first/moved (second/Position :x 3 :y 9) 5)))"#,
+    )
+    .unwrap();
+    let ran = aba(&["run", "--offline", "main.aba"], &dir);
+    assert!(
+        ran.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ran.stderr)
+    );
+    assert_eq!(ran.stdout, b"8\n");
+}
+
+#[test]
 fn header_contracts_reject_unsafe_or_incompatible_calls_before_running() {
     let dir = make_c_point_library("c-header-check");
     let cases = [
         (C_POINT_MOVE.to_owned(), "C type `Position` is not imported"),
+        (
+            format!(
+                r#"{C_POINT_IMPORT}
+@unsafe
+@(extern "C" point "move_point")
+(contract move-point (c-function))"#
+            ),
+            "C type `Delta` is not imported",
+        ),
         (
             format!("{C_POINT_IMPORT}\n{C_POINT_MOVE}\n(move-point (Point :x 1 :y 2) 3)"),
             "`move-point` is unsafe",
@@ -772,6 +874,14 @@ fn header_contracts_reject_unsafe_or_incompatible_calls_before_running() {
             .to_owned(),
             "point.aba:1:1",
         ),
+        (
+            r#"@unsafe
+@(extern "C" point "object_export")
+(contract object-export (c-function))
+"#
+            .to_owned(),
+            "non-function symbol",
+        ),
     ];
     for (source, expected) in cases {
         std::fs::write(
@@ -784,6 +894,23 @@ fn header_contracts_reject_unsafe_or_incompatible_calls_before_running() {
         assert!(!checked.status.success(), "accepted {source}");
         assert!(errors.contains(expected), "{errors}");
     }
+    std::fs::write(
+        dir.join("point.aba"),
+        r#"(depends-on point {:c-library "libpoint.so" :header "point.h"})
+@unsafe
+@(extern "C" point "installed_delta")
+(contract installed-delta (c-function))
+"#,
+    )
+    .unwrap();
+    let checked = aba(&["check", "--offline", "point.aba"], &dir);
+    let errors = String::from_utf8_lossy(&checked.stderr);
+    assert!(!checked.status.success());
+    assert!(
+        errors.contains("disagrees with the compiled signature"),
+        "{errors}"
+    );
+    assert!(errors.contains("point.aba:1:1"), "{errors}");
 }
 
 fn make_c_resource_library(name: &str) -> PathBuf {
@@ -897,6 +1024,60 @@ fn imported_c_bit_fields_round_trip_without_truncating_writes() {
             "{error}"
         );
     }
+
+    std::fs::write(
+        &script,
+        format!(
+            r#"(use aba/def) (use aba/io)
+{imports}
+(contract Observed (struct [flags:Flags]))
+(impl Drop Observed
+  (defn drop! [value]
+    (println (show (unsafe (flags-code (get value :flags)))))
+    nil))
+@(export "C")
+(contract checked-write [u32] Result<nil str>)
+(defn checked-write [mode]
+  (var value (Observed :flags (unsafe (flags-make))))
+  (put! (get value :flags) :mode mode)
+  (Ok nil))"#
+        ),
+    )
+    .unwrap();
+    let library = aba(&["build", "--lib", "--offline", "flags.aba"], &dir);
+    assert!(
+        library.status.success(),
+        "{}",
+        String::from_utf8_lossy(&library.stderr)
+    );
+    std::fs::write(
+        dir.join("caller.c"),
+        r#"#include "flags.h"
+int main(void) { return aba_checked_write(4) == ABA_PANIC ? 0 : 1; }"#,
+    )
+    .unwrap();
+    let compiled = Command::new("cc")
+        .current_dir(&dir)
+        .args(["caller.c", "./libflags.so", "-o", "caller"])
+        .arg(format!("-Wl,-rpath,{}", dir.display()))
+        .output()
+        .unwrap();
+    assert!(
+        compiled.status.success(),
+        "{}",
+        String::from_utf8_lossy(&compiled.stderr)
+    );
+    let ran = Command::new(dir.join("caller"))
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert!(
+        ran.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ran.stderr)
+    );
+    assert_eq!(ran.stdout, b"12\n");
+    assert_eq!(ran.stderr, b"panic: C bit-field value is out of range\n");
 }
 
 #[test]

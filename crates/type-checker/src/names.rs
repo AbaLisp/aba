@@ -203,6 +203,11 @@ impl Checker {
         if self.structs.contains_key(name) {
             return Found::Struct(key);
         }
+        if let Some((Type::Struct(def), _)) = self.aliases.get(name)
+            && self.types.borrow().c_layout(def).is_some()
+        {
+            return Found::Struct(def.name.clone());
+        }
         // `==` is both a built-in and Equal's contract: the built-in wins,
         // and finds the impl itself
         if is_builtin(name) {

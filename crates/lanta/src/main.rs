@@ -161,12 +161,16 @@ struct WorkFolder {
 
 impl WorkFolder {
     fn new() -> std::io::Result<WorkFolder> {
+        Self::in_directory(&std::env::temp_dir())
+    }
+
+    fn in_directory(directory: &std::path::Path) -> std::io::Result<WorkFolder> {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
             .as_nanos();
         let name = format!("aba-{}-{now}", std::process::id());
-        let path = std::env::temp_dir().join(name);
+        let path = directory.join(name);
         std::fs::create_dir(&path)?;
         Ok(WorkFolder { path })
     }
@@ -174,8 +178,6 @@ impl WorkFolder {
 
 impl Drop for WorkFolder {
     fn drop(&mut self) {
-        // A folder left behind is in the system's temporary folder,
-        // which the system clears.
         let _ = std::fs::remove_dir_all(&self.path);
     }
 }
@@ -296,15 +298,58 @@ fn build_c_library(file: &std::path::Path, offline: bool) -> ExitCode {
     let Some((built, declarations)) = built else {
         return ExitCode::from(FAILED);
     };
-    if let Err(error) = std::fs::copy(built, &library) {
-        eprintln!("error: cannot write `{}`: {error}", library.display());
-        return ExitCode::from(FAILED);
-    }
-    if let Err(error) = std::fs::write(&header, declarations) {
-        eprintln!("error: cannot write `{}`: {error}", header.display());
+    if let Err(error) = install_c_outputs(&built, &library, &header, &declarations) {
+        eprintln!(
+            "error: cannot install `{}` and `{}`: {error}",
+            library.display(),
+            header.display()
+        );
         return ExitCode::from(FAILED);
     }
     ExitCode::SUCCESS
+}
+
+fn install_c_outputs(
+    built: &std::path::Path,
+    library: &std::path::Path,
+    header: &std::path::Path,
+    declarations: &str,
+) -> std::io::Result<()> {
+    use std::{fs, io, path::Path};
+
+    let directory = library.parent().unwrap_or_else(|| Path::new("."));
+    let staging = WorkFolder::in_directory(directory)?;
+    let new_library = staging.path.join("library");
+    let new_header = staging.path.join("header");
+    let old_header = staging.path.join("previous-header");
+    fs::copy(built, &new_library)?;
+    fs::write(&new_header, declarations)?;
+    let had_header = match fs::symlink_metadata(header) {
+        Ok(metadata) if metadata.is_file() => {
+            fs::copy(header, &old_header)?;
+            true
+        }
+        Ok(_) => {
+            return Err(io::Error::other("the header output is not a regular file"));
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => false,
+        Err(error) => return Err(error),
+    };
+    fs::rename(new_header, header)?;
+    if let Err(install_error) = fs::rename(new_library, library) {
+        let restore = if had_header {
+            fs::rename(old_header, header)
+        } else {
+            fs::remove_file(header)
+        };
+        restore.map_err(|error| {
+            io::Error::other(format!(
+                "{install_error}; cannot restore the C header: {error}"
+            ))
+        })?;
+        return Err(install_error);
+    }
+    Ok(())
 }
 
 fn update_dependencies(file: &std::path::Path, offline: bool) -> ExitCode {

@@ -948,12 +948,10 @@ impl Program {
                     .at(export.span)
                     .label("in this C export contract")
             };
-            if building_library
-                && !matches!(
-                    emitter.globals.get(&export.slot),
-                    Some(Global::Function { .. })
-                )
-            {
+            if !matches!(
+                emitter.globals.get(&export.slot),
+                Some(Global::Function { .. })
+            ) {
                 errors.push(report(format!(
                     "C export `{}` needs an Aba function definition",
                     export.name
@@ -975,6 +973,19 @@ impl Program {
                     }
                 }
                 Err(message) => errors.push(report(message)),
+            }
+        }
+        for export in &self.c_exports {
+            let symbol = c_exports::symbol(&export.name);
+            if crate::c_export_text::reserves_symbol(&header, &symbol) {
+                errors.push(
+                    Diagnostic::error(
+                        Code::BadForm,
+                        format!("C export `{symbol}` conflicts with an owned-text helper"),
+                    )
+                    .at(export.span)
+                    .label("rename this C export"),
+                );
             }
         }
         let (header, support) = header.finish();

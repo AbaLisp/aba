@@ -2,6 +2,7 @@
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 use aba_core::errors::codes::Code;
 use aba_core::errors::diagnostic::Diagnostic;
@@ -9,13 +10,15 @@ use aba_core::errors::span::Span;
 use aba_core::trees::ast::{Binder, ContractExpr, ContractKind, ParamText};
 use aba_core::types::{CBitField, Mode, TypeText};
 
-use crate::c_headers::{Header, HeaderType, Record, RecordId, Shim, Signature};
+use crate::c_headers::{Declaration, Header, HeaderType, LibraryDebug, RecordId, Shim, Signature};
 
 pub(crate) struct CBinding {
     pub(crate) header: Header,
     declaration: Span,
-    records: RefCell<BTreeMap<String, Record>>,
-    imported: RefCell<BTreeMap<RecordId, Imported>>,
+    declarations: RefCell<BTreeMap<String, Declaration>>,
+    imported: Rc<RefCell<BTreeMap<RecordId, Imported>>>,
+    scalars: Rc<RefCell<BTreeMap<String, String>>>,
+    library_debug: LibraryDebug,
     shims: RefCell<Vec<Shim>>,
 }
 
@@ -32,18 +35,29 @@ struct Mirror {
 }
 
 impl CBinding {
-    pub(crate) fn new(header: Header, declaration: Span) -> Self {
+    pub(crate) fn new(header: Header, declaration: Span, same_header: Option<&Self>) -> Self {
         Self {
             header,
             declaration,
-            records: RefCell::new(BTreeMap::new()),
-            imported: RefCell::new(BTreeMap::new()),
+            declarations: RefCell::new(BTreeMap::new()),
+            imported: same_header.map_or_else(Rc::default, |binding| Rc::clone(&binding.imported)),
+            scalars: same_header.map_or_else(Rc::default, |binding| Rc::clone(&binding.scalars)),
+            library_debug: LibraryDebug::default(),
             shims: RefCell::new(Vec::new()),
         }
     }
 
     fn type_text(&self, ty: &HeaderType) -> Result<TypeText, String> {
         match ty {
+            HeaderType::Scalar {
+                typedef: Some(alias),
+                ..
+            } => self
+                .scalars
+                .borrow()
+                .get(alias)
+                .map(|name| named(name))
+                .ok_or_else(|| missing_type(alias)),
             HeaderType::Scalar { aba, .. } => Ok(named(aba)),
             HeaderType::Record {
                 id: RecordId::Opaque(_),
@@ -59,35 +73,17 @@ impl CBinding {
                 "Array".into(),
                 vec![self.type_text(item)?, TypeText::Number(*length)],
             )),
-            HeaderType::Pointer {
-                target,
-                constant: false,
-            } if matches!(&**target, HeaderType::Scalar { aba: "nil", .. }) => Ok(named("Ptr")),
-            HeaderType::Pointer {
-                target,
-                constant: true,
-            } if matches!(&**target, HeaderType::Scalar { c, .. } if c == "char") => {
-                Ok(named("str"))
-            }
-            HeaderType::Pointer { target, .. }
-                if matches!(
-                    &**target,
-                    HeaderType::Record {
-                        id: RecordId::Opaque(_),
-                        ..
-                    }
-                ) =>
-            {
-                let HeaderType::Record { id, name } = &**target else {
-                    unreachable!()
-                };
-                self.imported
+            HeaderType::Pointer { target, constant } => match pointer_kind(target, *constant) {
+                Some(PointerKind::Void) => Ok(named("Ptr")),
+                Some(PointerKind::Text) => Ok(named("str")),
+                Some(PointerKind::Opaque { id, name }) => self
+                    .imported
                     .borrow()
                     .get(id)
                     .map(|record| named(&record.aba))
-                    .ok_or_else(|| missing_type(name))
-            }
-            HeaderType::Pointer { .. } => Err("this C pointer type is unsupported".into()),
+                    .ok_or_else(|| missing_type(name)),
+                None => Err("this C pointer type is unsupported".into()),
+            },
             HeaderType::Callback(_) => Err("a C callback must be a function parameter".into()),
         }
     }
@@ -101,31 +97,18 @@ impl CBinding {
                 .get(id)
                 .map(|record| record.c.clone())
                 .ok_or_else(|| missing_type(name)),
-            HeaderType::Pointer {
-                target,
-                constant: false,
-            } if matches!(&**target, HeaderType::Scalar { aba: "nil", .. }) => Ok("void *".into()),
-            HeaderType::Pointer {
-                target,
-                constant: true,
-            } if matches!(&**target, HeaderType::Scalar { c, .. } if c == "char") => {
-                Ok("const char *".into())
-            }
-            HeaderType::Pointer { target, constant }
-                if matches!(
-                    &**target,
-                    HeaderType::Record {
-                        id: RecordId::Opaque(_),
-                        ..
-                    }
-                ) =>
-            {
-                let target = self.c_type_text(target)?;
-                Ok(format!(
-                    "{}{target} *",
-                    if *constant { "const " } else { "" }
-                ))
-            }
+            HeaderType::Pointer { target, constant } => match pointer_kind(target, *constant) {
+                Some(PointerKind::Void) => Ok("void *".into()),
+                Some(PointerKind::Text) => Ok("const char *".into()),
+                Some(PointerKind::Opaque { .. }) => {
+                    let target = self.c_type_text(target)?;
+                    Ok(format!(
+                        "{}{target} *",
+                        if *constant { "const " } else { "" }
+                    ))
+                }
+                None => Err("this C pointer type is unsupported".into()),
+            },
             _ => Err("this C argument cannot cross the direct C ABI".into()),
         }
     }
@@ -223,6 +206,9 @@ impl CBinding {
         context: Option<usize>,
     ) -> Result<TypeText, String> {
         let value = |ty: &HeaderType| -> Result<TypeText, String> {
+            if self.needs_mirror(ty) {
+                return Err("C callbacks with bit-field records by value are unsupported".into());
+            }
             let text = self.type_text(ty)?;
             if text == named("str") {
                 return Err("C text in a callback signature is unsupported".into());
@@ -264,9 +250,12 @@ impl CBinding {
         Ok(format!("{result} (*)({params})"))
     }
 
-    pub(crate) fn resolve(&self, contract: &mut ContractExpr) -> Result<(), Diagnostic> {
+    pub(crate) fn resolve(
+        &self,
+        contract: &mut ContractExpr,
+    ) -> Result<Option<RecordId>, Diagnostic> {
         let Some(link) = &mut contract.link else {
-            return Ok(());
+            return Ok(None);
         };
         let at = link.span;
         let diagnostic = |why| Diagnostic::error(Code::BadForm, why).at(at);
@@ -291,15 +280,26 @@ impl CBinding {
                 if link.blocking {
                     return Err(failure(":blocking applies to functions".to_owned()));
                 }
-                let cached = self.records.borrow().get(symbol).cloned();
-                let record = match cached {
-                    Some(record) => record,
+                let cached = self.declarations.borrow().get(symbol).cloned();
+                let declaration = match cached {
+                    Some(declaration) => declaration,
                     None => {
-                        let record = self.header.record(symbol).map_err(failure)?;
-                        self.records
+                        let declaration = self.header.declaration(symbol).map_err(failure)?;
+                        self.declarations
                             .borrow_mut()
-                            .insert(symbol.clone(), record.clone());
-                        record
+                            .insert(symbol.clone(), declaration.clone());
+                        declaration
+                    }
+                };
+                let record = match declaration {
+                    Declaration::Record(record) => record,
+                    Declaration::Scalar(aba) => {
+                        self.scalars
+                            .borrow_mut()
+                            .insert(symbol.clone(), contract.name.clone());
+                        contract.kind = ContractKind::Alias(named(aba));
+                        contract.link = None;
+                        return Ok(None);
                     }
                 };
                 if let Some(previous) = self.imported.borrow().get(&record.id)
@@ -307,12 +307,12 @@ impl CBinding {
                 {
                     contract.kind = ContractKind::Alias(named(&previous.aba));
                     contract.link = None;
-                    return Ok(());
+                    return Ok(None);
                 }
                 if matches!(record.id, RecordId::Opaque(_)) {
                     contract.kind = ContractKind::CHeaderHandle;
                     self.imported.borrow_mut().insert(
-                        record.id,
+                        record.id.clone(),
                         Imported {
                             aba: contract.name.clone(),
                             c: symbol.clone(),
@@ -320,7 +320,7 @@ impl CBinding {
                         },
                     );
                     contract.link = None;
-                    return Ok(());
+                    return Ok(Some(record.id));
                 }
                 if record
                     .fields
@@ -390,7 +390,7 @@ impl CBinding {
                 };
                 contract.kind = ContractKind::Struct(fields);
                 self.imported.borrow_mut().insert(
-                    record.id,
+                    record.id.clone(),
                     Imported {
                         aba: contract.name.clone(),
                         c: symbol.clone(),
@@ -399,6 +399,7 @@ impl CBinding {
                 );
                 link.args.clear();
                 link.named_dependency = false;
+                return Ok(Some(record.id));
             }
             ContractKind::CHeaderFunction => {
                 if !contract.unsafe_call {
@@ -408,7 +409,7 @@ impl CBinding {
                 }
                 let signature = self.header.function(symbol).map_err(failure)?;
                 self.header
-                    .check_export(symbol)
+                    .check_export(symbol, &signature, &self.library_debug)
                     .map_err(|why| Diagnostic::error(Code::BadForm, why).at(self.declaration))?;
                 let context = link.callback_context;
                 if let Some(context) = context {
@@ -491,7 +492,7 @@ impl CBinding {
                 ));
             }
         }
-        Ok(())
+        Ok(None)
     }
 }
 
@@ -519,6 +520,27 @@ fn named(name: &str) -> TypeText {
 
 fn missing_type(name: &str) -> String {
     format!("C type `{name}` is not imported; add its (c-type) contract")
+}
+
+enum PointerKind<'a> {
+    Void,
+    Text,
+    Opaque { id: &'a RecordId, name: &'a str },
+}
+
+fn pointer_kind(target: &HeaderType, constant: bool) -> Option<PointerKind<'_>> {
+    match (target, constant) {
+        (HeaderType::Scalar { aba: "nil", .. }, false) => Some(PointerKind::Void),
+        (HeaderType::Scalar { c, .. }, true) if c == "char" => Some(PointerKind::Text),
+        (
+            HeaderType::Record {
+                id: id @ RecordId::Opaque(_),
+                name,
+            },
+            _,
+        ) => Some(PointerKind::Opaque { id, name }),
+        _ => None,
+    }
 }
 
 fn void_pointer(ty: Option<&HeaderType>) -> bool {

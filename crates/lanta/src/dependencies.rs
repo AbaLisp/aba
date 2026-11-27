@@ -181,11 +181,16 @@ fn parse_c<'a>(
                     FormKind::Str(flag)
                         if ["-D", "-U", "-I"].iter().any(|prefix| {
                             flag.starts_with(prefix) && flag.len() > prefix.len()
-                        }) =>
+                        }) || matches!(
+                            flag.as_str(),
+                            "-fsigned-char" | "-funsigned-char" | "-fshort-enums"
+                        ) =>
                     {
                         Ok(flag.clone())
                     }
-                    _ => Err(bad("C flags support attached -D, -U and -I arguments")),
+                    _ => Err(bad(
+                        "C flags support attached -D, -U, -I and supported C layout options",
+                    )),
                 })
                 .collect::<Result<Vec<_>, _>>()?;
             if flags.replace(given).is_some() {

@@ -5,7 +5,7 @@
 use std::rc::Rc;
 
 use crate::errors::span::Span;
-use crate::types::{CBitField, CCallbackContext, Mode, TypeText};
+use crate::types::{CBitField, CCallbackContext, Mode, Type, TypeText};
 
 #[derive(Debug, Clone)]
 pub struct Expr {
@@ -53,6 +53,8 @@ pub enum ContractKind {
     CHeaderType,
     CHeaderFunction,
     CHeaderHandle,
+    /// An explicit import of a C type that this session has already resolved.
+    CHeaderAlias(Type),
 }
 
 #[derive(Debug, Clone)]

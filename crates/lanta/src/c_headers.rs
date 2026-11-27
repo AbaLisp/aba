@@ -1,12 +1,13 @@
 //! Types resolved by the C compiler for a dependency's public header.
 
+use std::cell::OnceCell;
 use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) enum RecordId {
     Declaration {
         file: usize,
@@ -21,6 +22,7 @@ pub(crate) enum HeaderType {
     Scalar {
         aba: &'static str,
         c: String,
+        typedef: Option<String>,
     },
     Record {
         id: RecordId,
@@ -57,6 +59,12 @@ pub(crate) struct Record {
 }
 
 #[derive(Debug, Clone)]
+pub(crate) enum Declaration {
+    Record(Record),
+    Scalar(&'static str),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(crate) struct Header {
     pub(crate) path: PathBuf,
     pub(crate) library: PathBuf,
@@ -142,36 +150,46 @@ impl Header {
             std::env::temp_dir().join(format!("aba-c-header-{}-{number}.o", std::process::id())),
         );
         self.compile(source, &output)?;
+        DebugInfo::parse(&Self::read_debug(&output.0)?)
+    }
+
+    fn read_debug(path: &std::path::Path) -> Result<String, String> {
         let ran = Command::new("readelf")
             .args(["--debug-dump=info", "--wide"])
-            .arg(&output.0)
+            .arg(path)
             .env("LC_ALL", "C")
             .output()
             .map_err(|error| format!("cannot inspect C header information: {error}"))?;
         if !ran.status.success() {
             return Err(String::from_utf8_lossy(&ran.stderr).trim().to_owned());
         }
-        DebugInfo::parse(&String::from_utf8_lossy(&ran.stdout))
+        Ok(String::from_utf8_lossy(&ran.stdout).into_owned())
     }
 
-    pub(crate) fn record(&self, name: &str) -> Result<Record, String> {
+    pub(crate) fn declaration(&self, name: &str) -> Result<Declaration, String> {
         if !type_name(name) {
             return Err("expected a C typedef or struct tag".into());
         }
         let initial = self.probe(&format!(
             "typedef {name} aba_probe_record; aba_probe_record *aba_probe_seen;"
         ))?;
-        let initial_entry = initial.canonical(initial.named("typedef", "aba_probe_record")?)?;
+        let written = initial.named("typedef", "aba_probe_record")?;
+        let initial_entry = initial.canonical(written)?;
+        if initial_entry.kind == "base_type"
+            && let HeaderType::Scalar { aba, .. } = initial.decode(written, 0)?
+        {
+            return Ok(Declaration::Scalar(aba));
+        }
         if initial_entry.kind != "structure_type" {
-            return Err("the C declaration is not a struct".into());
+            return Err("expected a C struct or scalar typedef".into());
         }
         if initial_entry.attr("declaration").is_some() {
-            return Ok(Record {
+            return Ok(Declaration::Record(Record {
                 id: initial_entry.record_id()?,
                 fields: Vec::new(),
                 size: 0,
                 align: 0,
-            });
+            }));
         }
         let info = self.probe(&format!(
             "typedef {name} aba_probe_record;\nunsigned char aba_probe_alignment[_Alignof(aba_probe_record) + 1];"
@@ -209,12 +227,12 @@ impl Header {
                 })
             })
             .collect::<Result<Vec<_>, String>>()?;
-        Ok(Record {
+        Ok(Declaration::Record(Record {
             id: entry.record_id()?,
             fields,
             size: entry.number("byte_size").ok_or("the C record is opaque")?,
             align,
-        })
+        }))
     }
 
     pub(crate) fn function(&self, name: &str) -> Result<Signature, String> {
@@ -235,7 +253,12 @@ impl Header {
         Ok(Shim { object, symbol })
     }
 
-    pub(crate) fn check_export(&self, name: &str) -> Result<(), String> {
+    pub(crate) fn check_export(
+        &self,
+        name: &str,
+        signature: &Signature,
+        library_debug: &LibraryDebug,
+    ) -> Result<(), String> {
         let mut inspector = Command::new("nm");
         if self
             .library
@@ -245,7 +268,7 @@ impl Header {
             inspector.arg("-D");
         }
         let ran = inspector
-            .args(["-g", "--defined-only"])
+            .args(["-P", "-g", "--defined-only"])
             .arg(&self.library)
             .env("LC_ALL", "C")
             .output()
@@ -254,23 +277,75 @@ impl Header {
             return Err(String::from_utf8_lossy(&ran.stderr).trim().to_owned());
         }
         let symbols = String::from_utf8_lossy(&ran.stdout);
-        let has_export = symbols
-            .lines()
-            .filter_map(|line| line.split_whitespace().last())
-            .any(|export| {
-                export == name
-                    || export
-                        .split_once("@@")
-                        .is_some_and(|(symbol, _)| symbol == name)
-            });
-        if has_export {
-            Ok(())
-        } else {
-            Err(format!(
-                "the C header declares `{name}` but `{}` does not export it",
-                self.library.display()
-            ))
+        let mut found = false;
+        for line in symbols.lines() {
+            let mut fields = line.split_whitespace();
+            let Some(export) = fields.next() else {
+                continue;
+            };
+            if export == name
+                || export
+                    .split_once("@@")
+                    .is_some_and(|(base, _)| base == name)
+            {
+                found = true;
+                if matches!(fields.next(), Some("T" | "W" | "i" | "I")) {
+                    return self.check_library_signature(name, signature, library_debug);
+                }
+            }
         }
+        let problem = if found {
+            "exports it as a non-function symbol"
+        } else {
+            "does not export it"
+        };
+        Err(format!(
+            "the C header declares function `{name}` but `{}` {problem}",
+            self.library.display()
+        ))
+    }
+
+    fn check_library_signature(
+        &self,
+        name: &str,
+        signature: &Signature,
+        library_debug: &LibraryDebug,
+    ) -> Result<(), String> {
+        let sections = library_debug.0.get_or_init(|| {
+            let Ok(output) = Self::read_debug(&self.library) else {
+                return Vec::new();
+            };
+            // Each archive member has its own DWARF offsets.
+            output
+                .split("\nFile: ")
+                .filter_map(|section| DebugInfo::parse(section).ok())
+                .collect()
+        });
+        let definitions = sections.iter().flat_map(|debug| {
+            debug.entries.iter().filter_map(move |entry| {
+                (entry.kind == "subprogram"
+                    && entry.attr("external").is_some()
+                    && entry.attr("declaration").is_none()
+                    && entry.attr("linkage_name").or_else(|| entry.attr("name")) == Some(name))
+                .then_some((debug, entry))
+            })
+        });
+        let mut known = false;
+        for (debug, definition) in definitions {
+            if let Ok(compiled) = debug.signature(definition, 0) {
+                known = true;
+                if !signature.conflicts_with(&compiled) {
+                    return Ok(());
+                }
+            }
+        }
+        if known {
+            return Err(format!(
+                "the C declaration of `{name}` disagrees with the compiled signature in `{}`",
+                self.library.display()
+            ));
+        }
+        Ok(())
     }
 
     /// DWARF does not always encode a non-default calling convention. A
@@ -294,6 +369,34 @@ impl Header {
         self.compile(&format!(
             "typedef {result} (*aba_expected_call)({params});\n_Static_assert(__builtin_types_compatible_p(__typeof__(&{name}), aba_expected_call), \"unsupported C signature or calling convention\");"
         ), &output)
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct LibraryDebug(OnceCell<Vec<DebugInfo>>);
+
+impl Signature {
+    fn conflicts_with(&self, compiled: &Self) -> bool {
+        fn type_conflict(declared: &HeaderType, compiled: &HeaderType) -> bool {
+            match (declared, compiled) {
+                (
+                    HeaderType::Scalar { aba: declared, .. },
+                    HeaderType::Scalar { aba: compiled, .. },
+                ) => declared != compiled,
+                (HeaderType::Callback(declared), HeaderType::Callback(compiled)) => {
+                    declared.conflicts_with(compiled)
+                }
+                _ => std::mem::discriminant(declared) != std::mem::discriminant(compiled),
+            }
+        }
+
+        self.params.len() != compiled.params.len()
+            || type_conflict(&self.result, &compiled.result)
+            || self
+                .params
+                .iter()
+                .zip(&compiled.params)
+                .any(|(declared, actual)| type_conflict(declared, actual))
     }
 }
 
@@ -438,7 +541,10 @@ impl DebugInfo {
 
     fn signature(&self, entry: &Entry, depth: usize) -> Result<Signature, String> {
         let entry = self.canonical(entry)?;
-        if depth >= 32 || entry.kind != "subroutine_type" || entry.attr("prototyped").is_none() {
+        if depth >= 32
+            || !matches!(entry.kind.as_str(), "subroutine_type" | "subprogram")
+            || entry.attr("prototyped").is_none()
+        {
             return Err("expected a C function with a prototype".into());
         }
         let params = self
@@ -513,6 +619,7 @@ impl DebugInfo {
                 Ok(HeaderType::Scalar {
                     aba,
                     c: c.to_owned(),
+                    typedef: self.typedef_name(written).map(str::to_owned),
                 })
             }
             "structure_type" => {
@@ -572,11 +679,23 @@ impl DebugInfo {
             kind => Err(format!("unsupported C type `{kind}`")),
         }
     }
+
+    fn typedef_name<'a>(&'a self, mut entry: &'a Entry) -> Option<&'a str> {
+        for _ in 0..64 {
+            match entry.kind.as_str() {
+                "typedef" => return entry.attr("name"),
+                "const_type" | "restrict_type" => entry = self.type_of(entry).ok()?,
+                _ => return None,
+            }
+        }
+        None
+    }
 }
 
 fn void_type() -> HeaderType {
     HeaderType::Scalar {
         aba: "nil",
         c: "void".into(),
+        typedef: None,
     }
 }

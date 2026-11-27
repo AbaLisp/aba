@@ -89,6 +89,10 @@ impl<'a> Header<'a> {
         self.prototypes.push(prototype);
     }
 
+    pub(crate) fn has_support(&self, name: &str) -> bool {
+        self.supports.contains(name)
+    }
+
     pub(crate) fn finish(self) -> (String, String) {
         let header = format!(
             "#pragma once\n#include <stddef.h>\n#include <stdint.h>\n\n{}{}\n",
@@ -155,7 +159,11 @@ pub(crate) fn symbol(name: &str) -> String {
 }
 
 fn record_name(name: &str) -> String {
-    format!("Aba{}", names::ident(name))
+    let name = names::ident(name);
+    match name.as_str() {
+        "Result" | "Text" | "TextView" => format!("AbaRecord_{name}"),
+        _ => format!("Aba{name}"),
+    }
 }
 
 fn c_field_name(name: &str) -> String {
@@ -164,21 +172,39 @@ fn c_field_name(name: &str) -> String {
     if matches!(
         name.as_str(),
         "auto"
+            | "break"
+            | "case"
+            | "char"
+            | "const"
+            | "continue"
+            | "default"
+            | "do"
             | "double"
+            | "else"
+            | "enum"
+            | "extern"
+            | "float"
+            | "for"
             | "goto"
+            | "if"
             | "inline"
             | "int"
             | "long"
             | "register"
             | "restrict"
+            | "return"
             | "short"
             | "signed"
             | "sizeof"
+            | "static"
+            | "struct"
             | "switch"
             | "typedef"
+            | "union"
             | "unsigned"
             | "void"
             | "volatile"
+            | "while"
             | "_Alignas"
             | "_Alignof"
             | "_Atomic"
@@ -265,7 +291,7 @@ pub(crate) fn export(
     );
     let rust = format!(
         "#[unsafe(export_name = {name:?})]\n         pub extern \"C\" fn __aba_c_export_{index}({}) -> {rust_result} {{\n    \
-         __aba_initialize_c_library();\n    {}\n    {returned}\n}}\n",
+         __aba_initialize_c_library();\n    {}\n    let result = {returned};\n    rt::flush();\n    result\n}}\n",
         parameters.rust.join(", "),
         parameters.converted.join("\n    ")
     );

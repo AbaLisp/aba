@@ -8,6 +8,8 @@ int apply(int (*callback)(int), int value);
 int apply_twice(void *context, int (*callback)(int, void *), int value);
 void remember(int (*callback)(int));
 int invoke_saved(int value);
+typedef struct { unsigned mode : 2; unsigned armed : 1; } Flags;
+unsigned apply_flags(unsigned (*callback)(Flags));
 "#;
 const IMPLEMENTATION: &str = r#"
 #include "callbacks.h"
@@ -21,6 +23,9 @@ int apply_twice(void *context, int (*callback)(int, void *), int value) {
 static int (*saved_callback)(int);
 void remember(int (*callback)(int)) { saved_callback = callback; }
 int invoke_saved(int value) { return saved_callback(value); }
+unsigned apply_flags(unsigned (*callback)(Flags)) {
+    return callback((Flags){ .mode = 2, .armed = 1 });
+}
 "#;
 const DEPENDENCY: &str = r#"(use aba/def) (use aba/io)
 (depends-on callbacks {:c-library "libcallbacks.so" :header "callbacks.h"})"#;
@@ -66,6 +71,25 @@ fn prints(output: Output, expected: &[u8]) {
         String::from_utf8_lossy(&output.stderr)
     );
     assert_eq!(output.stdout, expected);
+}
+
+#[test]
+fn c_callback_rejects_bit_field_records_by_value() {
+    let output = aba(
+        "bitfields",
+        "check",
+        r#"@(extern "C" callbacks "Flags")
+(contract Flags (c-type))
+@unsafe
+@(extern "C" callbacks "apply_flags")
+(contract apply-flags (c-function))"#,
+    );
+    let errors = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success());
+    assert!(
+        errors.contains("callbacks with bit-field records by value"),
+        "{errors}"
+    );
 }
 
 #[test]

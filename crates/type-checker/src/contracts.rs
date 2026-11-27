@@ -151,7 +151,13 @@ impl Checker {
                 let head = format!("(contract {titled} {function})");
                 (Type::Function(Rc::new(function)), head, None)
             }
-            ContractKind::Alias(_) if !generic.is_empty() => return Err(not_generic("an alias")),
+            ContractKind::Alias(_) | ContractKind::CHeaderAlias(_) if !generic.is_empty() => {
+                return Err(not_generic("an alias"));
+            }
+            ContractKind::CHeaderAlias(ty) => {
+                let head = format!("(contract {name} (alias {ty}))");
+                (ty.clone(), head, Some(NewType::Alias(ty.clone(), None)))
+            }
             ContractKind::Alias(text) => {
                 let c = self.c_type(text, span).ok();
                 let ty = match &c {
@@ -364,7 +370,10 @@ impl Checker {
         };
         // a name for a type is not a function: `Changer` may name the
         // type of fns that change an argument
-        if !matches!(contract.kind, ContractKind::Alias(_)) {
+        if !matches!(
+            contract.kind,
+            ContractKind::Alias(_) | ContractKind::CHeaderAlias(_)
+        ) {
             self.check_name_rules(name, &ty, span)?;
         }
         let slot = (def.is_none() && generic.is_empty()).then(|| self.fresh_slots(&ty));

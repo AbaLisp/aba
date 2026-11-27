@@ -8,6 +8,7 @@ use std::sync::atomic::Ordering;
 use nu_ansi_term::Style;
 
 use crate::c_bindings::CBinding;
+use crate::c_headers::{Header, RecordId};
 use crate::dependencies::{self, Declared};
 use crate::runtime_report::{self, Record};
 use crate::source::{FileSources, SourceLoader};
@@ -118,6 +119,7 @@ pub struct Session {
     expansions: Vec<macros::Expansion>,
     rust_dependencies: HashMap<(usize, String), String>,
     c_dependencies: HashMap<(usize, String), CBinding>,
+    c_types: HashMap<(Header, RecordId), Type>,
     offline: bool,
     /// Whether the type checker refused the last form, before it did anything.
     check_failed: bool,
@@ -337,6 +339,7 @@ impl Session {
             expansions: Vec::new(),
             rust_dependencies: HashMap::new(),
             c_dependencies: HashMap::new(),
+            c_types: HashMap::new(),
             offline: false,
             check_failed: false,
             early_run: Vec::new(),
@@ -407,8 +410,14 @@ impl Session {
                     let header = dependency.resolve(directory).map_err(|why| {
                         Stop::panic(Diagnostic::error(Code::BadForm, why).at(form.span))
                     })?;
-                    self.c_dependencies
-                        .insert(key, CBinding::new(header, form.span));
+                    let same_header =
+                        self.c_dependencies
+                            .iter()
+                            .find_map(|((source, _), binding)| {
+                                (*source == id && binding.header == header).then_some(binding)
+                            });
+                    let binding = CBinding::new(header, form.span, same_header);
+                    self.c_dependencies.insert(key, binding);
                     continue;
                 }
             };
@@ -438,12 +447,15 @@ impl Session {
         Ok(())
     }
 
-    fn resolve_extern_dependency(&self, expr: &mut Expr) -> Result<(), Diagnostic> {
+    fn resolve_extern_dependency(
+        &self,
+        expr: &mut Expr,
+    ) -> Result<Option<(Header, RecordId)>, Diagnostic> {
         let ExprKind::Contract(contract) = &mut expr.kind else {
-            return Ok(());
+            return Ok(None);
         };
         let Some(link) = contract.link.as_mut().filter(|link| link.named_dependency) else {
-            return Ok(());
+            return Ok(None);
         };
         if link.abi == "C" {
             let Some(alias) = link.args.first() else {
@@ -462,7 +474,16 @@ impl Session {
                     )
                     .at(link.span)
                 })?;
-            return binding.resolve(contract);
+            let Some(record) = binding.resolve(contract)? else {
+                return Ok(None);
+            };
+            let key = (binding.header.clone(), record);
+            if let Some(existing) = self.c_types.get(&key).filter(|ty| self.has_c_type(ty)) {
+                contract.kind = ContractKind::CHeaderAlias(existing.clone());
+                contract.link = None;
+                return Ok(None);
+            }
+            return Ok(Some(key));
         }
         let [alias, path] = link.args.as_mut_slice() else {
             return Err(Diagnostic::error(
@@ -490,7 +511,23 @@ impl Session {
             );
         }
         *path = format!("{root}::{path}");
-        Ok(())
+        Ok(None)
+    }
+
+    fn has_c_type(&self, ty: &Type) -> bool {
+        match ty {
+            Type::Struct(def) => self
+                .checker
+                .structs
+                .get(&def.name)
+                .is_some_and(|current| std::rc::Rc::ptr_eq(def, current)),
+            Type::Handle(def) => self
+                .checker
+                .handles
+                .get(&def.name)
+                .is_some_and(|current| std::rc::Rc::ptr_eq(def, current)),
+            _ => false,
+        }
     }
 
     fn program_len(&self) -> usize {
@@ -510,6 +547,7 @@ impl Session {
         self.in_contract_file = false;
         self.rust_dependencies.clear();
         self.c_dependencies.clear();
+        self.c_types.clear();
         self.expansions.clear();
         self.early_run.clear();
         self.program = Some(aba2rs::Program::new());
@@ -1077,7 +1115,8 @@ impl Session {
         }
         let mut expr =
             lower(&form).map_err(|error| Stop::panic(self.with_macro_template(error)))?;
-        self.resolve_extern_dependency(&mut expr)
+        let c_type = self
+            .resolve_extern_dependency(&mut expr)
             .map_err(Stop::panic)?;
         if self.in_contract_file {
             match &mut expr.kind {
@@ -1155,7 +1194,15 @@ impl Session {
             self.finish_form(expr.span, early, events)?;
             self.early_run.push(name);
         }
-        self.finish_form(expr.span, checked, events)
+        let imported = match (c_type, &checked.plan) {
+            (Some(key), Plan::Contract(_, info, _)) => Some((key, info.ty.clone())),
+            _ => None,
+        };
+        self.finish_form(expr.span, checked, events)?;
+        if let Some((key, ty)) = imported {
+            self.c_types.insert(key, ty);
+        }
+        Ok(())
     }
 
     fn gather_form(
