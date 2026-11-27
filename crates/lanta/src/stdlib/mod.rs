@@ -44,15 +44,32 @@ pub fn source(path: &str) -> Option<String> {
     std::fs::read_to_string(file).ok()
 }
 
+pub(crate) fn bundled_source(name: &str) -> Option<(String, PathBuf)> {
+    let source = match name {
+        "aba/fs.contracts" => include_str!("fs.contracts.aba"),
+        "aba/io.contracts" => include_str!("io.contracts.aba"),
+        "aba/utf8.contracts" => include_str!("utf8.contracts.aba"),
+        _ => return None,
+    };
+    Some((source.to_string(), PathBuf::from(format!("{name}.aba"))))
+}
+
 /// The first root holding `module`'s file or its contract file. Both are read
 /// from that root alone, so a later root cannot add a contract file.
 pub fn root_of<'a>(roots: &'a [PathBuf], module: &str) -> Option<&'a PathBuf> {
-    roots.iter().find(|root| {
-        root.join(format!("{module}.{EXTENSION}")).is_file()
-            || root
-                .join(format!("{module}.contracts.{EXTENSION}"))
-                .is_file()
-    })
+    root_of_with(roots, module, &Path::is_file)
+}
+
+pub(crate) fn root_of_with<'a>(
+    roots: &'a [PathBuf],
+    module: &str,
+    is_file: &dyn Fn(&Path) -> bool,
+) -> Option<&'a PathBuf> {
+    let body = format!("{module}.{EXTENSION}");
+    let contracts = format!("{module}.contracts.{EXTENSION}");
+    roots
+        .iter()
+        .find(|root| is_file(&root.join(&body)) || is_file(&root.join(&contracts)))
 }
 
 /// The file of `module`, such as `aba/text`, in the first root that has

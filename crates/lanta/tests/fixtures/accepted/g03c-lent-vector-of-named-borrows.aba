@@ -26,7 +26,7 @@
 (contract main [] nil "Runs.")
 (defn main []
   (def a "one")
-  (var v:Vector<Ref<str>> [])
+  (var v:Vector<Ref<str>> ![])
   (add! v a)
   (do (def tmp "one") (println (show (count-pop! v tmp))))
   (println (show v)))

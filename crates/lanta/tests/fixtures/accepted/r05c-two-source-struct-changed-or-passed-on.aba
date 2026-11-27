@@ -35,5 +35,5 @@
   (def p (with-left (Pairing :left a :right b) a2))
   (def q (either p (Pairing :left a :right b) true))
   (println (get q :left))
-  (match (last [q]) (Some x) (println (get x :right)) None nil))
+  (match (last ![q]) (Some x) (println (get x :right)) None nil))
 (main)

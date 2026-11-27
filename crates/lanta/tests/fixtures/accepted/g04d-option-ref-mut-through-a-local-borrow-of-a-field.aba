@@ -1,3 +1,4 @@
+(use aba/utf8)
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 # The same program in Rust, which compiles:
 #
@@ -19,9 +20,9 @@
 #       println!("{} {}", s.best.name, s.items[0].name);
 #   }
 
-(contract Item (struct [name:str tags:Vector<str>]) "A thing.")
+(contract Item (struct [name:String tags:Vector<str>]) "A thing.")
 (contract Shop (struct [items:Vector<Item> best:Item]) "A shop.")
-(contract best-name! [mut Shop] Option<Ref<mut str>> "The best item's name, to change.")
+(contract best-name! [mut Shop] Option<Ref<mut String>> "The best item's name, to change.")
 (defn best-name! [s]
   (def b:Ref<mut Item> (get s :best))
   (Some (get b :name)))
@@ -31,7 +32,7 @@
   (if (> (len items) 0) (Some (get items 0)) None))
 (contract main [] nil "Runs.")
 (defn main []
-  (var s (Shop :items [(Item :name "a" :tags [])] :best (Item :name "b" :tags [])))
+  (var s (Shop :items ![(Item :name (own-text "a") :tags ![])] :best (Item :name (own-text "b") :tags ![])))
   (match (best-name! s) (Some n) (push! n "!") None nil)
   (match (first-item! s) (Some it) (push! (get it :name) "?") None nil)
   (println (show s)))

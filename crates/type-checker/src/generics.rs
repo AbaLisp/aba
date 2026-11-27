@@ -441,6 +441,9 @@ impl Checker {
                 .iter()
                 .find(|(name, _)| *name == param.name)
                 .map_or_else(|| ty.clone(), |(_, to)| to.clone()),
+            Type::Tuple(items) => {
+                Type::Tuple(items.iter().map(|item| self.subst(item, bound)).collect())
+            }
             Type::Array(item, len) => Type::Array(go(item), *len),
             Type::Vector(item) => Type::Vector(go(item)),
             Type::Items(item) => Type::Items(go(item)),
@@ -529,6 +532,9 @@ impl Checker {
                     }
                 }
             }
+            (Type::Tuple(a), Type::Tuple(b)) => {
+                a.len() == b.len() && a.iter().zip(b).all(|(a, b)| self.unify(a, b, bound))
+            }
             (Type::Array(a, n), Type::Array(b, m)) => n == m && self.unify(a, b, bound),
             (Type::Vector(a), Type::Vector(b))
             | (Type::Option(a), Type::Option(b))
@@ -602,6 +608,7 @@ impl Checker {
             generic: Generic {
                 params: Vec::new(),
                 of: Some((generic.name.clone(), args)),
+                param_uses: generic.generic.param_uses.clone(),
             },
             holds: Cell::new(false),
         };
@@ -661,6 +668,7 @@ impl Checker {
             generic: Generic {
                 params: Vec::new(),
                 of: Some((generic.name.clone(), args)),
+                param_uses: generic.generic.param_uses.clone(),
             },
             holds: Cell::new(false),
         };
@@ -721,7 +729,7 @@ impl Checker {
         // arguments are read first for it, wherever they are written, as
         // Rust types `count(vec![], &v)` from `v`
         let says_nothing = |arg: &Expr| match &arg.kind {
-            ExprKind::Vector(items) => items.is_empty(),
+            ExprKind::Vector(items) | ExprKind::GrowableVector(items) => items.is_empty(),
             ExprKind::Name(name) => name == "None",
             _ => false,
         };

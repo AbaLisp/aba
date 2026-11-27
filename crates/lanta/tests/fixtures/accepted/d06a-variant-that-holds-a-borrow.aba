@@ -28,8 +28,8 @@
 (contract main [] nil "Runs.")
 (defn main []
   (def f "f") (def x "x")
-  (def a (Ast/Call f [(Ast/Name x) (Ast/Lit 1)]))
-  (var out:Vector<Ref<str>> [])
+  (def a (Ast/Call f ![(Ast/Name x) (Ast/Lit 1)]))
+  (var out:Vector<Ref<str>> ![])
   (names! a out)
   (println (show a))
   (println (show out)))

@@ -21,7 +21,7 @@
   (match (get sc :last) (Some x) (Some x) None None))
 (contract main [] nil "Runs.")
 (defn main []
-  (def ws ["a" "b"])
+  (def ws !["a" "b"])
   (def r (do (var sc (Scanner :src ws :last None :pos 0)) (scan! sc) (scan! sc)))
   (println (show r)))
 (main)

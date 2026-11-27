@@ -16,7 +16,7 @@
 
 (contract main [] nil "Runs.")
 (defn main []
-  (var rows:Vector<Vector<usize>> [[1] [2] [3]])
+  (var rows:Vector<Vector<usize>> ![![1] ![2] ![3]])
   (var cur:Ref<mut Vector<usize>> (get rows 0))
   (push! cur 10)
   (set! cur (get rows 1))

@@ -1,3 +1,4 @@
+(use aba/utf8)
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 # The same program in Rust, which compiles:
 #
@@ -16,7 +17,7 @@
 #       println!("{:?} {}", s.item, s.uses);
 #   }
 
-(contract Slot (struct [item:Option<str> uses:i64]) "A slot.")
+(contract Slot (struct [item:Option<String> uses:i64]) "A slot.")
 (contract touch! [mut Slot] nil "Uses it.")
 (defn touch! [s]
   (match (get s :item)
@@ -24,7 +25,7 @@
     None (put! s :uses (+ (get s :uses) 1))))
 (contract main [] nil "Runs.")
 (defn main []
-  (var s (Slot :item (Some "a") :uses 0))
+  (var s (Slot :item (Some (own-text "a")) :uses 0))
   (touch! s)
   (touch! s)
   (touch! s)

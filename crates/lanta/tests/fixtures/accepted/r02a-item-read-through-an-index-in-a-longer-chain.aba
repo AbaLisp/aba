@@ -20,7 +20,7 @@
 (defn older? [people a b] (> (get (get people a) :age) (get (get people b) :age)))
 (contract main [] nil "Runs.")
 (defn main []
-  (def people [(Person :name "a" :age 30 :tags ["x"]) (Person :name "b" :age 20 :tags [])])
+  (def people ![(Person :name "a" :age 30 :tags !["x"]) (Person :name "b" :age 20 :tags ![])])
   (println (show (older? people 0 1)))
   (def n:Ref<str> (get (get people 1) :name))
   (println n)

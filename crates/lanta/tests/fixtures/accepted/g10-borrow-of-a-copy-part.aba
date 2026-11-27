@@ -19,7 +19,7 @@
 (contract first-big [Vector<i64>] Option<Ref<i64>> "The first item over 1, lent.")
 (defn first-big [v] (each [x v] (when (> x 1) (return (Some x)))) None)
 (def l (List/Cons 1 List/Nil))
-(def v [1 2])
+(def v:Vector<i64> ![1 2])
 (println (show (head l)))
 (println (show (first v)))
 (println (show (first-big v)))

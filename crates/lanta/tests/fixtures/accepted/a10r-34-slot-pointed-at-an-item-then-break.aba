@@ -13,7 +13,7 @@
 
 (contract main [] nil "Runs.")
 (defn main []
-  (var v [3 0 5 0])
+  (var v:Vector<i64> ![3 0 5 0])
   (var slot:Option<Ref<mut i64>> None)
   (for [i 0 (len v)]
     (when (== (get v i) 0) (set! slot (Some (get v i))) (break)))

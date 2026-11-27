@@ -10,6 +10,7 @@ fn show(form: &Form) -> String {
     match &form.kind {
         FormKind::List(forms) => format!("({})", join(forms)),
         FormKind::Vector(forms) => format!("[{}]", join(forms)),
+        FormKind::GrowableVector(forms) => format!("![{}]", join(forms)),
         FormKind::Table(forms) => format!("{{{}}}", join(forms)),
         FormKind::Symbol(name) => name.clone(),
         FormKind::Keyword(name) => format!(":{name}"),
@@ -50,6 +51,7 @@ fn reads_each_kind_of_form() {
         ("- push! empty? ^src", "- push! empty? ^src"),
         ("(+ 1 2)", "(+ 1 2)"),
         ("[1 [2]]", "[1 [2]]"),
+        ("![1 ![2]]", "![1 ![2]]"),
         ("{:a 1}", "{:a 1}"),
         ("()", "()"),
         ("# a comment\n5", "5"),
@@ -57,7 +59,10 @@ fn reads_each_kind_of_form() {
         ("(def a 1) (def b 2)", "(def a 1) (def b 2)"),
         ("", ""),
         ("'a' '\\n'", "'a' '\\n'"),
-        ("18446744073709551615", "18446744073709551615u"),
+        (
+            "340282366920938463463374607431768211455",
+            "340282366920938463463374607431768211455u",
+        ),
         ("`(+ 1 ,x)", "`(+ 1 ,x)"),
         ("`(do ,@body)", "`(do ,@body)"),
         ("Result<i64 str>", "Result<i64 str>"),
@@ -93,7 +98,11 @@ fn bad_input_is_an_error_at_the_problem() {
         ("(+ 1", Code::Unclosed, 0..1),
         ("[1 (2", Code::Unclosed, 3..4),
         (r#""abc"#, Code::Unclosed, 0..1),
-        ("99999999999999999999", Code::BadLiteral, 0..20),
+        (
+            "340282366920938463463374607431768211456",
+            Code::BadLiteral,
+            0..39,
+        ),
         (r#""\q""#, Code::BadLiteral, 1..3),
     ];
     for (source, code, range) in cases {
@@ -129,14 +138,14 @@ fn input_is_complete_once_every_bracket_and_string_closes() {
 fn a_number_past_either_end_names_the_end_it_passed() {
     let cases = [
         (
-            "99999999999999999999",
-            "number too big for u64",
-            "18446744073709551615",
+            "340282366920938463463374607431768211456",
+            "number too big for u128",
+            "340282366920938463463374607431768211455",
         ),
         (
-            "-9223372036854775809",
-            "number too small for i64",
-            "-9223372036854775808",
+            "-170141183460469231731687303715884105729",
+            "number too small for i128",
+            "-170141183460469231731687303715884105728",
         ),
     ];
     for (source, headline, label) in cases {
@@ -168,9 +177,12 @@ fn a_whole_number_can_be_written_in_hex_octal_or_binary() {
         // _ between digits, as Rust allows, for reading long masks
         ("0b1111_0000", "240"),
         ("0xffff_ffff", "4294967295"),
-        // past i64, a u64, as a decimal number is
-        ("0xffffffffffffffff", "18446744073709551615u"),
-        ("0x8000000000000000", "9223372036854775808u"),
+        // Past i128, retain the full u128 value.
+        (
+            "0xffffffffffffffffffffffffffffffff",
+            "340282366920938463463374607431768211455u",
+        ),
+        ("0x8000000000000000", "9223372036854775808"),
         ("-0x8000000000000000", "-9223372036854775808"),
         ("(bit-and mode 0o7777)", "(bit-and mode 4095)"),
     ];
@@ -191,8 +203,14 @@ fn a_bad_hex_octal_or_binary_number_is_an_error_at_it() {
         ("0xfg", "`g` is not a hex digit"),
         // the prefix is lower case, as in Rust
         ("0XFF", "`X` is not a decimal digit"),
-        ("0x1_0000_0000_0000_0000", "number too big for u64"),
-        ("-0x8000000000000001", "number too small for i64"),
+        (
+            "0x1_0000_0000_0000_0000_0000_0000_0000_0000",
+            "number too big for u128",
+        ),
+        (
+            "-0x80000000000000000000000000000001",
+            "number too small for i128",
+        ),
     ];
     for (source, headline) in cases {
         let error = read(source, 0).expect_err(source);
@@ -218,7 +236,7 @@ fn a_decimal_number_may_have_underscores_between_digits() {
         ("1_000_000", "1000000"),
         ("-2_5", "-25"),
         ("1_000.25", "1000.25f"),
-        ("18_446_744_073_709_551_615", "18446744073709551615u"),
+        ("18_446_744_073_709_551_615", "18446744073709551615"),
         ("_1", "_1"),
     ];
     for (source, expected) in cases {

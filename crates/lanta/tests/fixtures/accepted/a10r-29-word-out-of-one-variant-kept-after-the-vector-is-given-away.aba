@@ -16,7 +16,7 @@
 (contract main [] nil "Runs.")
 (defn main []
   (def a "a")
-  (def toks [(Tok/Word a) (Tok/Num 4) Tok/End])
+  (def toks ![(Tok/Word a) (Tok/Num 4) Tok/End])
   (def w0:Option<Ref<str>> (match (get toks 0) (Some t) (match t (Tok/Word w) (Some w) _ None) None None))
   (eat toks)
   (println (show w0)))

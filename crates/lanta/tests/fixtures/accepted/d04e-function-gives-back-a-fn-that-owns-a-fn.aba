@@ -8,7 +8,7 @@
 (contract spawn [own (fn ^static [] i64)] i64 "Takes a fn that borrows nothing.")
 (defn spawn [f] (f))
 (contract counter [] Count "A counter, made of a counter.")
-(defn counter [] (var n 0) (var one (fn own [] (set! n (+ n 1)) n)) (fn own [] (+ (one) (one))))
+(defn counter [] (var n:i64 0) (var one (fn own [] (set! n (+ n 1)) n)) (fn own [] (+ (one) (one))))
 (contract main [] nil "Runs.")
 (defn main []
   (var c (counter))

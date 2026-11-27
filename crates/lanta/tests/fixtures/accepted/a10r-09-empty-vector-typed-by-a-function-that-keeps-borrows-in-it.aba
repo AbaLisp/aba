@@ -45,7 +45,7 @@
 (defn main []
   (def x "x")
   (def y "y")
-  (var out [])
+  (var out ![])
   (def v:i64
     (do (def e (Expr/Add (Expr/Var x) (Expr/Add (Expr/Num 2) (Expr/Var y))))
         (vars! e out)

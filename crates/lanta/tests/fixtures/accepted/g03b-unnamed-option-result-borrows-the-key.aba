@@ -1,3 +1,4 @@
+(use aba/utf8)
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 # The same program in Rust, which compiles:
 #
@@ -22,12 +23,12 @@
   None)
 (contract main [] nil "Runs.")
 (defn main []
-  (def words ["a" "b"])
+  (def words !["a" "b"])
   (def found (find words (clone "a")))
-  (var key "b")
-  (def other (find words key))
+  (var key (own-text "b"))
+  (def other (find words (text-view key)))
   (push! key "!")
   (println (show found))
   (println (show other))
-  (println key))
+  (println (text-view key)))
 (main)

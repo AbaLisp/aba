@@ -22,8 +22,8 @@
   (match (pop! (get s :pending)) (Some t) (push! (get s :done) t) None nil))
 (contract main [] nil "Runs.")
 (defn main []
-  (var s (Sched :pending [(Task :name "a" :run (fn [x:i64] (* x 2)))] :done []))
+  (var s (Sched :pending ![(Task :name "a" :run (fn [x:i64] (* x 2)))] :done ![]))
   (finish-one! s)
   (match (pop! (get s :done)) (Some t) (push! (get s :pending) t) None nil)
-  (println (show [(len (get s :pending)) (len (get s :done))])))
+  (println (show ![(len (get s :pending)) (len (get s :done))])))
 (main)

@@ -25,6 +25,40 @@ impl Drop for Defining<'_> {
 }
 
 impl Checker {
+    pub(crate) fn check_borrow_sources(
+        &self,
+        params: &[aba_core::types::Param],
+        ret: &Type,
+        span: Span,
+    ) -> Result<(), Diagnostic> {
+        if !self.v1_at(span) || !ret.has_unnamed_borrow() {
+            return Ok(());
+        }
+        let mutable = ret.holds_mut_borrow();
+        let can_lend = |parameter: &&aba_core::types::Param| {
+            use aba_core::types::Mode;
+            match parameter.mode {
+                Mode::Mut => true,
+                Mode::Read if !mutable => parameter.ty.holds_borrow() || !parameter.ty.is_copy(),
+                Mode::Own if mutable => parameter.ty.holds_mut_borrow(),
+                Mode::Own => parameter.ty.holds_borrow(),
+                _ => false,
+            }
+        };
+        if params.iter().filter(can_lend).nth(1).is_some() {
+            return Err(Diagnostic::error(
+                Code::BadBorrow,
+                "name the source of the returned borrow",
+            )
+            .at(span)
+            .label("more than one parameter can supply a borrow")
+            .help(
+                "use a source name on the parameter and result, such as [^a str str] Ref<^a str>",
+            ));
+        }
+        Ok(())
+    }
+
     pub(crate) fn check_contract(
         &self,
         contract: &ContractExpr,
@@ -49,6 +83,7 @@ impl Checker {
         };
         if let Some(link) = &contract.link
             && c_struct.is_none()
+            && !matches!(contract.kind, ContractKind::RustType)
         {
             let (function, link) = self.check_extern(contract, link, span)?;
             let head = format!("(contract {} {function})", contract.name);
@@ -83,9 +118,11 @@ impl Checker {
         let (ty, head, def) = match &contract.kind {
             ContractKind::Function(params, ret) => {
                 let params = self.params_of(params, &generic)?;
+                let ret = self.resolve_in(ret, span, &generic)?;
+                self.check_borrow_sources(&params, &ret, span)?;
                 let function = FnType {
                     params,
-                    ret: self.resolve_in(ret, span, &generic)?,
+                    ret,
                     changes: false,
                     source: None,
                     owns: false,
@@ -134,10 +171,37 @@ impl Checker {
                 (ty.clone(), head, Some(NewType::Alias(ty, c)))
             }
             ContractKind::Value(_) if !generic.is_empty() => return Err(not_generic("a value")),
-            ContractKind::Handle if !generic.is_empty() => return Err(not_generic("a handle")),
-            ContractKind::Handle => {
-                let def = Rc::new(HandleDef { name: name.clone() });
-                let head = format!("(contract {name} (handle))");
+            ContractKind::Handle | ContractKind::RustType if !generic.is_empty() => {
+                return Err(not_generic("an opaque type"));
+            }
+            ContractKind::Handle | ContractKind::RustType => {
+                let rust_path = if matches!(contract.kind, ContractKind::RustType) {
+                    let Some(path) = contract
+                        .link
+                        .as_ref()
+                        .filter(|link| link.abi == "Rust" && link.named_dependency)
+                        .and_then(|link| link.args.get(1))
+                    else {
+                        return Err(Diagnostic::error(
+                            Code::BadForm,
+                            "a Rust type needs a named Rust dependency",
+                        )
+                        .at(span));
+                    };
+                    Some(path.clone())
+                } else {
+                    None
+                };
+                let kind = if rust_path.is_some() {
+                    "rust-type"
+                } else {
+                    "handle"
+                };
+                let def = Rc::new(HandleDef {
+                    name: name.clone(),
+                    rust_path,
+                });
+                let head = format!("(contract {name} ({kind}))");
                 (Type::Handle(def.clone()), head, Some(NewType::Handle(def)))
             }
             ContractKind::Enum(_) if !generic.is_empty() => return Err(not_generic("an enum")),
@@ -162,7 +226,7 @@ impl Checker {
                     sources: contract.sources.clone(),
                     generic: Generic {
                         params: generic.clone(),
-                        of: None,
+                        ..Generic::default()
                     },
                     holds: Cell::new(false),
                 });
@@ -211,6 +275,7 @@ impl Checker {
                     resolved.iter().map(|(f, ty)| format!("{f}:{ty}")).collect();
                 let held: Vec<Type> = resolved.into_iter().map(|(_, ty)| ty).collect();
                 def.holds.set(held.iter().any(Type::may_hold_borrow));
+                def.generic.note_param_uses(held.iter());
                 if let Some(link) = c_struct {
                     let layout = self.c_layout(name, c_fields, link)?;
                     self.types.borrow_mut().hold_c_layout(def.id, layout);
@@ -246,7 +311,7 @@ impl Checker {
                     holds: Cell::new(false),
                     generic: Generic {
                         params: generic.clone(),
-                        of: None,
+                        ..Generic::default()
                     },
                 });
                 let _defining = self.defining(&generic, NewType::Variant(def.clone()));
@@ -264,6 +329,7 @@ impl Checker {
                 let held: Vec<Vec<Type>> = checked.into_iter().map(|(_, types)| types).collect();
                 def.holds
                     .set(held.iter().flatten().any(Type::may_hold_borrow));
+                def.generic.note_param_uses(held.iter().flatten());
                 self.types.borrow_mut().hold_cases(def.id, held);
                 let head = format!("(contract {titled} (variant {}))", written.join(" "));
                 (

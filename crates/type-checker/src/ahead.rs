@@ -23,9 +23,9 @@ const INTEGER: &str = " integer";
 /// with: it can only be `f32` or `f64`, as Rust's `{float}`.
 const FLOAT: &str = " float";
 
-fn number_written(value: &Expr) -> Option<Type> {
+fn number_written(value: &Expr, default_integer: &Type) -> Option<Type> {
     match value.kind {
-        ExprKind::Int(_) => Some(Type::I64),
+        ExprKind::Int(_) => Some(default_integer.clone()),
         ExprKind::Float(_) => Some(Type::F64),
         _ => None,
     }
@@ -33,17 +33,17 @@ fn number_written(value: &Expr) -> Option<Type> {
 
 /// The number type of a value written with numbers alone, `0` or `[1 2 3]`,
 /// and whether it is a vector of them.
-fn numbers_written(value: &Expr) -> Option<(Type, bool)> {
-    if let Some(number) = number_written(value) {
+fn numbers_written(value: &Expr, default_integer: &Type) -> Option<(Type, bool)> {
+    if let Some(number) = number_written(value, default_integer) {
         return Some((number, false));
     }
-    let ExprKind::Vector(items) = &value.kind else {
+    let (ExprKind::Vector(items) | ExprKind::GrowableVector(items)) = &value.kind else {
         return None;
     };
-    let first = number_written(items.first()?)?;
+    let first = number_written(items.first()?, default_integer)?;
     let same = items
         .iter()
-        .all(|item| number_written(item) == Some(first.clone()));
+        .all(|item| number_written(item, default_integer) == Some(first.clone()));
     same.then_some((first, true))
 }
 
@@ -53,7 +53,7 @@ pub(super) fn holds_number_written(expr: &Expr) -> bool {
     matches!(&expr.kind, ExprKind::Def { binder, value, storage, .. }
         if binder.ty.is_none()
             && *storage == Storage::default()
-            && numbers_written(value).is_some())
+            && numbers_written(value, &Type::I32).is_some())
 }
 
 /// How many times an open part may stand for a type that holds another
@@ -106,11 +106,14 @@ impl Checker {
     }
 
     pub(super) fn open_number_for(&self, value: &Expr) -> Option<Type> {
-        let (fallback, in_vector) = numbers_written(value)?;
+        let (fallback, in_vector) = numbers_written(value, &self.default_integer)?;
         let open = self.open_number(&fallback)?;
-        Some(match in_vector {
-            true => Type::Vector(Box::new(open)),
-            false => open,
+        Some(match &value.kind {
+            ExprKind::Vector(items) if self.v1_at(value.span) => {
+                Type::Array(Box::new(open), items.len())
+            }
+            _ if in_vector => Type::Vector(Box::new(open)),
+            _ => open,
         })
     }
 

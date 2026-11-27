@@ -3,7 +3,7 @@
 
 (contract make-vec<^a> [usize own (fn [usize] Ref<^a str>)] Vector<Ref<^a str>> "n items, each from f.")
 (defn make-vec [n f]
-  (var out [])
+  (var out ![])
   (for [i 0 n] (push! out (f i)))
   out)
 (contract fill!<^a> [mut Vector<Ref<^a str>> own (fn [usize] Ref<^a str>)] nil "Puts one in.")
@@ -12,7 +12,7 @@
 (defn one [f] (f 0))
 (contract main [] nil "Runs.")
 (defn main []
-  (def names ["a" "b"])
+  (def names !["a" "b"])
   (def r (one (fn [i:usize] (def s:Ref<str> (get names i)) s)))
   (println r))
 (main)

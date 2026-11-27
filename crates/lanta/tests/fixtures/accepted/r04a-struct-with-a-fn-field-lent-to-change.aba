@@ -1,3 +1,4 @@
+(use aba/utf8)
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 # The same program in Rust, which compiles:
 #
@@ -20,10 +21,10 @@
 (defn main []
   (var b (Button :label "a" :on-click (fn [x:i64] (+ x 1))))
   (rename! b (show 12))
-  (var name "n")
-  (rename! b name)
+  (var name (own-text "n"))
+  (rename! b (text-view name))
   (push! name "!")
   (println (get b :label))
-  (println name)
+  (println (text-view name))
   (println (show ((get b :on-click) 1))))
 (main)

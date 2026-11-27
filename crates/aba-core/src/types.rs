@@ -1,6 +1,6 @@
 //! Aba's types, how they are written in source, and how they print.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::fmt;
 use std::rc::Rc;
@@ -25,8 +25,10 @@ pub enum Type {
     Char,
     Bool,
     Nil,
-    /// Text: read-only through a `def`, grows in place through a `var`.
+    /// Read-only UTF-8 text.
     Str,
+    /// An owned, growable UTF-8 string.
+    String,
     /// Raw bytes that grow in place, changed through a `var`.
     Bytes,
     /// An address a C function gave, which Aba only passes on and compares.
@@ -35,6 +37,7 @@ pub enum Type {
     /// finish, so they fit anywhere.
     Never,
     Array(Box<Type>, usize),
+    Tuple(Vec<Type>),
     Vector(Box<Type>),
     Option(Box<Type>),
     Result(Box<Type>, Box<Type>),
@@ -223,6 +226,7 @@ pub enum Link {
     Rust {
         name: String,
         from_crate: Option<String>,
+        exact: bool,
     },
 }
 
@@ -308,16 +312,85 @@ impl fmt::Display for TypeParam {
 }
 
 /// A generic type's parameters, and an instance's type arguments.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct Generic {
     /// On a generic type such as `Stack<T>`: its parameters.
     pub params: Vec<Rc<TypeParam>>,
     /// On an instance such as `Stack<i64>`: the generic type and the types
     /// given for its parameters.
     pub of: Option<(String, Vec<Type>)>,
+    /// Which parameters also name the pointee of a shared reference.
+    /// Instantiations share this information with their type declaration.
+    pub param_uses: Rc<RefCell<Vec<ParamUse>>>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ParamUse {
+    Unused,
+    #[default]
+    Value,
+    Shared,
+    Both,
+}
+
+impl ParamUse {
+    fn presence(self) -> (bool, bool) {
+        match self {
+            Self::Unused => (false, false),
+            Self::Value => (true, false),
+            Self::Shared => (false, true),
+            Self::Both => (true, true),
+        }
+    }
 }
 
 impl Generic {
+    pub fn note_param_uses<'a>(&self, fields: impl Iterator<Item = &'a Type> + Clone) {
+        if self.params.is_empty() {
+            return;
+        }
+        // Recursive fields use the same metadata. Start with no uses and
+        // propagate until a recursive type argument adds no new use.
+        *self.param_uses.borrow_mut() = vec![ParamUse::Unused; self.params.len()];
+        loop {
+            let uses: Vec<_> = self
+                .params
+                .iter()
+                .map(|param| {
+                    match fields
+                        .clone()
+                        .fold((false, false), |(owned, shared), field| {
+                            let (a, b) = field.param_presence(&param.name);
+                            (owned || a, shared || b)
+                        }) {
+                        (false, false) => ParamUse::Unused,
+                        (true, false) => ParamUse::Value,
+                        (false, true) => ParamUse::Shared,
+                        (true, true) => ParamUse::Both,
+                    }
+                })
+                .collect();
+            let mut current = self.param_uses.borrow_mut();
+            if *current == uses {
+                for usage in current.iter_mut() {
+                    if *usage == ParamUse::Unused {
+                        *usage = ParamUse::Value;
+                    }
+                }
+                break;
+            }
+            *current = uses;
+        }
+    }
+
+    pub fn param_use(&self, index: usize) -> ParamUse {
+        self.param_uses
+            .borrow()
+            .get(index)
+            .copied()
+            .unwrap_or_default()
+    }
+
     /// The types an instance was given for its parameters; none for a
     /// type that is not an instance.
     pub fn given(&self) -> impl Iterator<Item = &Type> {
@@ -409,11 +482,16 @@ impl Types {
 #[derive(Debug)]
 pub struct HandleDef {
     pub name: String,
+    pub rust_path: Option<String>,
 }
 
 impl PartialEq for HandleDef {
     fn eq(&self, other: &HandleDef) -> bool {
-        self.name == other.name
+        match (&self.rust_path, &other.rust_path) {
+            (Some(left), Some(right)) => left == right,
+            (None, None) => self.name == other.name,
+            _ => false,
+        }
     }
 }
 
@@ -484,10 +562,7 @@ impl VariantDef {
             hash: self.hash,
             comp: self.comp,
             sources,
-            generic: Generic {
-                params: self.generic.params.clone(),
-                of: self.generic.of.clone(),
-            },
+            generic: self.generic.clone(),
             holds: Cell::new(self.holds.get()),
         }
     }
@@ -752,6 +827,9 @@ impl Type {
             (Type::Option(a), Type::Option(b)) | (Type::Vector(a), Type::Vector(b)) => {
                 a.held_fits(b)
             }
+            (Type::Tuple(a), Type::Tuple(b)) => {
+                a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.held_fits(b))
+            }
             (Type::Array(a, n), Type::Array(b, m)) => n == m && a.held_fits(b),
             (Type::Result(a, c), Type::Result(b, d)) => a.held_fits(b) && c.held_fits(d),
             // a fn fits where one that takes the same is asked for. For a
@@ -793,6 +871,9 @@ impl Type {
             (Type::Option(a), Type::Option(b)) | (Type::Vector(a), Type::Vector(b)) => {
                 a.held_fits(b)
             }
+            (Type::Tuple(a), Type::Tuple(b)) => {
+                a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.held_fits(b))
+            }
             (Type::Array(a, n), Type::Array(b, m)) => n == m && a.held_fits(b),
             (Type::Result(a, c), Type::Result(b, d)) => a.held_fits(b) && c.held_fits(d),
             _ => self.same_but_sources(expected),
@@ -818,6 +899,9 @@ impl Type {
             (Type::Option(a), Type::Option(b)) | (Type::Vector(a), Type::Vector(b)) => {
                 a.same_but_sources(b)
             }
+            (Type::Tuple(a), Type::Tuple(b)) => {
+                a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.same_but_sources(b))
+            }
             (Type::Array(a, n), Type::Array(b, m)) => n == m && a.same_but_sources(b),
             (Type::Result(a, c), Type::Result(b, d)) => {
                 a.same_but_sources(b) && c.same_but_sources(d)
@@ -840,6 +924,47 @@ impl Type {
         }
     }
 
+    fn param_presence(&self, name: &str) -> (bool, bool) {
+        let combine = |(a, b), (c, d)| (a || c, b || d);
+        let in_generic = |generic: &Generic| {
+            generic
+                .given()
+                .enumerate()
+                .map(|(index, ty)| {
+                    if matches!(ty, Type::Param(param) if param.name == name) {
+                        generic.param_use(index).presence()
+                    } else {
+                        ty.param_presence(name)
+                    }
+                })
+                .fold((false, false), combine)
+        };
+        match self {
+            Type::Ref {
+                mutable: false,
+                inner,
+                ..
+            } if matches!(inner.as_ref(), Type::Param(param) if param.name == name) => {
+                (false, true)
+            }
+            Type::Ref { inner, .. }
+            | Type::Array(inner, _)
+            | Type::Vector(inner)
+            | Type::Option(inner)
+            | Type::Chan(inner)
+            | Type::Dread(inner)
+            | Type::Items(inner) => inner.param_presence(name),
+            Type::Result(ok, err) => combine(ok.param_presence(name), err.param_presence(name)),
+            Type::Tuple(items) => items
+                .iter()
+                .map(|ty| ty.param_presence(name))
+                .fold((false, false), combine),
+            Type::Struct(def) => in_generic(&def.generic),
+            Type::Variant(def) => in_generic(&def.generic),
+            other => (other.any_param(&|param| param.name == name), false),
+        }
+    }
+
     /// The source names a type mentions, each once, in the order they
     /// are first written.
     pub fn sources_once(&self) -> Vec<String> {
@@ -857,6 +982,7 @@ impl Type {
     pub fn may_hold_borrow(&self) -> bool {
         match self {
             Type::Ref { .. } | Type::Function(_) | Type::Dread(_) | Type::Items(_) => true,
+            Type::Tuple(items) => items.iter().any(Type::may_hold_borrow),
             Type::Array(item, _) | Type::Vector(item) | Type::Option(item) | Type::Chan(item) => {
                 item.may_hold_borrow()
             }
@@ -887,6 +1013,7 @@ impl Type {
             | Type::Items(item)
             | Type::Dread(item) => item.holds_mut_borrow(),
             Type::Result(ok, err) => ok.holds_mut_borrow() || err.holds_mut_borrow(),
+            Type::Tuple(items) => items.iter().any(Type::holds_mut_borrow),
             // `Box<Ref<mut T>>` holds one as surely as a vector of them
             Type::Struct(def) => def.generic.given().any(Type::holds_mut_borrow),
             Type::Variant(def) => def.generic.given().any(Type::holds_mut_borrow),
@@ -932,6 +1059,7 @@ impl Type {
             }
             Type::Enum(def) => def.name == name,
             Type::Handle(def) => def.name == name,
+            Type::Tuple(items) => items.iter().any(|item| item.mentions(name, types)),
             Type::Array(item, _)
             | Type::Vector(item)
             | Type::Option(item)
@@ -964,6 +1092,7 @@ impl Type {
             Type::Variant(def) => {
                 !def.sources.is_empty() || def.generic.given().any(Type::holds_borrow)
             }
+            Type::Tuple(items) => items.iter().any(Type::holds_borrow),
             Type::Array(item, _) | Type::Vector(item) | Type::Option(item) => item.holds_borrow(),
             Type::Result(ok, err) => ok.holds_borrow() || err.holds_borrow(),
             _ => false,
@@ -980,6 +1109,7 @@ impl Type {
                 item.has_unnamed_borrow()
             }
             Type::Result(ok, err) => ok.has_unnamed_borrow() || err.has_unnamed_borrow(),
+            Type::Tuple(items) => items.iter().any(Type::has_unnamed_borrow),
             _ => false,
         }
     }
@@ -997,6 +1127,7 @@ impl Type {
             Type::Struct(def) => given_sources(&def.sources, &def.generic),
             Type::Variant(def) => given_sources(&def.sources, &def.generic),
             Type::Function(function) => function.borrows_under().into_iter().cloned().collect(),
+            Type::Tuple(items) => items.iter().flat_map(Type::sources).collect(),
             Type::Array(item, _) | Type::Vector(item) | Type::Option(item) => item.sources(),
             Type::Result(ok, err) => {
                 let mut names = ok.sources();
@@ -1034,10 +1165,7 @@ impl Type {
                 hash: def.hash,
                 comp: def.comp,
                 sources: def.sources.iter().map(renamed).collect(),
-                generic: Generic {
-                    params: def.generic.params.clone(),
-                    of: def.generic.of.clone(),
-                },
+                generic: def.generic.clone(),
                 holds: Cell::new(def.holds.get()),
             })),
             Type::Variant(def) if !def.sources.is_empty() => {
@@ -1054,6 +1182,12 @@ impl Type {
                     once: function.once,
                 }))
             }
+            Type::Tuple(items) => Type::Tuple(
+                items
+                    .iter()
+                    .map(|item| item.with_sources(from, to))
+                    .collect(),
+            ),
             Type::Array(item, len) => Type::Array(go(item), *len),
             Type::Vector(item) => Type::Vector(go(item)),
             Type::Option(item) => Type::Option(go(item)),
@@ -1078,6 +1212,9 @@ impl Type {
             },
             Type::Option(item) => Type::Option(part(item)),
             Type::Vector(item) => Type::Vector(part(item)),
+            Type::Tuple(items) => {
+                Type::Tuple(items.iter().map(|item| item.borrows_named(name)).collect())
+            }
             Type::Array(item, length) => Type::Array(part(item), *length),
             Type::Result(ok, err) => Type::Result(part(ok), part(err)),
             other => other.clone(),
@@ -1174,6 +1311,7 @@ impl Type {
             Type::Char | Type::Bool | Type::Nil => true,
             Type::Never | Type::Ptr => true,
             Type::Array(item, _) => item.is_copy(),
+            Type::Tuple(items) => items.iter().all(Type::is_copy),
             Type::Struct(def) => def.copy,
             Type::Param(param) => param.has("Copy"),
             Type::Enum(_) => true,
@@ -1189,7 +1327,7 @@ impl Type {
         // that derives Comp, field by field.
         match self {
             number if number.is_number() => true,
-            Type::Char | Type::Str | Type::Enum(_) => true,
+            Type::Char | Type::Str | Type::String | Type::Enum(_) => true,
             Type::Struct(def) => def.comp,
             Type::Variant(def) => def.comp,
             _ => false,
@@ -1211,6 +1349,7 @@ impl Type {
         let any = |types: &[Type]| types.iter().any(|t| t.any_param(wanted));
         match self {
             Type::Param(param) => wanted(param),
+            Type::Tuple(items) => any(items),
             Type::Array(item, _)
             | Type::Vector(item)
             | Type::Option(item)
@@ -1287,10 +1426,15 @@ impl fmt::Display for Type {
             Type::Bool => write!(f, "bool"),
             Type::Nil => write!(f, "nil"),
             Type::Str => write!(f, "str"),
+            Type::String => write!(f, "String"),
             Type::Bytes => write!(f, "Bytes"),
             Type::Ptr => write!(f, "Ptr"),
             Type::Never => write!(f, "never"),
             Type::Array(item, len) => write!(f, "Array<{item} {len}>"),
+            Type::Tuple(items) => {
+                let items = items.iter().map(ToString::to_string).collect::<Vec<_>>();
+                write!(f, "Tuple<{}>", items.join(" "))
+            }
             Type::Vector(item) => write!(f, "Vector<{item}>"),
             Type::Option(item) => write!(f, "Option<{item}>"),
             Type::Dread(result) => write!(f, "Dread<{result}>"),

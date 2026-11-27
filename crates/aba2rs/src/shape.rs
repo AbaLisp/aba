@@ -28,6 +28,7 @@ pub fn normal(value_type: &Type) -> Type {
             source: source.clone(),
             inner: inside(inner),
         },
+        Type::Tuple(items) => Type::Tuple(items.iter().map(normal).collect()),
         Type::Option(item) => Type::Option(inside(item)),
         Type::Vector(item) => Type::Vector(inside(item)),
         Type::Array(item, length) => Type::Array(inside(item), *length),

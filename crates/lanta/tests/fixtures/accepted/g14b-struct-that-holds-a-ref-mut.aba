@@ -18,7 +18,7 @@
 (defn line! [w text] (push! (get w :out) (clone text)))
 (contract main [] nil "Runs.")
 (defn main []
-  (var lines:Vector<str> [])
+  (var lines:Vector<str> ![])
   (do
     (var w (Writer :out lines :indent 0))
     (line! w "a")

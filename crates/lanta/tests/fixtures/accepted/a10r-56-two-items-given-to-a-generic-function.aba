@@ -14,7 +14,7 @@
 (defn bigger [a b] (< b a))
 (contract main [] nil "Runs.")
 (defn main []
-  (def v [5 2 5])
+  (def v ![5 2 5])
   (print (show (same (get v 0) (get v 2))))
   (print " ")
   (print (show (bigger (get v 0) (get v 1))))

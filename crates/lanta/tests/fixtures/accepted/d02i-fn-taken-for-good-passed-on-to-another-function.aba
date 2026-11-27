@@ -9,7 +9,7 @@
 (defn pass [f] (call f))
 (contract main [] nil "Runs.")
 (defn main []
-  (var v [1 2 3])
+  (var v ![1 2 3])
   (println (show (pass (fn [] (len v)))))
   (push! v 4)
   (println (show v)))

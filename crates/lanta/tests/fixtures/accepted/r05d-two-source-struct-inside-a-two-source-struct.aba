@@ -30,7 +30,7 @@
     (do (def b "r")
         (def t (make a b))
         (def u (wrap (Pairing :left a :right b)))
-        (println (show [(show (get t :n)) (clone (get (get u :p) :right))]))
+        (println (show ![(show (get t :n)) (clone (get (get u :p) :right))]))
         (get (get t :p) :left)))
   (println r))
 (main)

@@ -19,8 +19,8 @@
 (defn main []
   (def a "a")
   (def b "b")
-  (def spans [(Span :text a :at 0) (Span :text b :at 1)])
-  (var ws [])
+  (def spans ![(Span :text a :at 0) (Span :text b :at 1)])
+  (var ws ![])
   (each [s spans] (push! ws (get s :text)))
   (eat spans)
   (println (show ws)))

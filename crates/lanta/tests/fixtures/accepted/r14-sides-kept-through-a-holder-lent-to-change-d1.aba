@@ -17,7 +17,7 @@
   (def a (make "long"))
   (def r:Ref<Res>
     (do (def b (make "short"))
-        (var v:Vector<Pairing> [])
+        (var v:Vector<Pairing> ![])
         (add! v a b)
         (first-left v)))
   (println "b is gone")

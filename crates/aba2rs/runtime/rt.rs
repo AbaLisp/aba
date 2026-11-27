@@ -638,6 +638,11 @@ mod rt {
         }
     }
     /// A text's length is its bytes, as Rust's `len` is.
+    impl Len for str {
+        fn len_(&self) -> usize {
+            self.len()
+        }
+    }
     impl Len for String {
         fn len_(&self) -> usize {
             self.len()
@@ -733,6 +738,11 @@ mod rt {
     impl Pushed for String {
         fn push_onto(self, text: &mut String) {
             text.push_str(&self);
+        }
+    }
+    impl Pushed for &str {
+        fn push_onto(self, text: &mut String) {
+            text.push_str(self);
         }
     }
     impl Pushed for &String {
@@ -1980,6 +1990,53 @@ mod rt {
                 Some(line)
             }
         }
+    }
+
+    static SOURCE_LOCK: std::sync::OnceLock<(std::path::PathBuf, std::path::PathBuf)> =
+        std::sync::OnceLock::new();
+
+    pub fn enable_source_lock() {
+        if let (Some(resolved), Some(saved)) = (
+            std::env::var_os("ABA_RESOLVED_LOCK"),
+            std::env::var_os("ABA_SOURCE_LOCK"),
+        ) {
+            let _ = SOURCE_LOCK.set((resolved.into(), saved.into()));
+        }
+    }
+
+    pub fn gen_lock(enabled: bool) -> bool {
+        if !enabled {
+            return false;
+        }
+        let Some((resolved, saved)) = SOURCE_LOCK.get() else {
+            eprintln("Aba: the source build's lockfile is unavailable");
+            return false;
+        };
+        if let Err(error) = super::aba_lockfile::copy_lock(resolved, saved) {
+            eprintln(&format!("Aba: cannot save the lockfile: {error}"));
+            return false;
+        }
+        true
+    }
+
+    pub fn own_text(text: &str) -> String {
+        text.to_owned()
+    }
+
+    pub fn text_view(text: &String) -> &str {
+        text.as_str()
+    }
+
+    pub fn append_text(text: &mut String, suffix: &str) {
+        text.push_str(suffix);
+    }
+
+    pub fn split_text(text: &str, separator: &str) -> Vec<String> {
+        text.split(separator).map(str::to_owned).collect()
+    }
+
+    pub fn read_text(path: &str) -> Result<String, String> {
+        std::fs::read_to_string(path).map_err(|error| error.to_string())
     }
 
     pub fn read_to_string() -> String {

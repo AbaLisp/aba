@@ -71,7 +71,12 @@ fn native_type(ty: &Type, types: &Types) -> bool {
 fn crosses(ty: &Type, types: &Types, seen: &mut Vec<String>) -> bool {
     match ty {
         number if number.is_number() => true,
-        Type::Char | Type::Bool | Type::Nil | Type::Str | Type::Ptr => true,
+        Type::Char | Type::Bool | Type::Nil | Type::Str | Type::String | Type::Ptr => true,
+        Type::Ref {
+            mutable: false,
+            inner,
+            ..
+        } => crosses(inner, types, seen),
         Type::Array(item, _) | Type::Vector(item) | Type::Option(item) => {
             crosses(item, types, seen)
         }
@@ -364,6 +369,11 @@ impl Checker {
         link: &ExternExpr,
         span: Span,
     ) -> Result<(FnType, Link), Diagnostic> {
+        if link.named_dependency
+            && let [_, path] = link.args.as_slice()
+        {
+            return self.check_crate_function(params, ret, path.clone(), None, span);
+        }
         let (native, from_crate) = match link.args.as_slice() {
             // A function of Aba's runtime, which is built with aba, so it
             // has no version: the path says which one.
@@ -381,7 +391,7 @@ impl Checker {
             }
         };
         if let Some(from_crate) = from_crate {
-            return self.check_crate_function(params, ret, native, from_crate, span);
+            return self.check_crate_function(params, ret, native, Some(from_crate), span);
         }
         let cannot = |ty: &Type, at: Span| {
             Diagnostic::error(Code::UnknownType, format!("`{ty}` cannot cross to Rust"))
@@ -392,7 +402,7 @@ impl Checker {
         let mut aba_params = Vec::with_capacity(params.len());
         for param in params {
             let ty = self.resolve(&param.ty, param.span)?;
-            if param.mode == Mode::Mut {
+            if param.mode == Mode::Mut && ty != Type::String {
                 return Err(bad(
                     param.span,
                     "a native cannot change its arguments",
@@ -437,6 +447,7 @@ impl Checker {
             Link::Rust {
                 name: native,
                 from_crate: None,
+                exact: false,
             },
         ))
     }
@@ -448,21 +459,17 @@ impl Checker {
         params: &[ParamText],
         ret: &TypeText,
         path: String,
-        from_crate: String,
+        from_crate: Option<String>,
         span: Span,
     ) -> Result<(FnType, Link), Diagnostic> {
-        let mut aba_params = Vec::with_capacity(params.len());
-        for param in params {
-            let ty = self.resolve(&param.ty, param.span)?;
-            aba_params.push(Param {
-                mode: param.mode,
-                ty,
-                source: None,
-            });
+        let params = self.params_of(params, &[])?;
+        let ret = self.resolve(ret, span)?;
+        if from_crate.is_none() {
+            self.check_borrow_sources(&params, &ret, span)?;
         }
         let function = FnType {
-            params: aba_params,
-            ret: self.resolve(ret, span)?,
+            params,
+            ret,
             changes: false,
             source: None,
             owns: false,
@@ -470,7 +477,8 @@ impl Checker {
         };
         let link = Link::Rust {
             name: path,
-            from_crate: Some(from_crate),
+            exact: from_crate.is_none(),
+            from_crate,
         };
         Ok((function, link))
     }

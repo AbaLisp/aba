@@ -16,7 +16,7 @@
 (defn first-name [rs] (match (get rs 0) (Some r) (println (get r :name)) None nil))
 (contract main [] nil "Runs.")
 (defn main []
-  (def rs [(Res :name "p")])
+  (def rs ![(Res :name "p")])
   (first-name rs)
   (println "end"))
 (main)

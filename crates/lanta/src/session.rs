@@ -7,7 +7,9 @@ use std::sync::atomic::Ordering;
 
 use nu_ansi_term::Style;
 
+use crate::dependencies;
 use crate::runtime_report::{self, Record};
+use crate::source::{FileSources, SourceLoader};
 use crate::stdlib;
 use aba_core::errors::ambiguous::Ambiguous;
 use aba_core::errors::codes::Code;
@@ -107,14 +109,20 @@ pub struct Session {
     module_files: HashMap<String, PathBuf>,
     file_modules: HashMap<PathBuf, String>,
     /// The modules running now, to catch an import in a circle.
-    loading: Vec<String>,
+    loading: Vec<(String, String)>,
     macros: Macros,
     in_contract_file: bool,
+    module_has_contract_file: bool,
+    gathering_file: bool,
+    expansions: Vec<macros::Expansion>,
+    rust_dependencies: HashMap<(usize, String), String>,
+    offline: bool,
     /// Whether the type checker refused the last form, before it did anything.
     check_failed: bool,
     /// Type contracts that ran with the last form, ahead of their place in the file.
     early_run: Vec<String>,
     roots: Vec<PathBuf>,
+    loader: Box<dyn SourceLoader>,
     /// Set while a program is gathered to be written as Rust: each form
     /// the checker accepts is added to it, and nothing runs.
     program: Option<aba2rs::Program>,
@@ -269,6 +277,22 @@ const SMALLER_STACK_BYTES: usize = 256 << 20;
 /// the caller's thread, whose stack may be 8 MiB.
 const CALLER_NESTING: usize = 256;
 
+fn is_constant(expr: &Expr) -> bool {
+    match &expr.kind {
+        ExprKind::Int(_)
+        | ExprKind::UInt(_)
+        | ExprKind::Float(_)
+        | ExprKind::Bool(_)
+        | ExprKind::Char(_)
+        | ExprKind::Str(_)
+        | ExprKind::Nil => true,
+        ExprKind::Vector(items) | ExprKind::GrowableVector(items) | ExprKind::Tuple(items) => {
+            items.iter().all(is_constant)
+        }
+        _ => false,
+    }
+}
+
 fn contract_name(expr: &Expr) -> String {
     match &expr.kind {
         ExprKind::Contract(contract) => contract.name.clone(),
@@ -288,20 +312,33 @@ impl Session {
         Session::compiled_with_library(roots)
     }
 
+    /// Creates a compiler session whose source files come from the caller.
+    pub fn for_sources(roots: Vec<PathBuf>, loader: impl SourceLoader + 'static) -> Session {
+        let mut session = Self::made_with_library(roots);
+        session.loader = Box::new(loader);
+        session
+    }
+
     fn made_with_library(roots: Vec<PathBuf>) -> Session {
         Session {
             sources: Sources::new(),
             checker: Checker::default(),
-            dirs: vec![std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))],
+            dirs: vec![PathBuf::from(".")],
             loaded: HashSet::new(),
             module_files: HashMap::new(),
             file_modules: HashMap::new(),
             loading: Vec::new(),
             macros: Macros::default(),
             in_contract_file: false,
+            module_has_contract_file: false,
+            gathering_file: false,
+            expansions: Vec::new(),
+            rust_dependencies: HashMap::new(),
+            offline: false,
             check_failed: false,
             early_run: Vec::new(),
             roots,
+            loader: Box::new(FileSources),
             program: None,
             compiled: false,
             history: Vec::new(),
@@ -332,6 +369,92 @@ impl Session {
         session
     }
 
+    pub fn set_offline(&mut self, offline: bool) {
+        self.offline = offline;
+    }
+
+    fn collect_dependencies(&mut self, source: &str, id: usize) -> Result<(), Stop> {
+        for form in aba_core::reader::forms(source, id) {
+            let form = form.map_err(Stop::panic)?;
+            let Some(form) = aba_core::cfg::configured(&form).map_err(Stop::panic)? else {
+                continue;
+            };
+            let Some(declaration) = dependencies::declaration(&form) else {
+                continue;
+            };
+            let (alias, mut dependency) = declaration.map_err(Stop::panic)?;
+            let key = (id, alias.to_string());
+            if self.rust_dependencies.contains_key(&key) {
+                return Err(Stop::panic(
+                    Diagnostic::error(
+                        Code::AlreadyDefined,
+                        format!("Rust dependency `{alias}` is declared twice"),
+                    )
+                    .at(form.span),
+                ));
+            }
+            if let Some(path) = dependency.path.as_mut() {
+                let directory = self
+                    .dirs
+                    .last()
+                    .map(PathBuf::as_path)
+                    .unwrap_or(Path::new("."));
+                let joined = directory.join(&*path);
+                *path = self.loader.canonicalize(&joined).map_err(|error| {
+                    Stop::panic(
+                        Diagnostic::error(
+                            Code::BadForm,
+                            format!("cannot locate Rust crate at `{}`", joined.display()),
+                        )
+                        .at(form.span)
+                        .help(error.to_string()),
+                    )
+                })?;
+            }
+            if let Some(program) = &mut self.program {
+                self.rust_dependencies
+                    .insert(key, program.add_dependency(dependency));
+            }
+        }
+        Ok(())
+    }
+
+    fn resolve_extern_dependency(&self, expr: &mut Expr) -> Result<(), Diagnostic> {
+        let ExprKind::Contract(contract) = &mut expr.kind else {
+            return Ok(());
+        };
+        let Some(link) = contract.link.as_mut().filter(|link| link.named_dependency) else {
+            return Ok(());
+        };
+        let [alias, path] = link.args.as_mut_slice() else {
+            return Err(Diagnostic::error(
+                Code::BadForm,
+                "a Rust extern needs a dependency name and a path",
+            )
+            .at(link.span));
+        };
+        let root = self
+            .rust_dependencies
+            .get(&(link.span.source, alias.clone()))
+            .map(String::as_str)
+            .or_else(|| (alias == "std").then_some("std"))
+            .ok_or_else(|| {
+                Diagnostic::error(
+                    Code::UnknownName,
+                    format!("no Rust dependency named `{alias}` in this file"),
+                )
+                .at(link.span)
+            })?;
+        if !dependencies::is_rust_path(path) {
+            return Err(
+                Diagnostic::error(Code::BadForm, "a Rust extern needs a Rust item path")
+                    .at(link.span),
+            );
+        }
+        *path = format!("{root}::{path}");
+        Ok(())
+    }
+
     fn program_len(&self) -> usize {
         self.program.as_ref().map_or(0, aba2rs::Program::len)
     }
@@ -347,6 +470,8 @@ impl Session {
         self.file_modules.clear();
         self.loading.clear();
         self.in_contract_file = false;
+        self.rust_dependencies.clear();
+        self.expansions.clear();
         self.early_run.clear();
         self.program = Some(aba2rs::Program::new());
         for taken in &history {
@@ -430,10 +555,14 @@ impl Session {
         if let Some(shown) = std::env::var_os(SHOW_RUST_VARIABLE) {
             let _ = std::fs::write(shown, &emitted.rust);
         }
-        let built = match rustc.build(&emitted.rust, &folder, make) {
+        let options = aba2rs::BuildOptions {
+            offline: self.offline,
+            lock: None,
+        };
+        let built = match rustc.build_emitted(&emitted, &folder, make, options) {
             // The generic functions' bodies are checked too.
             Ok(aba2rs::Built::Refused(refusals)) => aba2rs::Built::Refused(refusals),
-            Ok(built) => match rustc.generic_refusals(&emitted, &folder) {
+            Ok(built) => match rustc.generic_refusals_with_options(&emitted, &folder, options) {
                 Ok(refusals) if !refusals.is_empty() => aba2rs::Built::Refused(refusals),
                 Ok(_) => built,
                 Err(error) => {
@@ -583,9 +712,13 @@ impl Session {
     /// The text and file of `name`, the library module `module` or its contract file:
     /// read only from the root that serves `module`.
     fn library_source(&self, module: &str, name: &str) -> Option<(String, PathBuf)> {
-        let root = stdlib::root_of(&self.roots, module)?;
+        let Some(root) =
+            stdlib::root_of_with(&self.roots, module, &|path| self.loader.is_file(path))
+        else {
+            return stdlib::bundled_source(name);
+        };
         let file = root.join(format!("{name}.{EXTENSION}"));
-        let text = std::fs::read_to_string(&file).ok()?;
+        let text = self.loader.read(&file).ok()?;
         Some((text, file))
     }
 
@@ -606,8 +739,15 @@ impl Session {
     /// Runs the file at `path` as `run` runs typed code; its imports are
     /// read from the file's folder.
     pub fn run_file(&mut self, path: &Path, events: &mut dyn FnMut(Event)) -> Outcome {
-        let text = match std::fs::read_to_string(path) {
-            Ok(text) => text,
+        let Some(text) = self.read_script(path, events) else {
+            return Outcome::Failed;
+        };
+        self.take_file_source(path, &text, events)
+    }
+
+    fn read_script(&self, path: &Path, events: &mut dyn FnMut(Event)) -> Option<String> {
+        match self.loader.read(path) {
+            Ok(text) => Some(text),
             Err(error) => {
                 let failure = Diagnostic::error(
                     Code::UnknownName,
@@ -615,10 +755,18 @@ impl Session {
                 )
                 .help(error.to_string());
                 events(Event::Failure(failure));
-                return Outcome::Failed;
+                None
             }
-        };
-        let id = self.sources.add_named(&text, &path.display().to_string());
+        }
+    }
+
+    fn take_file_source(
+        &mut self,
+        path: &Path,
+        text: &str,
+        events: &mut dyn FnMut(Event),
+    ) -> Outcome {
+        let id = self.sources.add_named(text, &path.display().to_string());
         // `aba main.aba` has an empty parent. A native module's file must
         // not be a bare name, which the system would look for in its own
         // library folders before this one.
@@ -628,9 +776,49 @@ impl Session {
         };
         self.dirs.push(dir);
         let name = path.display().to_string();
-        let outcome = self.run_source(&text, id, Some(&name), events);
+        let outcome = match self.gathering_file {
+            true => self.run_script_with_contracts(path, text, &name, id, events),
+            false => self.run_source(text, id, Some(&name), events),
+        };
         self.dirs.pop();
         outcome
+    }
+
+    fn run_script_with_contracts(
+        &mut self,
+        path: &Path,
+        text: &str,
+        name: &str,
+        id: usize,
+        events: &mut dyn FnMut(Event),
+    ) -> Outcome {
+        let file = path.with_extension("contracts.aba");
+        let contracts = match self.loader.read(&file) {
+            Ok(contracts) => contracts,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                return self.run_source(text, id, Some(name), events);
+            }
+            Err(error) => {
+                events(Event::Failure(
+                    Diagnostic::error(Code::BadForm, format!("cannot read `{}`", file.display()))
+                        .help(error.to_string()),
+                ));
+                return Outcome::Failed;
+            }
+        };
+        let folder = file.parent().map(Path::to_path_buf).unwrap_or_default();
+        let contracts = Some((contracts, file.display().to_string(), folder));
+        let span = Span::new(id, 0, 0);
+        let old = std::mem::replace(&mut self.module_has_contract_file, true);
+        let result = self.run_contracted(name, contracts, text, name, span, events);
+        self.module_has_contract_file = old;
+        match result {
+            Ok(()) => Outcome::Ran,
+            Err(Stop::Panic(diagnostic)) => {
+                events(Event::Failure(*diagnostic));
+                Outcome::Failed
+            }
+        }
     }
 
     fn run_source(
@@ -670,6 +858,7 @@ impl Session {
         limit: Option<usize>,
         events: &mut dyn FnMut(Event),
     ) -> Result<(), Stop> {
+        self.collect_dependencies(source, id)?;
         // the forms that ran ahead of their place
         let mut early: Vec<usize> = Vec::new();
         // a form of the entry itself, not of a module it imports
@@ -765,6 +954,7 @@ impl Session {
             return None;
         }
         let mut expr = lower(&form).ok()?;
+        self.resolve_extern_dependency(&mut expr).ok()?;
         let ExprKind::Contract(contract) = &mut expr.kind else {
             return None;
         };
@@ -775,6 +965,7 @@ impl Session {
                 | ContractKind::Enum(_)
                 | ContractKind::Alias(_)
                 | ContractKind::Handle
+                | ContractKind::RustType
         );
         if !defines {
             return None;
@@ -785,6 +976,28 @@ impl Session {
         Some(expr)
     }
 
+    fn with_macro_template(&self, diagnostic: Diagnostic) -> Diagnostic {
+        let Some(expansion) = self
+            .expansions
+            .iter()
+            .rev()
+            .find(|site| Some(site.expanded) == diagnostic.span)
+        else {
+            return diagnostic;
+        };
+        let template = self.sources.position(expansion.template);
+        let path = self.sources.name(expansion.template.source);
+        let context = format!(
+            "macro template at {path}:{}:{}",
+            template.line, template.column
+        );
+        let note = match &diagnostic.note {
+            Some(note) => format!("{note}\n{context}"),
+            None => context,
+        };
+        diagnostic.note(note)
+    }
+
     fn run_form(&mut self, form: &Form, events: &mut dyn FnMut(Event)) -> Result<(), Stop> {
         self.check_failed = false;
         // a form for another system is skipped before anything reads it
@@ -792,17 +1005,31 @@ impl Session {
             return Ok(());
         };
         let form = form.as_ref();
+        if dependencies::declaration(form).is_some() {
+            return Ok(());
+        }
         if macros::is_definition(form) && !self.in_contract_file {
             return self.define_macro(form, events);
         }
-        let form = self
-            .macros
-            .expand(form, &|name| self.macro_key(name))
-            .map_err(Stop::panic)?;
+        let resolve = &|name: &str| self.macro_key(name);
+        let result = if self.gathering_file {
+            let mut expansions = Vec::new();
+            let result = self
+                .macros
+                .expand_with_sites(form, resolve, &mut expansions);
+            self.expansions.extend(expansions);
+            result
+        } else {
+            self.macros.expand(form, resolve)
+        };
+        let form = result.map_err(|error| Stop::panic(self.with_macro_template(error)))?;
         if let Some(command) = command(&form).map_err(Stop::panic)? {
             return self.run_command(command, form.span, events);
         }
-        let mut expr = lower(&form).map_err(Stop::panic)?;
+        let mut expr =
+            lower(&form).map_err(|error| Stop::panic(self.with_macro_template(error)))?;
+        self.resolve_extern_dependency(&mut expr)
+            .map_err(Stop::panic)?;
         if self.in_contract_file {
             match &mut expr.kind {
                 ExprKind::Contract(contract) => contract.export = true,
@@ -810,6 +1037,48 @@ impl Session {
                 ExprKind::Import(_) => {}
                 _ => return Err(only_contracts(expr.span)),
             }
+        }
+        if !self.in_contract_file && self.module_has_contract_file {
+            let exports = match &expr.kind {
+                ExprKind::Contract(contract) => contract.export,
+                ExprKind::Trait(trait_expr) => trait_expr.export,
+                _ => false,
+            };
+            if exports {
+                return Err(Stop::panic(
+                    Diagnostic::error(
+                        Code::BadForm,
+                        "public declarations belong in the module's contract file",
+                    )
+                    .at(expr.span),
+                ));
+            }
+        }
+        if self.gathering_file
+            && self
+                .loading
+                .last()
+                .is_some_and(|(_, name)| !name.starts_with("aba/"))
+            && let ExprKind::Def {
+                value,
+                mutable,
+                storage,
+                ..
+            } = &mut expr.kind
+            && !matches!(value.kind, ExprKind::Fn(_))
+        {
+            if *mutable || !is_constant(value) {
+                return Err(Stop::panic(
+                    Diagnostic::error(
+                        Code::BadForm,
+                        "imported module values must be compile-time constants",
+                    )
+                    .at(expr.span)
+                    .help("put runtime initialization inside a function and call it explicitly"),
+                ));
+            }
+            storage.is_static = true;
+            storage.is_lazy = true;
         }
         match &expr.kind {
             ExprKind::Import(import) => return self.import(import, expr.span, events),
@@ -821,7 +1090,7 @@ impl Session {
             Ok(checked) => checked,
             Err(error) => {
                 self.check_failed = true;
-                return Err(Stop::panic(error));
+                return Err(Stop::panic(self.with_macro_template(error)));
             }
         };
         // a type contract from later in the file that this form named runs
@@ -846,6 +1115,17 @@ impl Session {
         checked: &Checked,
         events: &mut dyn FnMut(Event),
     ) -> Result<(), Stop> {
+        let imported_action = self.gathering_file
+            && !self.loading.is_empty()
+            && matches!(checked.plan, Plan::Value { .. });
+        if imported_action {
+            // Checking the action may have instantiated a shared generic that a
+            // caller also uses. Keep those definitions without emitting the action.
+            if let Some(program) = &mut self.program {
+                program.add_copies(&checked.instances);
+            }
+            return Ok(());
+        }
         if let Some(program) = &mut self.program {
             program.add(checked, span);
         }
@@ -900,8 +1180,30 @@ impl Session {
         self.emit_file_as(path, &aba2rs::Run::Whole, events)
     }
 
+    /// Checks a source and returns its generated Rust. The path identifies its
+    /// diagnostic location and the directory for relative imports.
+    pub fn emit_source(
+        &mut self,
+        source: &str,
+        path: &Path,
+        events: &mut dyn FnMut(Event),
+    ) -> Option<aba2rs::Emitted> {
+        self.emit_source_as(source, path, &aba2rs::Run::Whole, events)
+    }
+
     fn emit_file_as(
         &mut self,
+        path: &Path,
+        run: &aba2rs::Run,
+        events: &mut dyn FnMut(Event),
+    ) -> Option<aba2rs::Emitted> {
+        let source = self.read_script(path, events)?;
+        self.emit_source_as(&source, path, run, events)
+    }
+
+    fn emit_source_as(
+        &mut self,
+        source: &str,
         path: &Path,
         run: &aba2rs::Run,
         events: &mut dyn FnMut(Event),
@@ -909,7 +1211,13 @@ impl Session {
         self.program = Some(aba2rs::Program::new());
         // The program is gathered here, not run.
         let compiled = std::mem::replace(&mut self.compiled, false);
-        let outcome = self.run_file(path, events);
+        let gathering_file = std::mem::replace(&mut self.gathering_file, true);
+        let default_integer = std::mem::replace(&mut self.checker.default_integer, Type::I32);
+        let v1_scripts = std::mem::replace(&mut self.checker.v1_scripts, true);
+        let outcome = self.take_file_source(path, source, events);
+        self.checker.default_integer = default_integer;
+        self.checker.v1_scripts = v1_scripts;
+        self.gathering_file = gathering_file;
         self.compiled = compiled;
         let program = self.program.take()?;
         match outcome {
@@ -928,6 +1236,21 @@ impl Session {
         events: &mut dyn FnMut(Event),
     ) -> (Outcome, Option<PathBuf>, Places) {
         self.compile_file_as(path, work_folder, make, &aba2rs::Run::Whole, events)
+    }
+
+    pub fn compile_source_run(
+        &mut self,
+        path: &Path,
+        work_folder: &Path,
+        events: &mut dyn FnMut(Event),
+    ) -> (Outcome, Option<PathBuf>, Places) {
+        self.compile_file_as(
+            path,
+            work_folder,
+            aba2rs::Make::Program,
+            &aba2rs::Run::Source,
+            events,
+        )
     }
 
     /// Has rustc check the program in the file at `path`, as `aba check` does; builds nothing.
@@ -986,16 +1309,33 @@ impl Session {
                 "install Rust from https://rustup.rs, or name a rustc with ABA_RUSTC",
             );
         };
-        let built = match rustc.build(&emitted.rust, work_folder, make) {
+        let saved_lock = dependencies::saved_lock(path);
+        let lock = match saved_lock.try_exists() {
+            Ok(true) => Some(saved_lock.as_path()),
+            Ok(false) => None,
+            Err(error) => {
+                return fail(
+                    format!("cannot inspect `{}`", saved_lock.display()),
+                    &error.to_string(),
+                );
+            }
+        };
+        let options = aba2rs::BuildOptions {
+            offline: self.offline,
+            lock,
+        };
+        let built = match rustc.build_emitted(&emitted, work_folder, make, options) {
             // The generic functions' bodies are checked too.
             Ok(aba2rs::Built::Refused(refusals)) => aba2rs::Built::Refused(refusals),
-            Ok(built) => match rustc.generic_refusals(&emitted, work_folder) {
-                Ok(refusals) if !refusals.is_empty() => aba2rs::Built::Refused(refusals),
-                Ok(_) => built,
-                Err(error) => {
-                    return fail("rustc could not be run".to_string(), &error.to_string());
+            Ok(built) => {
+                match rustc.generic_refusals_with_options(&emitted, work_folder, options) {
+                    Ok(refusals) if !refusals.is_empty() => aba2rs::Built::Refused(refusals),
+                    Ok(_) => built,
+                    Err(error) => {
+                        return fail("rustc could not be run".to_string(), &error.to_string());
+                    }
                 }
-            },
+            }
             Err(error) => return fail("rustc could not be run".to_string(), &error.to_string()),
         };
         let refusals = match built {
@@ -1018,7 +1358,7 @@ impl Session {
         };
         for refusal in &refusals {
             let failure = aba2rs::diagnostic(refusal, &emitted, &snippet);
-            events(Event::Failure(failure));
+            events(Event::Failure(self.with_macro_template(failure)));
         }
         (Outcome::Failed, None, Places::default())
     }
@@ -1141,11 +1481,20 @@ impl Session {
         events: &mut dyn FnMut(Event),
     ) -> Result<(), Stop> {
         let path = &import.path;
-        self.one_file_one_module(path, span)?;
-        if !self.loaded.contains(path) {
-            if self.loading.contains(path) {
-                let mut chain = self.loading.clone();
-                chain.push(path.clone());
+        let key = if self.gathering_file {
+            self.module_file(path)
+                .map_or_else(|| path.clone(), |file| file.to_string_lossy().into_owned())
+        } else {
+            self.one_file_one_module(path, span)?;
+            path.clone()
+        };
+        if !self.loaded.contains(&key) {
+            if let Some(start) = self.loading.iter().position(|(loading, _)| loading == &key) {
+                let chain: Vec<&str> = self.loading[start..]
+                    .iter()
+                    .map(|(_, name)| name.as_str())
+                    .chain(std::iter::once(path.as_str()))
+                    .collect();
                 return Err(Stop::panic(
                     Diagnostic::error(Code::BadForm, format!("`{path}` imports itself"))
                         .at(span)
@@ -1163,26 +1512,29 @@ impl Session {
                 (body, _) => body?,
             };
             let (text, name, dir) = body;
-            self.loading.push(path.clone());
+            self.loading.push((key.clone(), path.clone()));
             self.dirs.push(dir);
-            let outer = self.checker.enter_module(Some(path.clone()));
+            let outer = self.checker.enter_module(Some(key.clone()));
             // a module imported from a contract file is ordinary code
             let in_contract_file = std::mem::replace(&mut self.in_contract_file, false);
+            let had_contract_file =
+                std::mem::replace(&mut self.module_has_contract_file, contracts.is_some());
             let result = self.run_contracted(path, contracts, &text, &name, span, events);
+            self.module_has_contract_file = had_contract_file;
             self.in_contract_file = in_contract_file;
             self.checker.enter_module(outer);
             self.dirs.pop();
             self.loading.pop();
             if let Err(stop) = result {
-                self.checker.forget_module(path);
+                self.checker.forget_module(&key);
                 if let Some(file) = self.module_files.remove(path) {
                     self.file_modules.remove(&file);
                 }
                 return Err(stop);
             }
-            self.loaded.insert(path.clone());
+            self.loaded.insert(key.clone());
         }
-        self.checker.add_import(path, import.prefix.as_deref());
+        self.checker.add_import(&key, import.prefix.as_deref());
         Ok(())
     }
 
@@ -1192,7 +1544,9 @@ impl Session {
             return None;
         }
         let dir = self.dirs.last().cloned().unwrap_or_default();
-        std::fs::canonicalize(dir.join(format!("{path}.{EXTENSION}"))).ok()
+        self.loader
+            .canonicalize(&dir.join(format!("{path}.{EXTENSION}")))
+            .ok()
     }
 
     /// A path is read from the importing file's folder, so one path can name two files, and
@@ -1250,6 +1604,9 @@ impl Session {
         if let Some((contracts, shown, _)) = contracts {
             let before: HashSet<String> = self.checker.contracts.keys().cloned().collect();
             let id = self.sources.add_named(&contracts, &shown);
+            if path.starts_with("aba/") {
+                self.checker.legacy_library_sources.insert(id);
+            }
             // restored, not cleared: a contract file may import a module
             // whose own contract file runs inside it
             let outer = std::mem::replace(&mut self.in_contract_file, true);
@@ -1270,6 +1627,9 @@ impl Session {
             promised.sort();
         }
         let id = self.sources.add_named(text, name);
+        if path.starts_with("aba/") {
+            self.checker.legacy_library_sources.insert(id);
+        }
         self.run_module(text, id, events)?;
         let missing: Vec<String> = promised
             .iter()
@@ -1302,7 +1662,7 @@ impl Session {
             self.library_source(path, &key)?
         } else {
             let file = dir.join(format!("{key}.{EXTENSION}"));
-            (std::fs::read_to_string(&file).ok()?, file)
+            (self.loader.read(&file).ok()?, file)
         };
         let folder = file.parent().map(Path::to_path_buf).unwrap_or_default();
         Some((text, file.display().to_string(), folder))
@@ -1362,7 +1722,7 @@ impl Session {
         }
         let file = dir.join(format!("{path}.{EXTENSION}"));
         let folder = file.parent().map(Path::to_path_buf).unwrap_or_default();
-        match std::fs::read_to_string(&file) {
+        match self.loader.read(&file) {
             Ok(text) => Ok((text, file.display().to_string(), folder)),
             Err(_) => Err(missing(format!("nothing at {}", file.display()))),
         }

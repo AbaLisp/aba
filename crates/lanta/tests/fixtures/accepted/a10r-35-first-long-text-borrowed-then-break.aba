@@ -1,3 +1,4 @@
+(use aba/utf8)
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 # The same program in Rust, which compiles:
 #
@@ -13,8 +14,8 @@
 
 (contract main [] nil "Runs.")
 (defn main []
-  (var v ["a" "bb" "c"])
-  (var first:Option<Ref<str>> None)
+  (var v ![(own-text "a") (own-text "bb") (own-text "c")])
+  (var first:Option<Ref<String>> None)
   (for [i 0 (len v)]
     (when (> (len (get v i)) 1) (set! first (Some (get v i))) (break))
     (push! (get v i) "x"))

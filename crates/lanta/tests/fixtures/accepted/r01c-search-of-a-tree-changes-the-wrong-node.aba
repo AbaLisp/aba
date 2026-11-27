@@ -29,7 +29,7 @@
   None)
 (contract main [] nil "Runs.")
 (defn main []
-  (var root (Node :name "root" :kids [(Node :name "a" :kids [(Node :name "b" :kids [])])]))
+  (var root (Node :name "root" :kids ![(Node :name "a" :kids ![(Node :name "b" :kids ![])])]))
   (match (find! root "b") (Some n) (put! n :name "B") None nil)
   (println (show root)))
 (main)

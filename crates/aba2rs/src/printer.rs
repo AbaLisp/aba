@@ -1,6 +1,6 @@
 //! Aba's types written as Rust types.
 
-use aba_core::types::{FnType, Generic, Mode, Param, STATIC, Type};
+use aba_core::types::{FnType, Generic, Mode, Param, ParamUse, STATIC, Type};
 
 use crate::names;
 use crate::shape;
@@ -55,7 +55,12 @@ fn lifetime_text(source: Option<&String>, unnamed: Unnamed) -> String {
     }
 }
 
-fn arguments_text(sources: &[String], generic: &Generic, unnamed: Unnamed) -> String {
+fn arguments_text(
+    sources: &[String],
+    generic: &Generic,
+    unnamed: Unnamed,
+    shared_params: &[&str],
+) -> String {
     let mut parts: Vec<String> = sources
         .iter()
         .map(|source| match unnamed {
@@ -65,7 +70,15 @@ fn arguments_text(sources: &[String], generic: &Generic, unnamed: Unnamed) -> St
         .collect();
     match &generic.of {
         Some((_, given)) => {
-            parts.extend(given.iter().map(|argument| type_text(argument, unnamed)));
+            for (index, argument) in given.iter().enumerate() {
+                let usage = generic.param_use(index);
+                if usage != ParamUse::Shared {
+                    parts.push(type_text_in(argument, unnamed, shared_params));
+                }
+                if usage != ParamUse::Value {
+                    parts.push(shared_pointee(argument, unnamed, shared_params));
+                }
+            }
         }
         None => parts.extend(generic.params.iter().map(|param| names::ident(&param.name))),
     }
@@ -77,6 +90,25 @@ fn arguments_text(sources: &[String], generic: &Generic, unnamed: Unnamed) -> St
 
 /// The Rust type a value of `value_type` has.
 pub fn type_text(value_type: &Type, unnamed: Unnamed) -> String {
+    type_text_in(value_type, unnamed, &[])
+}
+
+pub(crate) fn view_parameter(name: &str) -> String {
+    // Aba's type parameter names start with a capital letter.
+    format!("aba_view_{}", names::ident(name))
+}
+
+fn shared_pointee(value_type: &Type, unnamed: Unnamed, shared_params: &[&str]) -> String {
+    match value_type {
+        Type::Str => "str".to_string(),
+        Type::Param(param) if shared_params.contains(&param.name.as_str()) => {
+            view_parameter(&param.name)
+        }
+        _ => type_text_in(value_type, unnamed, shared_params),
+    }
+}
+
+pub(crate) fn type_text_in(value_type: &Type, unnamed: Unnamed, shared_params: &[&str]) -> String {
     let value_type = shape::normal(value_type);
     // What holds a borrow is left for rustc, and what holds that, as a
     // vector does, is still written: `Vec<_>`.
@@ -87,7 +119,7 @@ pub fn type_text(value_type: &Type, unnamed: Unnamed) -> String {
     if unnamed == Unnamed::Hole && has_borrow(&value_type) && !is_holder {
         return "_".to_string();
     }
-    let inside = |inner: &Type| type_text(inner, unnamed);
+    let inside = |inner: &Type| type_text_in(inner, unnamed, shared_params);
     match &value_type {
         Type::I8
         | Type::I16
@@ -106,10 +138,11 @@ pub fn type_text(value_type: &Type, unnamed: Unnamed) -> String {
         Type::Char => "char".to_string(),
         Type::Bool => "bool".to_string(),
         Type::Nil => "()".to_string(),
-        Type::Str => "String".to_string(),
+        Type::Str | Type::String => "String".to_string(),
         Type::Bytes => "rt::Bytes".to_string(),
         Type::Ptr => "rt::Ptr".to_string(),
         Type::Never => "!".to_string(),
+        Type::Tuple(items) => tuple_text(items.iter().map(inside)),
         Type::Array(item, length) => format!("[{}; {length}]", inside(item)),
         Type::Vector(item) => format!("Vec<{}>", inside(item)),
         Type::Option(item) => format!("Option<{}>", inside(item)),
@@ -123,11 +156,21 @@ pub fn type_text(value_type: &Type, unnamed: Unnamed) -> String {
         }
         Type::Items(item) => format!("impl Iterator<Item = {}>", inside(item)),
         Type::Struct(definition) => {
-            let arguments = arguments_text(&definition.sources, &definition.generic, unnamed);
+            let arguments = arguments_text(
+                &definition.sources,
+                &definition.generic,
+                unnamed,
+                shared_params,
+            );
             format!("{}{arguments}", names::type_ident(definition.family()))
         }
         Type::Variant(definition) => {
-            let arguments = arguments_text(&definition.sources, &definition.generic, unnamed);
+            let arguments = arguments_text(
+                &definition.sources,
+                &definition.generic,
+                unnamed,
+                shared_params,
+            );
             format!("{}{arguments}", names::type_ident(definition.family()))
         }
         Type::Enum(definition) => names::type_ident(&definition.name),
@@ -141,14 +184,26 @@ pub fn type_text(value_type: &Type, unnamed: Unnamed) -> String {
         } => {
             let lifetime = lifetime_text(source.as_ref(), unnamed);
             let word = if *mutable { "mut " } else { "" };
-            format!("&{lifetime}{word}{}", inside(inner))
+            let pointee = if *mutable {
+                inside(inner)
+            } else {
+                shared_pointee(inner, unnamed, shared_params)
+            };
+            format!("&{lifetime}{word}{pointee}")
         }
     }
+}
+
+pub(crate) fn tuple_text(items: impl Iterator<Item = String>) -> String {
+    let parts: Vec<String> = items.collect();
+    let comma = if parts.len() == 1 { "," } else { "" };
+    format!("({}{comma})", parts.join(", "))
 }
 
 fn has_borrow(value_type: &Type) -> bool {
     match value_type {
         Type::Ref { .. } => true,
+        Type::Tuple(items) => items.iter().any(has_borrow),
         Type::Struct(definition) => !definition.sources.is_empty(),
         Type::Variant(definition) => !definition.sources.is_empty(),
         Type::Array(item, _) | Type::Vector(item) | Type::Option(item) | Type::Items(item) => {
@@ -243,6 +298,49 @@ pub fn needs_shared(value_type: &Type) -> bool {
     }
 }
 
+/// Binds the lifetimes named by a function's parameters and result.
+pub(crate) fn signature_lifetimes(function: &FnType) -> (String, Unnamed, Unnamed) {
+    let mut sources: Vec<String> = Vec::new();
+    for parameter in &function.params {
+        if let Some(source) = &parameter.source
+            && !sources.contains(source)
+        {
+            sources.push(source.clone());
+        }
+        sources_in(&parameter.ty, &mut sources);
+    }
+    sources_in(&function.ret, &mut sources);
+    let mut lifetimes: Vec<String> = sources
+        .iter()
+        .map(|source| names::lifetime(source))
+        .collect();
+    // A result that holds a borrow with no source name may borrow from
+    // any parameter: every unnamed borrow of the signature is one
+    // lifetime. With one parameter that is what Rust's own rule says.
+    let shares = has_unnamed_borrow(&shape::normal(&function.ret))
+        || needs_shared(&function.ret)
+        || function
+            .params
+            .iter()
+            .any(|parameter| needs_shared(&parameter.ty));
+    let unnamed = match shares {
+        true => {
+            lifetimes.push(SHARED.to_string());
+            Unnamed::Shared
+        }
+        false => Unnamed::Elided,
+    };
+    let unnamed_result = match shares {
+        true => Unnamed::Shared,
+        false => Unnamed::Result,
+    };
+    let generics = match lifetimes.is_empty() {
+        true => String::new(),
+        false => format!("<{}>", lifetimes.join(", ")),
+    };
+    (generics, unnamed, unnamed_result)
+}
+
 /// The Rust type a parameter has: a borrow when only read, `&mut` when lent
 /// to change, the value when taken with `own` or `Copy`. A fn that is read or
 /// lent is a `&dyn Fn`, which a closure and a boxed fn both go where.
@@ -254,6 +352,9 @@ pub fn parameter_text(parameter: &Param, unnamed: Unnamed) -> String {
     // what it points at is left for rustc when that holds a borrow too.
     if let (Unnamed::Hole, Type::Ref { mutable, inner, .. }) = (unnamed, &value_type) {
         let word = if *mutable { "mut " } else { "" };
+        if !mutable && **inner == Type::Str {
+            return "&str".to_string();
+        }
         return format!("&{word}{}", type_text(inner, Unnamed::Hole));
     }
     // A fn called at most once is given, not lent: a call takes it.
@@ -269,6 +370,7 @@ pub fn parameter_text(parameter: &Param, unnamed: Unnamed) -> String {
         return format!("&{lifetime}{word}({})", dyn_text(function, unnamed));
     }
     match parameter.mode {
+        Mode::Read if value_type == Type::Str => format!("&{lifetime}str"),
         Mode::Mut if !matches!(value_type, Type::Ref { mutable: true, .. }) => {
             format!("&{lifetime}mut {}", type_text(&value_type, unnamed))
         }
@@ -312,6 +414,11 @@ pub fn sources_in(value_type: &Type, found: &mut Vec<String>) {
                 sources_in(&parameter.ty, found);
             }
             sources_in(&function.ret, found);
+        }
+        Type::Tuple(items) => {
+            for item in items {
+                sources_in(item, found);
+            }
         }
         Type::Array(item, _)
         | Type::Vector(item)

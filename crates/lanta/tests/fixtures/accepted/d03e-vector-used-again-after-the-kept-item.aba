@@ -16,12 +16,12 @@
 
 (contract main [] nil "Runs.")
 (defn main []
-  (var v [[1] [2] [3]])
+  (var v:Vector<Vector<i64>> ![![1] ![2] ![3]])
   (var first:Option<Ref<mut Vector<i64>>> None)
   (each! [row v]
     (push! row 0)
     (match first (Some _) nil None (set! first (Some row))))
   (match first (Some r) (push! r 9) None nil)
-  (push! v [4])
+  (push! v ![4])
   (println (show v)))
 (main)

@@ -12,7 +12,7 @@
 (contract main [] nil "Runs.")
 (defn main []
   (var f:Len (fn [] 0))
-  (do (def ns [(Noisy :name "a")])
+  (do (def ns ![(Noisy :name "a")])
       (set! f (fn [] (len ns))))
   (println (show (f))))
 (main)

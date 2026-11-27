@@ -12,6 +12,6 @@
 (contract main [] nil "Runs.")
 (defn main []
   (var best None)
-  (each [x [3 9 4]] (set! best (Some x)))
+  (each [x ![3 9 4]] (set! best (Some x)))
   (println (show best)))
 (main)

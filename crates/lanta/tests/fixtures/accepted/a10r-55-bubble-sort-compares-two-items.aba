@@ -14,7 +14,7 @@
 
 (contract main [] nil "Runs.")
 (defn main []
-  (var v [5 2 4 1])
+  (var v ![5 2 4 1])
   (def n (len v))
   (for [i 0 n]
     (for [j 0 (- (- n 1) i)]

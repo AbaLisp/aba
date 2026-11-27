@@ -20,4 +20,4 @@
       None (set! best (Some x))))
   best)
 (println (show (< "a" "b")))
-(println (show (largest ["b" "c"])))
+(println (show (largest !["b" "c"])))

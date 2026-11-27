@@ -1,0 +1,446 @@
+use std::path::PathBuf;
+use std::process::{Command, Output};
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+struct Scripts(PathBuf);
+
+impl Scripts {
+    fn new() -> Self {
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let number = NEXT.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!("aba-v1-{}-{number}", std::process::id()));
+        std::fs::create_dir_all(&path).unwrap();
+        Self(path)
+    }
+
+    fn write(&self, name: &str, source: &str) {
+        let file = self.0.join(name);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, source).unwrap();
+    }
+
+    fn aba(&self, args: &[&str]) -> Output {
+        Command::new(env!("CARGO_BIN_EXE_aba"))
+            .args(args)
+            .current_dir(&self.0)
+            .output()
+            .unwrap()
+    }
+
+    fn runs(&self, source: &str, expected: &str) {
+        self.write("main.aba", source);
+        assert_output(self.aba(&["main.aba"]), expected);
+    }
+
+    fn refuses(&self, source: &str, reason: &str) {
+        self.write("main.aba", source);
+        let checked = self.aba(&["check", "main.aba"]);
+        let errors = String::from_utf8_lossy(&checked.stderr);
+        assert_eq!(checked.status.code(), Some(1), "{errors}");
+        assert!(checked.stdout.is_empty());
+        assert!(errors.contains(reason), "{errors}");
+        assert!(errors.contains("main.aba:"), "{errors}");
+    }
+}
+
+impl Drop for Scripts {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn assert_output(output: Output, expected: &str) {
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(String::from_utf8_lossy(&output.stdout), expected);
+}
+
+#[test]
+fn named_helpers_use_contracts_and_evaluate_arguments_in_order() {
+    let scripts = Scripts::new();
+    scripts.runs(
+        r#"(use aba/io)
+(use aba/def)
+(contract even? [i64] bool)
+(contract odd? [i64] bool)
+(defn even? [n] (if (== n 0) true (odd? (- n 1))))
+(defn odd? [n] (if (== n 0) false (even? (- n 1))))
+(contract both? [bool bool] bool)
+(defn both? [a b] (if a b false))
+(def n:i64 4)
+(println (show (both? (do (println "left") (even? n))
+                      (do (println "right") (odd? 5)))))
+(var count:i64 0)
+(set! count 7)
+(println (show count))"#,
+        "left\nright\ntrue\n7\n",
+    );
+    scripts.refuses(
+        r#"(use aba/def)
+(contract count [] i64)
+(defn count [] true)"#,
+        "bool",
+    );
+    scripts.refuses("(def n:i64 1)\n(set! n 2)", "cannot change");
+}
+
+#[test]
+fn conditions_support_actions_and_checked_value_branches() {
+    let scripts = Scripts::new();
+    scripts.runs(
+        r#"(use aba/io)
+(if true (println "action"))
+(if false (println "skipped"))
+(println (if true "chosen" "ignored"))"#,
+        "action\nchosen\n",
+    );
+    scripts.refuses("(if 3 nil)", "bool");
+    scripts.refuses("(if true 3 false)", "bool");
+}
+
+#[test]
+fn imports_do_not_run_actions_and_contract_files_control_exports() {
+    let scripts = Scripts::new();
+    scripts.write(
+        "sub/helper.contracts.aba",
+        "(contract setup [] nil)
+(contract limit i32)",
+    );
+    scripts.write(
+        "sub/helper.aba",
+        r#"(use aba/io)
+(use aba/def)
+(contract message [] str)
+(defn message [] "explicit")
+(defn setup [] (println (message)))
+(def limit 9)
+(println "module action")"#,
+    );
+    scripts.write(
+        "sub/main.aba",
+        r#"(import helper)
+(use aba/io)
+(helper/setup)
+(println (show helper/limit))"#,
+    );
+    assert_output(scripts.aba(&["sub/main.aba"]), "explicit\n9\n");
+    assert_output(scripts.aba(&["sub/helper.aba"]), "module action\n");
+
+    scripts.write("sub/helper.aba", "@export (contract extra [] nil)");
+    let output = scripts.aba(&["check", "sub/main.aba"]);
+    let errors = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "{errors}");
+    assert!(errors.contains("contract file"), "{errors}");
+    assert!(errors.contains("helper.aba:1:"), "{errors}");
+
+    scripts.write("sub/a.aba", "(import b)");
+    scripts.write("sub/b.aba", "(import a)");
+    scripts.write("sub/main.aba", "(import a)");
+    let output = scripts.aba(&["check", "sub/main.aba"]);
+    let errors = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "{errors}");
+    assert!(errors.contains("a imports b imports a"), "{errors}");
+}
+
+#[test]
+fn library_loops_and_macro_hygiene_work_in_files() {
+    let scripts = Scripts::new();
+    scripts.runs(
+        r#"(use aba/io)
+(use aba/flow)
+(defmacro with-one [body] `(do (def n 1) (+ n ,body)))
+(def n 9)
+(println (show (with-one n)))
+(var counter 0)
+(while (< counter 2) (set! counter (+ counter 1)))
+(for [i 0 counter] (println (show i)))"#,
+        "10\n0\n1\n",
+    );
+    scripts.write("main.aba", "(defmacro bad [] `(if 42 nil nil))\n(bad)");
+    let output = scripts.aba(&["check", "main.aba"]);
+    let errors = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "{errors}");
+    assert!(errors.contains("main.aba:2:1"), "{errors}");
+    assert!(errors.contains("macro template"), "{errors}");
+    assert!(errors.contains("main.aba:1:"), "{errors}");
+}
+
+#[test]
+fn script_numbers_default_to_i32_and_check_overflow() {
+    let scripts = Scripts::new();
+    scripts.runs(
+        r#"(use aba/io)
+(use aba/def)
+(contract squared [i32] i32)
+(defn squared [n] (* n n))
+(def n 7)
+(println (show (squared n)))
+(def x:u8 255)
+(println (show (wrapping-add x 1)))
+(def largest:u128 340282366920938463463374607431768211455)
+(println (show (wrapping-add largest 1)))
+(match (u8 256) (Ok _) (println "unexpected") (Err _) (println "out of range"))"#,
+        "49\n0\n0\nout of range\n",
+    );
+    scripts.refuses("(def n:i32 1) (def m:i64 2) (+ n m)", "wrong argument type");
+    let source = "(def n 2147483647)\n(+ n 1)";
+    scripts.write("main.aba", source);
+    let ran = scripts.aba(&["main.aba"]);
+    let errors = String::from_utf8_lossy(&ran.stderr);
+    assert_eq!(ran.status.code(), Some(1), "{errors}");
+    assert!(errors.contains("i32 overflow"), "{errors}");
+    assert!(errors.contains("main.aba:2:"), "{errors}");
+    assert_output(scripts.aba(&["build", "main.aba"]), "");
+    let program = scripts
+        .0
+        .join(format!("main{}", std::env::consts::EXE_SUFFIX));
+    let ran = Command::new(program).output().unwrap();
+    let errors = String::from_utf8_lossy(&ran.stderr);
+    assert!(!ran.status.success(), "{errors}");
+    assert!(errors.contains("i32 overflow"), "{errors}");
+}
+
+#[test]
+fn collections_distinguish_vectors_and_checked_indexing() {
+    let scripts = Scripts::new();
+    scripts.runs(
+        r#"(use aba/io)
+(use aba/def)
+(contract fixed [Array<i32 2>] i32)
+(defn fixed [items] (at items 1))
+(def a [6 7])
+(var v:Vector<i32> ![])
+(push! v (fixed a))
+(println (show (at v 0)))
+(match (get v 9) (Some _) (println "unexpected") None (println "missing"))"#,
+        "7\nmissing\n",
+    );
+    scripts.refuses("(def v ![])", "give it a type");
+    scripts.refuses("(def a [])", "give it a type");
+    scripts.refuses("(def v:Vector<i32> [6])", "Vector");
+    scripts.refuses("(def a:Array<i32 1> ![6])", "Array");
+    scripts.write("main.aba", "(at ![1] 2)");
+    let ran = scripts.aba(&["main.aba"]);
+    let errors = String::from_utf8_lossy(&ran.stderr);
+    assert_eq!(ran.status.code(), Some(1), "{errors}");
+    assert!(errors.contains("out of range"), "{errors}");
+    assert!(errors.contains("main.aba:1:"), "{errors}");
+}
+
+#[test]
+fn matching_destructures_tuples_records_and_exhaustive_variants() {
+    let scripts = Scripts::new();
+    scripts.runs(
+        r#"(use aba/io)
+(contract Place (struct [name:str number:i32]))
+(contract Lookup (variant (Found Place) Missing))
+(def p:Tuple<str i32> (tuple "one" 1))
+(match p (tuple text number) (do (print text) (println (show number))))
+(match (Lookup/Found (Place :number 9 :name "nine"))
+  (Lookup/Found place) (match place (Place :name text :number number)
+                          (do (print text) (println (show number))))
+  Lookup/Missing (println "missing"))"#,
+        "one1\nnine9\n",
+    );
+    scripts.refuses("(match (tuple 1 true) (tuple one) one)", "positions");
+    scripts.refuses(
+        r#"(contract Choice (variant Empty (Value i32)))
+(match (Choice/Value 1) (Choice/Value n) n)"#,
+        "misses a case",
+    );
+}
+
+#[test]
+fn utf8_views_are_read_only_and_owned_text_can_grow() {
+    let scripts = Scripts::new();
+    scripts.runs(
+        r#"(use aba/utf8)
+(use aba/io)
+(var message (own-text "é"))
+(append! message "🙂")
+(println (text-view message))
+(append! message "é")
+(println (show (split-text (text-view message) "é")))
+(println (show '🙂'))"#,
+        "é🙂\n[\"\" \"🙂\" \"\"]\n🙂\n",
+    );
+    scripts.refuses(
+        "(var view \"résumé\")\n(push! view \"!\")",
+        "read-only text",
+    );
+}
+
+#[test]
+fn contracts_check_borrow_sources_ownership_and_suffixes() {
+    let scripts = Scripts::new();
+    scripts.runs(
+        r#"(use aba/io)
+(use aba/def)
+(contract first [Vector<str>] Ref<str>)
+(defn first [items] (at items 0))
+(contract pick [^left Vector<str> Vector<str>] Ref<^left str>)
+(defn pick [left right] (first left))
+(contract append-one! [mut Vector<str>] bool)
+(defn append-one! [items] (push! items "third") true)
+(var left !["first"])
+(def right !["second"])
+(println (pick left right))
+(println (show (append-one! left)))
+(println (first left))"#,
+        "first\ntrue\nfirst\n",
+    );
+    scripts.refuses(
+        r#"(contract pick [Vector<str> Vector<str>] Ref<str>)"#,
+        "name the source",
+    );
+    scripts.refuses(
+        r#"(use aba/def)
+(contract take-all [own Vector<i32>] usize)
+(defn take-all [items] (len items))
+(def v ![1])
+(take-all v)
+(len v)"#,
+        "moved",
+    );
+    scripts.refuses(
+        "(contract change [mut Vector<i32>] nil)",
+        "changes an argument",
+    );
+    scripts.refuses("(contract value? [] i32)", "must return `bool`");
+    scripts.refuses(
+        r#"(use aba/def)
+(contract bad [Vector<str>] Ref<str>)
+(defn bad [source] (def local !["gone"]) (at local 0))"#,
+        "borrow",
+    );
+}
+
+#[test]
+fn callbacks_and_traits_work_with_ordinary_library_collections() {
+    let scripts = Scripts::new();
+    scripts.runs(
+        r#"(use aba/io)
+(use aba/def)
+(use aba/flow)
+(import aba/collections/map)
+(contract count-when<T:Equal> [Vector<T> T (fn [T] bool)] usize)
+(defn count-when [items wanted predicate]
+  (var count:usize 0)
+  (each [item items]
+    (if (if (predicate item) (== item wanted) false)
+      (set! count (+ count 1))))
+  count)
+(contract offset [i32] (fn [i32] i32))
+(defn offset [amount] (fn own [n] (+ amount n)))
+(contract Window<T> (struct [values:Vector<T>]))
+(contract contains?<T:Equal> [Window<T> T] bool)
+(defn contains? [set wanted]
+  (each [item (get set :values)] (when (== item wanted) (return true)))
+  false)
+(contract insert-once!<T:Equal> [mut Window<T> own T] bool)
+(defn insert-once! [set value]
+  (if (contains? set value) false
+    (do (push! (get set :values) value) true)))
+(println (show (count-when ![1 2 2] 2 (fn [n] (< n 3)))))
+(println (show (count-when !['a' 'b'] 'a' (fn [c:char] (== c 'a')))))
+(do (def add (offset 7)) (println (show (add 4))))
+(var set (Window :values ![1 2]))
+(println (show (insert-once! set 1)))
+(println (show (insert-once! set 3)))
+(var counts:map/Map<str i32> (map/new))
+(map/insert! counts "a" 2)
+(println (show (map/has? counts "a")))"#,
+        "2\n1\n11\nfalse\ntrue\ntrue\n",
+    );
+    scripts.refuses(
+        r#"(use aba/def)
+(contract matches?<T:Equal> [T T] bool)
+(defn matches? [a b] (== a b))
+(contract Uncomparable (struct [value:i32]))
+(matches? (Uncomparable :value 1) (Uncomparable :value 1))"#,
+        "Equal",
+    );
+    scripts.refuses(
+        r#"(use aba/def)
+(contract dangling [] (fn [] usize))
+(defn dangling []
+  (def items ![1])
+  (def callback (fn [] (len items)))
+  (len items)
+  callback)"#,
+        "borrow",
+    );
+}
+
+#[test]
+fn imports_resolve_each_files_own_relative_module() {
+    let scripts = Scripts::new();
+    scripts.write(
+        "left/data.aba",
+        "@export (contract value i32) (def value 4)",
+    );
+    scripts.write(
+        "right/data.aba",
+        "@export (contract value i32) (def value 8)",
+    );
+    for branch in ["left", "right"] {
+        scripts.write(
+            &format!("{branch}/entry.aba"),
+            r#"(import data)
+(use aba/def)
+@export (contract read [] i32)
+(defn read [] data/value)"#,
+        );
+    }
+    scripts.runs(
+        r#"(import left/entry :as left)
+(import right/entry :as right)
+(use aba/io)
+(println (show (+ (left/read) (right/read))))"#,
+        "12\n",
+    );
+}
+
+#[test]
+fn sister_macro_expansions_keep_their_own_template_locations() {
+    let scripts = Scripts::new();
+    scripts.write("main.aba", "(defmacro bad [] `(if 42 nil nil))\n(defmacro good [] `nil)\n(defmacro outer [] `(do (bad) (good)))\n(outer)");
+    let output = scripts.aba(&["check", "main.aba"]);
+    let errors = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "{errors}");
+    assert!(errors.contains("main.aba:4:1"), "{errors}");
+    assert!(errors.contains("macro template at main.aba:1:"), "{errors}");
+}
+
+#[test]
+fn rust_externs_cannot_mutate_read_only_text() {
+    Scripts::new().refuses(
+        r#"@(extern "Rust" std "string::String::clear")
+(contract clean! [mut str] nil)
+(var text "a")
+(clean! text)"#,
+        "read-only text",
+    );
+}
+
+#[test]
+fn skipped_module_actions_do_not_consume_generic_instances() {
+    let scripts = Scripts::new();
+    scripts.write(
+        "helper.aba",
+        r#"(use aba/def)
+(use aba/io)
+@export (contract same?<T:Equal> [T T] bool)
+(defn same? [a b] (== a b))
+(println (show (same? 7 8)))"#,
+    );
+    scripts.runs(
+        r#"(import helper)
+(use aba/io)
+(println (show (helper/same? 7 7)))"#,
+        "true\n",
+    );
+}

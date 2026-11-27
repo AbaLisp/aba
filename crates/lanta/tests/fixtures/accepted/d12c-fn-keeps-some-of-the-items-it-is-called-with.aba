@@ -5,8 +5,8 @@
 (defn call-it! [f s] (f s))
 (contract main [] nil "Runs.")
 (defn main []
-  (def names ["a" "bb" "ccc"])
-  (var long:Vector<Ref<str>> [])
+  (def names !["a" "bb" "ccc"])
+  (var long:Vector<Ref<str>> ![])
   (def note! (fn [s:Ref<str>] (when (> (len s) 1) (push! long s)) nil))
   (each [n names] (note! n))
   (println (show long)))

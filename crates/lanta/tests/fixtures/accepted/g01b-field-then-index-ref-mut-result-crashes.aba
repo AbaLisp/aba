@@ -1,3 +1,4 @@
+(use aba/utf8)
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 # The same program in Rust, which compiles:
 #
@@ -9,12 +10,12 @@
 #       println!("{:?}", s.items);
 #   }
 
-(contract Stack (struct [items:Vector<str>]) "A stack.")
-(contract top! [mut Stack] Ref<mut str> "The first item, to change.")
+(contract Stack (struct [items:Vector<String>]) "A stack.")
+(contract top! [mut Stack] Ref<mut String> "The first item, to change.")
 (defn top! [s] (get (get s :items) 0))
 (contract main [] nil "Runs.")
 (defn main []
-  (var s (Stack :items ["a"]))
+  (var s (Stack :items ![(own-text "a")]))
   (push! (top! s) "!")
   (println (show s)))
 (main)

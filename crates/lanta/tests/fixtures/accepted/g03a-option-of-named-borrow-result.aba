@@ -17,7 +17,7 @@
   None)
 (contract main [] nil "Runs.")
 (defn main []
-  (def words ["a" "b"])
+  (def words !["a" "b"])
   (def found (find words (show 1)))
   (println (show found)))
 (main)

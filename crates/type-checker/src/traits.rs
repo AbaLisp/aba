@@ -930,9 +930,13 @@ impl Checker {
             types.iter().map(|t| self.made_hook(made, t)).collect()
         };
         Some(match ty {
-            Type::Char | Type::Bool | Type::Nil | Type::Str | Type::Bytes | Type::Enum(_) => {
-                Hook::Plain
-            }
+            Type::Char
+            | Type::Bool
+            | Type::Nil
+            | Type::Str
+            | Type::String
+            | Type::Bytes
+            | Type::Enum(_) => Hook::Plain,
             integer if integer.is_integer() => Hook::Plain,
             // a float or a pointer compares but does not hash
             float if float.is_float() && made == Made::Equal => Hook::Plain,

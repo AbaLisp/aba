@@ -20,7 +20,7 @@
 (defn size [n] (len (get n :name)))
 (contract main [] nil "Runs.")
 (defn main []
-  (def v [(mk "v1")])
+  (def v ![(mk "v1")])
   (def n (size (get v 0)))
   (println (show n))
   (println "end"))

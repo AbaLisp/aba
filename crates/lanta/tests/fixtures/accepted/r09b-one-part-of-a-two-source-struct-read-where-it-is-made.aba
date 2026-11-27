@@ -1,3 +1,4 @@
+(use aba/utf8)
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 # The same program in Rust, which compiles:
 #
@@ -11,14 +12,14 @@
 #       println!("{} {}", r, a);
 #   }
 
-(contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
+(contract Pairing<^a ^b> (struct [left:Ref<^a String> right:Ref<^b str>]) "Two borrows.")
 (contract main [] nil "Runs.")
 (defn main []
   (def b "right")
-  (var a "left")
+  (var a (own-text "left"))
   (def p (Pairing :left a :right b))
   (def r:Ref<str> (get p :right))
   (push! a "!")
   (println r)
-  (println a))
+  (println (text-view a)))
 (main)

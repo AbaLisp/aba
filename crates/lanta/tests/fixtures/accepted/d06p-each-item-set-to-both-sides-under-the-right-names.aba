@@ -8,7 +8,7 @@
 (contract main [] nil "Runs.")
 (defn main []
   (def a "a") (def b "b")
-  (var v [Two/Neither])
+  (var v ![Two/Neither])
   (fill! v a b)
   (println (show v)))
 (main)

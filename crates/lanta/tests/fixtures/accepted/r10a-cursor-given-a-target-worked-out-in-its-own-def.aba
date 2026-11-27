@@ -13,7 +13,7 @@
 
 (contract main [] nil "Runs.")
 (defn main []
-  (var rows [[1] [2] [3]])
+  (var rows:Vector<Vector<i64>> ![![1] ![2] ![3]])
   (var cur:Ref<mut Vector<i64>> (get rows 0))
   (push! cur 5)
   (def nxt:Ref<mut Vector<i64>> (get rows 2))

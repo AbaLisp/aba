@@ -30,7 +30,7 @@
 (contract main [] nil "Runs.")
 (defn main []
   (var s State/Idle)
-  (var log [])
+  (var log:Vector<i64> ![])
   (for [i 0 4]
     (step! s)
     (push! log (match s State/Idle 0 (State/Run n) n State/Done 99)))

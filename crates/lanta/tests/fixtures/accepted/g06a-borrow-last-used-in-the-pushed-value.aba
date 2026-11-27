@@ -15,11 +15,11 @@
 (defn first [v] (get v 0))
 (contract main [] nil "Runs.")
 (defn main []
-  (var v ["a" "b"])
+  (var v !["a" "b"])
   (match (get v 0) (Some x) (push! v (clone x)) None nil)
   (def x (first v))
   (put! v 1 (clone x))
   (def y (first v))
-  (set! v [(clone y)])
+  (set! v ![(clone y)])
   (println (show v)))
 (main)

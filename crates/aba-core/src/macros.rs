@@ -2,7 +2,7 @@
 //! lowering and is hygienic, as Rust's macros are: a name a template writes
 //! and binds is the expansion's own; any other means what it does at the call.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 
 use crate::errors::ambiguous::Ambiguous;
@@ -50,6 +50,13 @@ struct Case {
 pub struct Macro {
     pub doc: Option<String>,
     cases: Vec<Case>,
+}
+
+/// Where an expanded form originated.
+#[derive(Debug, Clone, Copy)]
+pub struct Expansion {
+    pub expanded: Span,
+    pub template: Span,
 }
 
 /// Every macro a session has, by key: the defining module's path and the
@@ -127,7 +134,7 @@ fn pin(form: &mut Form, resolve: Resolve) {
                 pin(item, resolve);
             }
         }
-        FormKind::Vector(items) | FormKind::Table(items) => {
+        FormKind::Vector(items) | FormKind::GrowableVector(items) | FormKind::Table(items) => {
             for item in items {
                 pin(item, resolve);
             }
@@ -301,6 +308,12 @@ fn fill(
                 items, bound, at, mark, left,
             )?))]
         }
+        FormKind::GrowableVector(items) => {
+            spend(left, 1, at)?;
+            vec![made(FormKind::GrowableVector(fill_all(
+                items, bound, at, mark, left,
+            )?))]
+        }
         // a pinned name already names one macro, wherever it is used
         FormKind::Symbol(name) if !name.starts_with(PINNED) => {
             vec![made(FormKind::Symbol(marked(name, mark)))]
@@ -412,8 +425,19 @@ impl Macros {
     /// The form with every macro call in it expanded. `resolve` finds the
     /// macro a call's head names, from where the form is written.
     pub fn expand(&self, form: &Form, resolve: Resolve) -> Result<Form, Diagnostic> {
+        self.expand_with_sites(form, resolve, &mut Vec::new())
+    }
+
+    pub fn expand_with_sites(
+        &self,
+        form: &Form,
+        resolve: Resolve,
+        sites: &mut Vec<Expansion>,
+    ) -> Result<Form, Diagnostic> {
         let counts = Counts::default();
-        let expanded = self.expand_at(form, 0, 0, &counts, resolve)?;
+        let expanded = self.expand_at(form, 0, 0, &counts, resolve);
+        sites.extend(counts.sites.into_inner());
+        let expanded = expanded?;
         if counts.marks.get() == 0 {
             return Ok(expanded);
         }
@@ -472,8 +496,15 @@ impl Macros {
                         let mark = counts.marks.get() + 1;
                         counts.marks.set(mark);
                         let left = Cell::new(MAX_MADE.saturating_sub(counts.made.get()));
-                        let expanded =
-                            self.apply(name, found, &items[1..], form.span, mark, &left)?;
+                        let expanded = Self::apply(
+                            name,
+                            found,
+                            &items[1..],
+                            form.span,
+                            mark,
+                            &left,
+                            &counts.sites,
+                        )?;
                         let made = &counts.made;
                         made.set(made.get().saturating_add(expanded.size()));
                         let expanded_depth = expanded.depth();
@@ -497,6 +528,7 @@ impl Macros {
                 }
             }
             FormKind::Vector(items) => rebuilt(FormKind::Vector(all(items)?)),
+            FormKind::GrowableVector(items) => rebuilt(FormKind::GrowableVector(all(items)?)),
             FormKind::Annotated(names, inner) => rebuilt(FormKind::Annotated(
                 names.clone(),
                 Box::new(self.expand_at(inner, nesting + 1, depth, counts, resolve)?),
@@ -506,13 +538,13 @@ impl Macros {
     }
 
     fn apply(
-        &self,
         name: &str,
         found: &Macro,
         args: &[Form],
         at: Span,
         mark: usize,
         left: &Cell<usize>,
+        sites: &RefCell<Vec<Expansion>>,
     ) -> Result<Form, Diagnostic> {
         for case in &found.cases {
             let mut bound = HashMap::new();
@@ -520,8 +552,19 @@ impl Macros {
                 continue;
             }
             let template = &case.template;
+            let at = Span {
+                expansion: std::num::NonZeroU32::new(mark as u32),
+                ..at
+            };
+            sites.borrow_mut().push(Expansion {
+                expanded: at,
+                template: template.span,
+            });
             return match &template.kind {
-                FormKind::Quote(inner) => match fill(inner, &bound, at, mark, left)?.as_slice() {
+                FormKind::Quote(inner) => match fill(inner, &bound, at, mark, left)
+                    .map_err(|diagnostic| diagnostic.at(at))?
+                    .as_slice()
+                {
                     [one] => Ok(one.clone()),
                     _ => Err(bad(
                         at,
@@ -553,6 +596,7 @@ impl Macros {
 
 #[derive(Default)]
 struct Counts {
+    sites: RefCell<Vec<Expansion>>,
     made: Cell<usize>,
     /// Expansions, each the mark of the names it wrote.
     marks: Cell<usize>,
@@ -572,7 +616,7 @@ fn binders(form: &Form, item: bool, own: &mut HashSet<String>) {
     let items = match &form.kind {
         FormKind::Annotated(_, inner) => return binders(inner, item, own),
         FormKind::Quote(inner) => return binders(inner, false, own),
-        FormKind::Vector(items) | FormKind::Table(items) => {
+        FormKind::Vector(items) | FormKind::GrowableVector(items) | FormKind::Table(items) => {
             for inner in items {
                 binders(inner, false, own);
             }
@@ -632,6 +676,7 @@ fn settled(form: Form, own: &HashSet<String>) -> Form {
         FormKind::Symbol(text) => FormKind::Symbol(as_written(&text).into_owned()),
         FormKind::List(items) => FormKind::List(all(items)),
         FormKind::Vector(items) => FormKind::Vector(all(items)),
+        FormKind::GrowableVector(items) => FormKind::GrowableVector(all(items)),
         FormKind::Table(items) => FormKind::Table(all(items)),
         FormKind::Annotated(names, inner) => {
             FormKind::Annotated(names, Box::new(settled(*inner, own)))

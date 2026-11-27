@@ -13,7 +13,7 @@
 
 (contract main [] nil "Runs.")
 (defn main []
-  (var a [])
+  (var a ![])
   (var i 0)
   (while (< i 3)
     (println (show a))

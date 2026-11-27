@@ -21,8 +21,8 @@
   (def a "a")
   (def ws:Vector<Ref<str>>
     (do
-      (def toks [(Tok/Word a) (Tok/Num 4) Tok/End])
-      (var out:Vector<Ref<str>> [])
+      (def toks ![(Tok/Word a) (Tok/Num 4) Tok/End])
+      (var out:Vector<Ref<str>> ![])
       (each [t toks]
         (match t (Tok/Word w) (push! out w) (Tok/Num n) nil Tok/End nil))
       out))

@@ -10,7 +10,7 @@
 (contract main [] nil "Runs.")
 (defn main []
   (start (Job :name "a" :go (fn [] (println "woven a") nil)))
-  (var js [(Job :name "b" :go (fn [] (println "woven b") nil))])
+  (var js ![(Job :name "b" :go (fn [] (println "woven b") nil))])
   (start! js)
   (println (show (len js))))
 (main)

@@ -22,7 +22,7 @@
     None nil))
 (contract main [] nil "Runs.")
 (defn main []
-  (var b (Crate :items (Some [1]) :n 0))
+  (var b (Crate :items (Some ![1]) :n 0))
   (add! b 2)
   (println (show b)))
 (main)

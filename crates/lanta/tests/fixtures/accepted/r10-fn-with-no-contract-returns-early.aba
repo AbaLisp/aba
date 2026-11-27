@@ -10,9 +10,9 @@
 
 (contract main [] nil "Runs.")
 (defn main []
-  (def limit 3)
+  (def limit:i64 3)
   (def f (fn [x:i64] (when (> x 100) (return false)) (> x limit)))
-  (def g (fn [v:Vector<i64>] (each [x v] (when (> x limit) (return x))) -1))
+  (def g (fn [v:Vector<i64>] (each [x v] (when (> x limit) (return x))) (do (def missing:i64 -1) missing)))
   (println (show (f 5)))
-  (println (show (g [1 9 3]))))
+  (println (show (g ![1 9 3]))))
 (main)

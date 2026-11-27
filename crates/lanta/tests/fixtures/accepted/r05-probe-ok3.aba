@@ -4,5 +4,5 @@
 (contract f<^a ^b> [own Vector<Pairing<^a ^b>> ^a str ^b str] Vector<Pairing<^a ^b>> "Pushes one.")
 (defn f [ps a b] (var v ps) (push! v (Pairing :left a :right b)) v)
 (contract main [] nil "Runs.")
-(defn main [] (def a "a") (def b "b") (def v (f [] a b)) (println (show (len v))))
+(defn main [] (def a "a") (def b "b") (def v (f ![] a b)) (println (show (len v))))
 (main)

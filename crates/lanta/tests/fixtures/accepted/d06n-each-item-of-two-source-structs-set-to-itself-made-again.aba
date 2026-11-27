@@ -5,5 +5,5 @@
 (contract same!<^a ^b> [mut Vector<Pairing<^a ^b>>] nil "Sets each to itself, made again.")
 (defn same! [v] (each! [p v] (set! p (Pairing :left (get p :left) :right (get p :right)))))
 (contract main [] nil "Runs.")
-(defn main [] (def a "a") (def b "b") (var v [(Pairing :left a :right b)]) (same! v) (println (get (get v 0) :left)))
+(defn main [] (def a "a") (def b "b") (var v ![(Pairing :left a :right b)]) (same! v) (println (get (get v 0) :left)))
 (main)

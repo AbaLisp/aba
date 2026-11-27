@@ -12,7 +12,7 @@
 
 (contract main [] nil "Runs.")
 (defn main []
-  (var v [[[1]] [[2]]])
+  (var v ![![![1]] ![![2]]])
   (var it (iter! v))
   (loop (match (next! it)
           (Some row) (do (var jt (iter! row)) (loop (match (next! jt) (Some c) (push! c 5) None (break))))

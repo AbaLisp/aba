@@ -49,6 +49,7 @@ pub enum ContractKind {
     Variant(Vec<VariantCase>),
     /// `(handle)`: an opaque type whose values native code makes.
     Handle,
+    RustType,
 }
 
 #[derive(Debug, Clone)]
@@ -132,6 +133,7 @@ pub struct ContractExpr {
 pub struct ExternExpr {
     pub abi: String,
     pub args: Vec<String>,
+    pub named_dependency: bool,
     /// `:blocking`: the call runs on a thread of its own, and only the
     /// abaism that made it waits.
     pub blocking: bool,
@@ -152,6 +154,7 @@ pub struct ParamDecl {
 #[derive(Debug, Clone)]
 pub enum Pattern {
     Wild,
+    Tuple(Vec<Option<Binder>>),
     Literal(Expr),
     None,
     Some(Option<Binder>),
@@ -198,14 +201,16 @@ pub struct Storage {
 
 #[derive(Debug, Clone)]
 pub enum ExprKind {
-    Int(i64),
-    UInt(u64),
+    Int(i128),
+    UInt(u128),
     Float(f64),
     Bool(bool),
     Char(char),
     Str(String),
     Nil,
     Vector(Vec<Expr>),
+    GrowableVector(Vec<Expr>),
+    Tuple(Vec<Expr>),
     Name(String),
     Keyword(String),
     Call(Box<Expr>, Vec<Expr>),
@@ -250,7 +255,10 @@ impl Expr {
         match &self.kind {
             ExprKind::Break => true,
             ExprKind::Loop(_) => false,
-            ExprKind::Vector(items) | ExprKind::Do(items) => any(items),
+            ExprKind::Vector(items)
+            | ExprKind::GrowableVector(items)
+            | ExprKind::Tuple(items)
+            | ExprKind::Do(items) => any(items),
             ExprKind::Call(head, args) => head.breaks_out() || any(args),
             ExprKind::If(cond, then, other) => {
                 cond.breaks_out() || then.breaks_out() || other.breaks_out()
@@ -276,7 +284,11 @@ impl Expr {
         let any = |exprs: &[Expr]| exprs.iter().any(Expr::may_leave);
         match &self.kind {
             ExprKind::Break | ExprKind::Continue | ExprKind::Return(_) | ExprKind::Try(_) => true,
-            ExprKind::Vector(items) | ExprKind::Do(items) | ExprKind::Loop(items) => any(items),
+            ExprKind::Vector(items)
+            | ExprKind::GrowableVector(items)
+            | ExprKind::Tuple(items)
+            | ExprKind::Do(items)
+            | ExprKind::Loop(items) => any(items),
             ExprKind::Call(head, args) => head.may_leave() || any(args),
             ExprKind::If(cond, then, other) => {
                 cond.may_leave() || then.may_leave() || other.may_leave()

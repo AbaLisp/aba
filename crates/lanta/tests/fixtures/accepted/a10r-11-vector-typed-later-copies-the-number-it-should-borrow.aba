@@ -9,8 +9,8 @@
 #       println!("{} {}", x, y);
 #   }
 
-(contract pair! [mut i64 mut i64] Vector<Ref<mut i64>> "Both, to change.")
-(defn pair! [a b] (var out []) (push! out a) (push! out b) out)
+(contract pair! [^a mut i64 ^a mut i64] Vector<Ref<^a mut i64>> "Both, to change.")
+(defn pair! [a b] (var out ![]) (push! out a) (push! out b) out)
 (contract main [] nil "Runs.")
 (defn main []
   (var x 1)

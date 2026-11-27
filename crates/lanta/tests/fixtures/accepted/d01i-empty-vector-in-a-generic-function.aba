@@ -13,7 +13,7 @@
 
 (contract twice<T:Copy> [T] Vector<T> "Two of it.")
 (defn twice [x]
-  (var out [])
+  (var out ![])
   (push! out x)
   (push! out x)
   out)

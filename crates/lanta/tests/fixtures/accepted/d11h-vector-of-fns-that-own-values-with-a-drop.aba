@@ -14,7 +14,7 @@
 (contract main [] nil "Runs.")
 (defn main []
   (def a (Noisy :name "a")) (def b (Noisy :name "b"))
-  (var fs:Vector<Len> [])
+  (var fs:Vector<Len> ![])
   (push! fs (fn own [] (len (get a :name))))
   (push! fs (fn own [] (len (get b :name))))
   (println (show (len fs)))

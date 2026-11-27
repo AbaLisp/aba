@@ -77,14 +77,23 @@ fn integer_literal(n: i128, ty: &Type, span: Span) -> Checked {
             &help,
         ));
     }
-    let value = match i64::try_from(n) {
-        Ok(n) if !ty.is_unsigned() => Const::Int(n),
-        _ => match u64::try_from(n) {
-            Ok(n) => Const::UInt(n),
-            Err(_) => unreachable!("a literal is read as an i64 or a u64"),
-        },
+    let value = if ty.is_unsigned() {
+        Const::UInt(n as u128)
+    } else {
+        Const::Int(n)
     };
     Ok(typed(ty.clone(), NodeKind::Const(value)))
+}
+
+fn unsigned_literal(n: u128, ty: &Type, span: Span) -> Checked {
+    if *ty != Type::U128 {
+        return Err(out_of_range(
+            span,
+            &format!("{n} does not fit in {ty}"),
+            "use a u128 for an integer this large",
+        ));
+    }
+    Ok(typed(Type::U128, NodeKind::Const(Const::UInt(n))))
 }
 
 impl Checker {
@@ -663,16 +672,12 @@ impl Checker {
         let constant = |ty: Type, value: Const| Ok(typed(ty, NodeKind::Const(value)));
         match &expr.kind {
             ExprKind::Int(n) => match expected {
-                Some(ty) if ty.is_integer() => integer_literal(i128::from(*n), ty, span),
-                _ => constant(Type::I64, Const::Int(*n)),
+                Some(ty) if ty.is_integer() => integer_literal(*n, ty, span),
+                _ => integer_literal(*n, &self.default_integer, span),
             },
             ExprKind::UInt(n) => match expected {
-                Some(ty) if ty.is_integer() => integer_literal(i128::from(*n), ty, span),
-                _ => Err(out_of_range(
-                    span,
-                    "this number is too big for i64",
-                    "write it where a u64 goes: (def n:u64 ...)",
-                )),
+                Some(ty) if ty.is_integer() => unsigned_literal(*n, ty, span),
+                _ => unsigned_literal(*n, &self.default_integer, span),
             },
             ExprKind::Float(x) => match expected {
                 Some(Type::F32) if (*x as f32).is_infinite() => Err(out_of_range(
@@ -687,7 +692,11 @@ impl Checker {
             ExprKind::Char(c) => constant(Type::Char, Const::Char(*c)),
             ExprKind::Str(s) => constant(Type::Str, Const::Str(Rc::new(s.clone()))),
             ExprKind::Nil => constant(Type::Nil, Const::Nil),
-            ExprKind::Vector(items) => self.check_vector(items, span, scope, expected),
+            ExprKind::Vector(items) => self.check_vector(items, span, scope, expected, false),
+            ExprKind::GrowableVector(items) => {
+                self.check_vector(items, span, scope, expected, true)
+            }
+            ExprKind::Tuple(items) => self.check_tuple(items, scope, expected),
             ExprKind::Name(name) if name == "None" => match expected {
                 Some(Type::Option(item)) => constant(Type::Option(item.clone()), Const::None),
                 _ => match self.open_type() {
@@ -1221,23 +1230,51 @@ impl Checker {
         }
     }
 
+    fn check_tuple(&self, items: &[Expr], scope: &mut Scope, expected: Option<&Type>) -> Checked {
+        let expected = match expected {
+            Some(Type::Tuple(types)) if types.len() == items.len() => types.as_slice(),
+            _ => &[],
+        };
+        let mut types = Vec::with_capacity(items.len());
+        let mut nodes = Vec::with_capacity(items.len());
+        let mut held = Vec::new();
+        let later = Self::to_hold(&items.iter().collect::<Vec<_>>());
+        for (index, (item, later_leaves)) in items.iter().zip(later).enumerate() {
+            let (ty, node) = self.check(item, scope, expected.get(index), Use::Move)?;
+            types.push(ty);
+            nodes.push(self.hold_if_leaving(node, later_leaves, item.span, scope, &mut held));
+        }
+        let ty = Type::Tuple(types);
+        let node = Self::with_held(held, NodeKind::MakeVector(nodes).of(ty.clone()));
+        Ok((ty, node))
+    }
+
     fn check_vector(
         &self,
         items: &[Expr],
         span: Span,
         scope: &mut Scope,
         expected: Option<&Type>,
+        growable: bool,
     ) -> Checked {
-        let (expected_item, length) = match expected {
-            Some(Type::Array(item, length)) => (Some(item.as_ref().clone()), Some(*length)),
-            Some(Type::Vector(item)) => (Some(item.as_ref().clone()), None),
+        let fixed = !growable && self.v1_at(span);
+        let (expected_item, expected_length) = match expected {
+            Some(Type::Array(item, length)) if !growable => {
+                (Some(item.as_ref().clone()), Some(*length))
+            }
+            Some(Type::Vector(item)) if !fixed => (Some(item.as_ref().clone()), None),
             _ => (None, None),
         };
+        let length = expected_length.or_else(|| fixed.then_some(items.len()));
         if let Some(length) = length
             && items.len() != length
         {
             let found = Type::Array(
-                Box::new(expected_item.clone().unwrap_or(Type::I64)),
+                Box::new(
+                    expected_item
+                        .clone()
+                        .unwrap_or_else(|| self.default_integer.clone()),
+                ),
                 items.len(),
             );
             return Err(mismatch(
@@ -1261,8 +1298,8 @@ impl Checker {
         let Some(item) = item_ty.or_else(|| self.open_type()) else {
             return Err(unknown_item(
                 span,
-                "`[]`",
-                "give it a type: (var items:Vector<i64> [])",
+                if fixed { "`[]`" } else { "`![]`" },
+                "give it a type, such as Array<i32 0> or Vector<i32>",
             ));
         };
         let ty = match length {
@@ -1940,6 +1977,7 @@ impl Checker {
                 Type::Bool => covered.0 && covered.1,
                 Type::Enum(def) => cases.len() == def.cases.len(),
                 Type::Variant(def) => cases.len() == def.cases.len(),
+                Type::Tuple(_) | Type::Nil => cases.contains(&0),
                 _ => false,
             };
         if !complete {
@@ -2139,6 +2177,32 @@ impl Checker {
         };
         Ok(match (pattern, ty) {
             (Pattern::Wild, _) => Pat::Wild,
+            (Pattern::Tuple(binders), Type::Nil) if binders.is_empty() => {
+                cases.insert(0);
+                Pat::Case(0, Vec::new())
+            }
+            (Pattern::Tuple(binders), Type::Tuple(types)) => {
+                if binders.len() != types.len() {
+                    return Err(Diagnostic::error(
+                        Code::BadForm,
+                        format!("this tuple has {} positions", types.len()),
+                    )
+                    .at(span)
+                    .help("name each position, or use _ to skip one"));
+                }
+                cases.insert(0);
+                let slots = binders
+                    .iter()
+                    .zip(types)
+                    .map(|(binder, ty)| {
+                        binder
+                            .as_ref()
+                            .map(|binder| scope.bind(&binder.name, ty.clone(), false))
+                    })
+                    .collect();
+                Pat::Case(0, slots)
+            }
+            (Pattern::Tuple(_), _) => return Err(wrong("tuple")),
             (Pattern::Case(name, binders), _) => {
                 let Some(case) = self.find_case(name, span) else {
                     return Err(self.unknown(span, name));

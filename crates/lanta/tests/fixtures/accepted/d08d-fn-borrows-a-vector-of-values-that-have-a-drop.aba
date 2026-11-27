@@ -8,7 +8,7 @@
 (contract Len (alias (fn [] i64)) "A fn that gives a length.")
 (contract main [] nil "Runs.")
 (defn main []
-  (def ns [(Noisy :name "a") (Noisy :name "b")])
+  (def ns ![(Noisy :name "a") (Noisy :name "b")])
   (def count (fn [] (len ns)))
   (println (show (count)))
   (println "end"))

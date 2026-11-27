@@ -25,9 +25,9 @@
 (defn age [p] (get p :age))
 (contract main [] nil "Runs.")
 (defn main []
-  (def ws ["a" "bb"])
-  (def nums [1 2])
-  (def ps [(P :name "ann" :age 3)])
+  (def ws !["a" "bb"])
+  (def nums:Vector<i64> ![1 2])
+  (def ps ![(P :name "ann" :age 3)])
   (println (show (size (get ws 1))))
   (println (show (dbl (get nums 1))))
   (println (show (age (get ps 0))))

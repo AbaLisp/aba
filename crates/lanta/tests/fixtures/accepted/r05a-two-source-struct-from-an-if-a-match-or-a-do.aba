@@ -34,5 +34,5 @@
   (def p (pick a a2 b false))
   (def q (by-match a b None))
   (def r (logged a b))
-  (println (show [(get p :left) (get q :right) (get r :left)])))
+  (println (show ![(get p :left) (get q :right) (get r :left)])))
 (main)

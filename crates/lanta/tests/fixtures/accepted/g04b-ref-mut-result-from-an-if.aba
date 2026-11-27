@@ -11,7 +11,7 @@
 #   }
 
 (contract Item (struct [name:str qty:i64]) "A thing.")
-(contract pick! [mut Item mut Item bool] Ref<mut Item> "One of two, to change.")
+(contract pick! [^a mut Item ^a mut Item bool] Ref<^a mut Item> "One of two, to change.")
 (defn pick! [a b first?] (if first? a b))
 (contract main [] nil "Runs.")
 (defn main []

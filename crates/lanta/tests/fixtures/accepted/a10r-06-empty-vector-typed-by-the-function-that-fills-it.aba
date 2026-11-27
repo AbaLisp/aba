@@ -12,7 +12,7 @@
 (defn fill! [v] (push! v "x"))
 (contract main [] nil "Runs.")
 (defn main []
-  (var v [])
+  (var v ![])
   (fill! v)
   (println (show v)))
 (main)

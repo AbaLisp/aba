@@ -66,10 +66,10 @@ t";
 }
 
 #[test]
-fn string_is_not_a_type() {
+fn owned_strings_require_explicit_conversion() {
     assert_eq!(
         failure("(def s:String \"x\")").kind,
-        Kind::Error(Code::UnknownType)
+        Kind::Error(Code::TypeMismatch)
     );
     assert_eq!(failure("(String)").kind, Kind::Error(Code::UnknownName));
 }

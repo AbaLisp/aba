@@ -16,7 +16,7 @@
 (contract make-counter [] (fn mut [] i64) "A counter that owns its count.")
 (defn make-counter [] (var n 0) (fn own [] (set! n (+ n 1)) n))
 (contract make-acc [] (fn mut [i64] usize) "A fn that owns a vector and grows it.")
-(defn make-acc [] (var seen:Vector<i64> []) (fn own [x:i64] (push! seen x) (len seen)))
+(defn make-acc [] (var seen:Vector<i64> ![]) (fn own [x:i64] (push! seen x) (len seen)))
 (contract main [] nil "Runs.")
 (defn main []
   (var c (make-counter))

@@ -22,7 +22,7 @@
   found)
 (contract main [] nil "Runs.")
 (defn main []
-  (var v [(Item :name "a" :qty 1) (Item :name "a" :qty 2)])
+  (var v ![(Item :name "a" :qty 1) (Item :name "a" :qty 2)])
   (match (pick! v "a") (Some it) (put! it :qty 5) None nil)
   (println (show v)))
 (main)

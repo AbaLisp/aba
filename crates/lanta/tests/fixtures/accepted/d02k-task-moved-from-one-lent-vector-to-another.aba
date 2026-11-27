@@ -9,8 +9,8 @@
 (defn move-one! [from to] (match (pop! from) (Some t) (push! to t) None nil))
 (contract main [] nil "Runs.")
 (defn main []
-  (var keep:Vector<Task> [])
-  (var a [(Task :name "a" :run (fn [] 5))])
+  (var keep:Vector<Task> ![])
+  (var a ![(Task :name "a" :run (fn [] 5))])
   (move-one! a keep)
   (match (get keep 0) (Some t) (println (show (run t))) None nil))
 (main)

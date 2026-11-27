@@ -6,7 +6,7 @@
 (contract main [] nil "Runs.")
 (defn main []
   (def a "a")
-  (var refs:Vector<Ref<str>> [])
+  (var refs:Vector<Ref<str>> ![])
   (push-twice! refs a)
   (println (show refs)))
 (main)

@@ -18,8 +18,8 @@
 (defn main []
   (def a "a")
   (def b "b")
-  (var spans [(Span :text a :at 0) (Span :text b :at 1)])
-  (var ws:Vector<Ref<str>> [])
+  (var spans ![(Span :text a :at 0) (Span :text b :at 1)])
+  (var ws:Vector<Ref<str>> ![])
   (each [s spans] (push! ws (get s :text)))
   (pop! spans)
   (pop! spans)

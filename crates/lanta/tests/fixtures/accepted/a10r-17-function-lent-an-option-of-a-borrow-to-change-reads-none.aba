@@ -14,7 +14,7 @@
 (defn size [o] (match o (Some v) (len v) None 0))
 (contract main [] nil "Runs.")
 (defn main []
-  (var a [1 2])
+  (var a:Vector<i64> ![1 2])
   (var o:Option<Ref<mut Vector<i64>>> (Some a))
   (def n (size o))
   (println (show n))

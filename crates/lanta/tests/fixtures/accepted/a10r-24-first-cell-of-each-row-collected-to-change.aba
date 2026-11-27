@@ -14,8 +14,8 @@
 
 (contract main [] nil "Runs.")
 (defn main []
-  (var grid [[1 2] [3]])
-  (var heads:Vector<Ref<mut i64>> [])
+  (var grid:Vector<Vector<i64>> ![![1 2] ![3]])
+  (var heads:Vector<Ref<mut i64>> ![])
   (each! [row grid]
     (def c:Ref<mut i64> (get row 0))
     (push! heads c))

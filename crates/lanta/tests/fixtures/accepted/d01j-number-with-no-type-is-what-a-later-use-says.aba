@@ -15,10 +15,10 @@
 (defn count [v] (len v))
 (contract main [] nil "Runs.")
 (defn main []
-  (var sizes [])
+  (var sizes ![])
   (push! sizes 1)
   (println (show (count sizes)))
-  (var plain [])
+  (var plain ![])
   (push! plain 1)
   (println (show plain)))
 (main)

@@ -19,6 +19,6 @@
 (defn first-word [ws] (def v (View :items ws :at 0)) (current v))
 (contract main [] nil "Runs.")
 (defn main []
-  (def items ["x" "y"])
+  (def items !["x" "y"])
   (println (show (first-word items))))
 (main)

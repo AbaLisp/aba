@@ -8,7 +8,7 @@
 (contract pick<A B> [own A own B] A "The first.")
 (defn pick [a b] a)
 (contract flatten<T> [Vector<Vector<T>>] Vector<T> "All of them in one.")
-(defn flatten [vv] (var out []) (each [v vv] (each [x v] (push! out (clone x)))) out)
+(defn flatten [vv] (var out ![]) (each [v vv] (each [x v] (push! out (clone x)))) out)
 (contract Wrapper<T> (struct [inner:T tag:i64]) "A wrapper.")
 (contract get-inner<T> [Wrapper<T>] Ref<T> "What it holds.")
 (defn get-inner [w] (get w :inner))

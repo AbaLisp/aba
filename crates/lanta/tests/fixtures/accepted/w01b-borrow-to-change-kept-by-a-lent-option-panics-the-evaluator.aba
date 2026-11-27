@@ -18,7 +18,7 @@
 (defn use! [o other] (match o (Some c) (push! c 4) None nil) (println (show other)))
 (contract main [] nil "Runs.")
 (defn main []
-  (var second [1 2 3])
+  (var second ![1 2 3])
   (var o:Option<Ref<mut Vector<i64>>> None)
   (aim! o second)
   (use! o 77)

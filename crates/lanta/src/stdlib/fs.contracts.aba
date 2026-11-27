@@ -1,0 +1,3 @@
+@(extern "Rust" "rt" "rt::read_text")
+(contract read-text [str] Result<str str>
+  "Read a file as UTF-8 text. Return an error message if it cannot be read as text.")

@@ -406,7 +406,7 @@ fn memory_after_select_rounds(rounds: usize) -> u64 {
 (weave (fn []
   (loop (select [x (take! jobs)] nil
                 [_ (take! quit)] (break)))))
-(var i 0)
+(var i:i64 0)
 (loop
   (if (< i {rounds}) nil (break))
   (send! work i)

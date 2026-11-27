@@ -7,7 +7,7 @@
 (contract main [] nil "Runs.")
 (defn main []
   (def word "outer")
-  (var out:Vector<Ref<str>> [])
+  (var out:Vector<Ref<str>> ![])
   (def f!:Keeper! (fn [o] (keep! o word)))
   (f! out)
   (println (show out))

@@ -12,5 +12,5 @@
 
 (contract Stmt (variant (Print Expr) (Block Vector<Stmt>)) "A statement.")
 (contract Expr (variant (Num i64) (Do Vector<Stmt>)) "An expression.")
-(def e (Expr/Do [(Stmt/Print (Expr/Num 1))]))
+(def e (Expr/Do ![(Stmt/Print (Expr/Num 1))]))
 (println (show e))

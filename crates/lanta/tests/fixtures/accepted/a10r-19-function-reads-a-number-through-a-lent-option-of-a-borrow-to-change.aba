@@ -18,7 +18,7 @@
 (defn beats [best x] (match best (Some b) (> x b) None true))
 (contract main [] nil "Runs.")
 (defn main []
-  (var v [3 9 4])
+  (var v:Vector<i64> ![3 9 4])
   (var best:Option<Ref<mut i64>> None)
   (each! [x v]
     (when (beats best (+ x 0)) (set! best (Some x))))

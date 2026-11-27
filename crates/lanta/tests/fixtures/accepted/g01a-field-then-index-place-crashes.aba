@@ -11,7 +11,7 @@
 (contract Graph (struct [edges:Vector<Vector<i64>> names:Vector<str>]) "A graph of indices.")
 (contract main [] nil "Runs.")
 (defn main []
-  (var g (Graph :edges [[] []] :names []))
+  (var g (Graph :edges ![![] ![]] :names ![]))
   (push! (get (get g :edges) 0) 1)
   (println (show g)))
 (main)

@@ -35,7 +35,8 @@ enum Item {
         slot: Slot,
         name: String,
         path: String,
-        from_crate: String,
+        from_crate: Option<String>,
+        exact: bool,
         function: Rc<FnType>,
         span: Span,
     },
@@ -114,6 +115,8 @@ struct Method {
 /// The Rust a program means, with where each piece came from.
 pub struct Emitted {
     pub rust: String,
+    pub dependencies: Vec<crates::Dependency>,
+    pub needs_lockfile: bool,
     /// The pieces of `rust` written for one place in the Aba source,
     /// an inner piece after the one around it.
     pub places: Vec<Placed>,
@@ -167,6 +170,7 @@ pub struct Placed {
 #[derive(Default)]
 pub struct Program {
     items: Vec<Item>,
+    dependencies: Vec<crates::Dependency>,
 }
 
 /// The lints a program written by this crate is not held to: they are
@@ -218,6 +222,20 @@ impl Program {
         Program::default()
     }
 
+    /// Adds a dependency and returns the Rust path by which generated code names it.
+    pub fn add_dependency(&mut self, dependency: crates::Dependency) -> String {
+        let index = self
+            .dependencies
+            .iter()
+            .position(|have| *have == dependency)
+            .unwrap_or_else(|| {
+                let index = self.dependencies.len();
+                self.dependencies.push(dependency);
+                index
+            });
+        format!("aba_script_deps::{}", crates::alias(index))
+    }
+
     /// Adds the copies of generic functions a form needs.
     pub fn add_copies(&mut self, copies: &Instances) {
         for (slot, function) in copies {
@@ -258,17 +276,20 @@ impl Program {
                 if let (
                     Some(Link::Rust {
                         name: path,
-                        from_crate: Some(from_crate),
+                        from_crate,
+                        exact,
                     }),
                     Some(slot),
                     Type::Function(function),
                 ) = (&info.link, info.slot, &info.ty)
+                    && (*exact || from_crate.is_some())
                 {
                     self.items.push(Item::CrateFunction {
                         slot,
                         name: name.to_string(),
                         path: path.clone(),
                         from_crate: from_crate.clone(),
+                        exact: *exact,
                         function: Rc::clone(function),
                         span,
                     });
@@ -277,6 +298,7 @@ impl Program {
                     Some(Link::Rust {
                         name,
                         from_crate: None,
+                        exact: false,
                     }),
                     Some(slot),
                 ) = (&info.link, info.slot)
@@ -673,8 +695,11 @@ impl Program {
         }
         // A session runs the entries before the newest one again, with
         // what they print going nowhere.
-        if !matches!(run, Run::Whole | Run::Tests) {
+        if !matches!(run, Run::Whole | Run::Source | Run::Tests) {
             main_lines.push("rt::mute(true);".to_string());
+        }
+        if matches!(run, Run::Source) {
+            main_lines.push("rt::enable_source_lock();".to_string());
         }
         for (index, item) in self.items.iter().enumerate() {
             let is_live = run.starts_at().is_some_and(|starts_at| index >= starts_at);
@@ -707,7 +732,13 @@ impl Program {
                 Item::Type(NewType::Enum(definition)) => {
                     text.push_str(&declarations::enum_text(definition));
                 }
-                Item::Type(NewType::Handle(_) | NewType::Alias(..)) => {}
+                Item::Type(NewType::Handle(definition)) => {
+                    if let Some(path) = &definition.rust_path {
+                        let name = names::type_ident(&definition.name);
+                        text.push_str(&format!("type {name} = {path};\n"));
+                    }
+                }
+                Item::Type(NewType::Alias(..)) => {}
                 Item::Function { slot, function, .. } => {
                     let name = emitter.function_path(*slot);
                     text.push_str(&function_text(&emitter, &name, function));
@@ -765,15 +796,18 @@ impl Program {
                     slot,
                     path,
                     from_crate,
+                    exact,
                     function,
                     span,
                     ..
                 } => {
-                    text.push_str(&format!("{}{from_crate}\n", crates::CRATE_LINE));
+                    if let Some(from_crate) = from_crate {
+                        text.push_str(&format!("{}{from_crate}\n", crates::CRATE_LINE));
+                    }
                     let name = emitter.function_path(*slot);
                     // What rustc finds in it is where the contract does
                     // not say what the crate's function takes or gives.
-                    let function_text = crates::crate_function_text(&name, path, function);
+                    let function_text = crates::crate_function_text(&name, path, function, *exact);
                     text.push_str(&emitter.mark(*span, &function_text));
                 }
                 Item::Native { .. } | Item::Impl { .. } | Item::Gone | Item::Declared { .. } => {}
@@ -789,7 +823,7 @@ impl Program {
         // What the top-level names hold is dropped as `main` ends. A
         // session says so only when it is done.
         match run {
-            Run::Whole | Run::Last { .. } => {}
+            Run::Whole | Run::Source | Run::Last { .. } => {}
             Run::Tests => main_lines.push(self.tests_line(&emitter)),
             Run::Entry { .. } => main_lines.push("rt::mute(true);".to_string()),
             Run::End => main_lines.push("rt::mute(false);".to_string()),
@@ -848,6 +882,8 @@ impl Program {
             })
             .collect();
         Emitted {
+            dependencies: self.dependencies.clone(),
+            needs_lockfile: emitter.needs_lockfile.get(),
             with_generics,
             frames: emitter.frames.borrow().clone(),
             c_functions,
@@ -896,6 +932,8 @@ fn shown_line(body: &mut Body, node: &Node, shown_as: &str) -> String {
 pub enum Run {
     /// By itself: everything it prints is printed.
     Whole,
+    /// Run a source file through the driver with access to its resolved lockfile.
+    Source,
     /// As a session's newest entry: what comes before `starts_at` runs again and
     /// prints nothing, and what the top-level names hold is dropped without a word.
     Entry { starts_at: usize },
@@ -916,7 +954,7 @@ impl Run {
     pub fn starts_at(&self) -> Option<usize> {
         match self {
             Run::Entry { starts_at } | Run::Last { starts_at } => Some(*starts_at),
-            Run::Whole | Run::End | Run::Tests => None,
+            Run::Whole | Run::Source | Run::End | Run::Tests => None,
         }
     }
 }
@@ -1090,44 +1128,7 @@ fn generic_text(emitter: &Emitter, name: &str, checked: &FnNode) -> String {
 
 fn function_text(emitter: &Emitter, name: &str, function: &FnNode) -> String {
     let function_type = calls::function_type_of(function);
-    let mut sources: Vec<String> = Vec::new();
-    for parameter in &function_type.params {
-        if let Some(source) = &parameter.source
-            && !sources.contains(source)
-        {
-            sources.push(source.clone());
-        }
-        printer::sources_in(&parameter.ty, &mut sources);
-    }
-    printer::sources_in(&function_type.ret, &mut sources);
-    let mut lifetimes: Vec<String> = sources
-        .iter()
-        .map(|source| names::lifetime(source))
-        .collect();
-    // A result that holds a borrow with no source name may borrow from
-    // any parameter: every unnamed borrow of the signature is one
-    // lifetime. With one parameter that is what Rust's own rule says.
-    let shares = printer::has_unnamed_borrow(&shape::normal(&function_type.ret))
-        || printer::needs_shared(&function_type.ret)
-        || function_type
-            .params
-            .iter()
-            .any(|parameter| printer::needs_shared(&parameter.ty));
-    let unnamed = match shares {
-        true => {
-            lifetimes.push(printer::SHARED.to_string());
-            Unnamed::Shared
-        }
-        false => Unnamed::Elided,
-    };
-    let unnamed_result = match shares {
-        true => Unnamed::Shared,
-        false => Unnamed::Result,
-    };
-    let generics = match lifetimes.is_empty() {
-        true => String::new(),
-        false => format!("<{}>", lifetimes.join(", ")),
-    };
+    let (generics, unnamed, unnamed_result) = printer::signature_lifetimes(&function_type);
     let mut body = Body::new(emitter, function.ret.clone(), false);
     body.bind_locals(function);
     body.note_assigned(&function.body);

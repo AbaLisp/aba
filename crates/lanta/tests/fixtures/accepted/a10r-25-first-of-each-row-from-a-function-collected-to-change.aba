@@ -18,13 +18,13 @@
 (defn first-of! [row] (var it (iter! row)) (next! it))
 (contract split-firsts! [mut Vector<Vector<i64>>] Vector<Ref<mut i64>> "The first of each row.")
 (defn split-firsts! [rows]
-  (var out [])
+  (var out ![])
   (each! [row rows]
     (match (first-of! row) (Some x) (push! out x) None nil))
   out)
 (contract main [] nil "Runs.")
 (defn main []
-  (var rows [[1 2] [] [3]])
+  (var rows:Vector<Vector<i64>> ![![1 2] ![] ![3]])
   (var fs (split-firsts! rows))
   (each! [x fs] (set! x 0))
   (println (show rows)))

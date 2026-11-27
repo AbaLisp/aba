@@ -38,7 +38,7 @@
     None -3))
 (contract main [] nil "Runs.")
 (defn main []
-  (var p (Parser :toks [(Token/Num 1) Token/Plus] :pos 0))
+  (var p (Parser :toks ![(Token/Num 1) Token/Plus] :pos 0))
   (println (show (atom! p)))
   (println (show (atom! p))))
 (main)

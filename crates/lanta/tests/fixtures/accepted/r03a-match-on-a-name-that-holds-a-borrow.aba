@@ -10,7 +10,7 @@
 
 (contract main [] nil "Runs.")
 (defn main []
-  (var v ["a" "b"])
+  (var v !["a" "b"])
   (def x:Ref<str> (get v 0))
   (match x "a" (push! v "c") _ nil)
   (println (show v)))

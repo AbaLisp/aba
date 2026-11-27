@@ -16,8 +16,8 @@
 
 (contract main [] nil "Runs.")
 (defn main []
-  (var rows [[1] [] [3]])
-  (var spare:Vector<i64> [])
+  (var rows:Vector<Vector<i64>> ![![1] ![] ![3]])
+  (var spare:Vector<i64> ![])
   (var cur:Ref<mut Vector<i64>> spare)
   (var i 0)
   (loop

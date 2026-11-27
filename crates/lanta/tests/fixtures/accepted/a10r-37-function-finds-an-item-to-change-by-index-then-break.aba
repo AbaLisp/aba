@@ -1,3 +1,4 @@
+(use aba/utf8)
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 # The same program in Rust, which compiles:
 #
@@ -14,15 +15,15 @@
 #       println!("{:?}", v);
 #   }
 
-(contract first-long! [mut Vector<str>] Option<Ref<mut str>> "The first long one.")
+(contract first-long! [mut Vector<String>] Option<Ref<mut String>> "The first long one.")
 (defn first-long! [v]
-  (var found:Option<Ref<mut str>> None)
+  (var found:Option<Ref<mut String>> None)
   (for [i 0 (len v)]
     (when (> (len (get v i)) 1) (set! found (Some (get v i))) (break)))
   found)
 (contract main [] nil "Runs.")
 (defn main []
-  (var v ["a" "bb"])
+  (var v ![(own-text "a") (own-text "bb")])
   (match (first-long! v) (Some s) (push! s "!") None nil)
   (println (show v)))
 (main)

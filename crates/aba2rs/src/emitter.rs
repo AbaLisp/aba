@@ -1,6 +1,6 @@
 //! What is known of the whole program while its Rust is written.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 
 use aba_core::errors::span::Span;
@@ -67,6 +67,7 @@ pub struct Emitter<'program> {
     marks: RefCell<Vec<Span>>,
     /// Each Aba function a frame may name, by its number.
     pub frames: RefCell<Vec<String>>,
+    pub needs_lockfile: Cell<bool>,
     unbuilt: RefCell<Vec<String>>,
     renamed: RefCell<Vec<Renamed>>,
     taken_globals: RefCell<HashSet<Slot>>,
@@ -96,6 +97,7 @@ impl<'program> Emitter<'program> {
             globals: HashMap::new(),
             marks: RefCell::new(Vec::new()),
             frames: RefCell::new(Vec::new()),
+            needs_lockfile: Cell::new(false),
             unbuilt: RefCell::new(Vec::new()),
             renamed: RefCell::new(Vec::new()),
             taken_globals: RefCell::new(HashSet::new()),

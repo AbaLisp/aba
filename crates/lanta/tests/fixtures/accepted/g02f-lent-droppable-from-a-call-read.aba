@@ -19,7 +19,7 @@
 (defn size [r] (len (get r :name)))
 (contract main [] nil "Runs.")
 (defn main []
-  (def rs [(Res :name "p")])
+  (def rs ![(Res :name "p")])
   (println (show (size (item rs 0))))
   (println "end"))
 (main)

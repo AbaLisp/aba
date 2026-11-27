@@ -22,7 +22,8 @@ mod rustc;
 mod shape;
 mod tree;
 
+pub use crates::Dependency;
 pub use emitter::Renamed;
 pub use program::{CLinked, CrateLinked, Emitted, Placed, Program, Run};
 pub use report::{diagnostic, is_about_borrows};
-pub use rustc::{Built, Make, Refusal, Rustc};
+pub use rustc::{BuildOptions, Built, Make, Refusal, Rustc};

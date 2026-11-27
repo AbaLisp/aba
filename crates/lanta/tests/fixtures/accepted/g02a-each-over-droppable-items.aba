@@ -16,7 +16,7 @@
 (defn names [rs] (each [r rs] (println (get r :name))))
 (contract main [] nil "Runs.")
 (defn main []
-  (def rs [(Res :name "p") (Res :name "q")])
+  (def rs ![(Res :name "p") (Res :name "q")])
   (names rs)
   (println "end"))
 (main)

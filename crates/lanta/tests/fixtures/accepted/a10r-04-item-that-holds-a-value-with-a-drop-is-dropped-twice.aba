@@ -18,7 +18,7 @@
 (defn k-of [h] (get h :k))
 (contract main [] nil "Runs.")
 (defn main []
-  (def v [(H :n (N :name "in") :k 4)])
+  (def v ![(H :n (N :name "in") :k 4)])
   (println (show (k-of (get v 0))))
   (println "end"))
 (main)

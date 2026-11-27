@@ -3,11 +3,11 @@
 
 (contract main [] nil "Runs.")
 (defn main []
-  (var v [[1] [2]])
-  (var spare [0])
+  (var v:Vector<Vector<i64>> ![![1] ![2]])
+  (var spare:Vector<i64> ![0])
   (var cur:Ref<mut Vector<i64>> spare)
   (var k 0)
-  (if (== k 0) (set! cur (get v 0)) (push! v [9]))
+  (if (== k 0) (set! cur (get v 0)) (push! v ![9]))
   (push! cur 1)
   (println (show v)))
 (main)

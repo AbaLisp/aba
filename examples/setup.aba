@@ -1,0 +1,24 @@
+(use aba/io)
+(use aba/utf8)
+
+(depends-on distance {:crate "strsim" :version "0.11"})
+
+@(extern "Rust" std "io::Error")
+(contract ConfigError (rust-type) "An error returned by Rust when reading configuration.")
+
+@(extern "Rust" std "fs::read_to_string")
+(contract read-config [str] Result<String ConfigError> "Read a UTF-8 configuration file.")
+
+@(extern "Rust" std "io::Error::raw_os_error")
+(contract os-error [ConfigError] Option<i32> "The OS code, if this error has one.")
+
+@(extern "Rust" distance "levenshtein")
+(contract edits [str str] usize "Count the edits required to turn one string into another.")
+
+(println "Reading configuration")
+(match (read-config "config.txt")
+  (Ok config) (println (show (edits (text-view config) "enabled")))
+  (Err error) (match (os-error error)
+                (Some _) (println "Configuration unavailable; using defaults")
+                None (println "Invalid configuration text; using defaults")))
+(println "Setup complete")

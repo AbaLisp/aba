@@ -42,7 +42,7 @@
   (decorate! b)
   (swap-back! b)
   (println (show ((get b :on-click) 5)))
-  (var ops:Vector<Op> [(fn [x:i64] (* x 2))])
+  (var ops:Vector<Op> ![(fn [x:i64] (* x 2))])
   (wrap-last! ops)
   (each [f ops] (println (show (f 5)))))
 (main)

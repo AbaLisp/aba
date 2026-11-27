@@ -6,7 +6,7 @@
 (contract main [] nil "Runs.")
 (defn main []
   (def a "a") (def label "label")
-  (var refs:Vector<Ref<str>> [a])
+  (var refs:Vector<Ref<str>> ![a])
   (var f (fn own [] (pop! refs) (+ (len refs) (size label))))
   (println (show (f))))
 (main)

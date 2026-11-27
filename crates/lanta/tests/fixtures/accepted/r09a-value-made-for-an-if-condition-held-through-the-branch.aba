@@ -20,7 +20,7 @@
 (defn empty? [v] (== (len (get v :items)) 0))
 (contract main [] nil "Runs.")
 (defn main []
-  (var v:Vector<i64> [])
+  (var v:Vector<i64> ![])
   (if (empty? (view v)) (push! v 1) nil)
   (println (show v)))
 (main)

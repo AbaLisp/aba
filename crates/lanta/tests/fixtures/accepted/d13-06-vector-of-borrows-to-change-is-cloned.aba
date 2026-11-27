@@ -5,8 +5,8 @@
 
 (contract main [] nil "Runs.")
 (defn main []
-  (var rows [[1] [2] [3]])
-  (var kept:Vector<Ref<mut Vector<i64>>> [])
+  (var rows:Vector<Vector<i64>> ![![1] ![2] ![3]])
+  (var kept:Vector<Ref<mut Vector<i64>>> ![])
   (each! [row rows] (push! kept row))
   (def twin (clone kept))
   (each! [r kept] (push! r 7))

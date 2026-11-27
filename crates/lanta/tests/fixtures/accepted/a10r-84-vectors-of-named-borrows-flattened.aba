@@ -3,7 +3,7 @@
 
 (contract flatten<^a> [Vector<Vector<Ref<^a str>>>] Vector<Ref<^a str>> "All of them in one.")
 (defn flatten [vv]
-  (var out [])
+  (var out ![])
   (each [v vv] (each [x v] (push! out x)))
   out)
 (contract eat [own Vector<Vector<Ref<str>>>] nil "Takes it.")
@@ -12,7 +12,7 @@
 (defn main []
   (def a "a")
   (def b "b")
-  (def vv:Vector<Vector<Ref<str>>> [[a] [b a]])
+  (def vv:Vector<Vector<Ref<str>>> ![![a] ![b a]])
   (def flat (flatten vv))
   (eat vv)
   (println (show flat)))

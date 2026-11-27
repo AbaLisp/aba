@@ -1,6 +1,6 @@
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 (contract main [] nil "Runs.")
 (defn main []
-  (def nums [1 2])
+  (def nums ![1 2])
   (def y (if (> (get nums 0) 0) (get nums 0) 7)) (println (show y)))
 (main)

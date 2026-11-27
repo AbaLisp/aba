@@ -93,6 +93,11 @@ impl Code {
         }
     }
 
+    /// The code as a Rust text slice, borrowing an owned string if needed.
+    pub fn to_text_view(&self) -> String {
+        format!("({} as &str)", self.to_borrow())
+    }
+
     /// The code as a `&mut T`. A `&T` is written as if it could be borrowed to
     /// change, which rustc refuses: the checker asked for that change.
     pub fn to_changing_borrow(&self) -> String {
@@ -121,6 +126,7 @@ pub enum Want {
         /// The names the form makes itself that hold their value, as an
         /// arm's pattern does. Each ends with its end, so it is given.
         given: Vec<Slot>,
+        text: bool,
     },
 }
 
@@ -128,6 +134,11 @@ impl Want {
     /// The form a value of the declared type `declared` is kept in.
     pub fn of_declared(declared: &Type) -> Want {
         match shape::normal(declared) {
+            Type::Ref {
+                mutable: false,
+                inner,
+                ..
+            } if *inner == Type::Str => Want::BorrowOf(Type::Str),
             Type::Ref { mutable: false, .. } => Want::Borrow,
             Type::Ref { mutable: true, .. } => Want::BorrowMut,
             other => Want::Value(other),
@@ -199,6 +210,7 @@ impl Var {
     /// The form a value put in the local is asked for in.
     pub fn want(&self) -> Want {
         match self.kind {
+            Kind::Borrow if self.value_type == Type::Str => Want::BorrowOf(Type::Str),
             Kind::Borrow => Want::Borrow,
             Kind::BorrowMut | Kind::BorrowMutGiven => Want::BorrowMut,
             Kind::Value | Kind::Place => Want::Value(self.value_type.clone()),

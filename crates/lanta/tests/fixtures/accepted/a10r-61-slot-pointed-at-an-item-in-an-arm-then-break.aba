@@ -4,7 +4,7 @@
 
 (contract main [] nil "Runs.")
 (defn main []
-  (var v [3 0 5 0])
+  (var v:Vector<i64> ![3 0 5 0])
   (var slot:Option<Ref<mut i64>> None)
   (for [i 0 (len v)]
     (match (== (get v i) 0)

@@ -10,7 +10,7 @@
 
 (contract main [] nil "Runs.")
 (defn main []
-  (var out [])
+  (var out ![])
   (push! out 1)
   (push! out 2)
   (println (show out)))

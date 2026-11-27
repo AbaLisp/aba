@@ -19,7 +19,7 @@
   (def x "a")
   (def p (Wrap :item x))
   (println (get p :item))
-  (def v [1 2 3])
+  (def v ![1 2 3])
   (def w (View :items v :at 0))
   (println (show (get (get w :items) (get w :at)))))
 (main)

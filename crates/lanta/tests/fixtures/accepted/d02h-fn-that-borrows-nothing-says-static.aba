@@ -8,7 +8,7 @@
 (defn spawn [k] (k))
 (contract main [] nil "Runs.")
 (defn main []
-  (var v [1 2])
+  (var v ![1 2])
   (def c (counter (len v)))
   (push! v 3)
   (println (show (spawn c))))

@@ -198,7 +198,10 @@ fn failing_sources() -> Vec<(String, Code)> {
         ("(+ 1 2))".to_string(), Code::UnexpectedClose),
         ("(+ 1".to_string(), Code::Unclosed),
         ("(def)".to_string(), Code::BadForm),
-        ("99999999999999999999".to_string(), Code::BadLiteral),
+        (
+            "340282366920938463463374607431768211456".to_string(),
+            Code::BadLiteral,
+        ),
         ("(explain E9999)".to_string(), Code::UnknownCode),
     ]
 }
@@ -450,7 +453,7 @@ fn check_file_tells_each_error_rustc_finds_and_where_it_is() {
     let work = dir.join("work");
     std::fs::create_dir_all(&work).unwrap();
     let file = dir.join("moved.aba");
-    let text = "(use aba/def) (use aba/io)\n(def v [1 2])\n(def w v)\n(println (show v))\n";
+    let text = "(use aba/def) (use aba/io)\n(def v ![1 2])\n(def w v)\n(println (show v))\n";
     std::fs::write(&file, text).unwrap();
     let shown = file.display().to_string();
     let (outcome, found) = with_big_stack(move || {
@@ -478,4 +481,42 @@ fn check_file_tells_each_error_rustc_finds_and_where_it_is() {
     assert_eq!(found.len(), 1, "{found:?}");
     assert_eq!(found[0].0, shown);
     assert!(found[0].1.contains("(show v)"), "{found:?}");
+}
+
+#[test]
+fn compiler_emits_a_script_from_memory_with_host_supplied_imports() {
+    use std::io;
+    use std::path::{Path, PathBuf};
+
+    struct MemorySources;
+
+    impl lanta::source::SourceLoader for MemorySources {
+        fn read(&self, path: &Path) -> io::Result<String> {
+            match path.to_str() {
+                Some("/virtual/settings.aba") => {
+                    Ok("@export (contract port i32) (def port 7)".to_string())
+                }
+                _ => Err(io::ErrorKind::NotFound.into()),
+            }
+        }
+
+        fn canonicalize(&self, path: &Path) -> io::Result<PathBuf> {
+            self.read(path).map(|_| path.to_path_buf())
+        }
+    }
+
+    let mut session = lanta::session::Session::for_sources(Vec::new(), MemorySources);
+    let mut events = Vec::new();
+    let emitted = session.emit_source(
+        "(import settings) (+ settings/port 1)",
+        Path::new("/virtual/main.aba"),
+        &mut |event| events.push(event),
+    );
+    assert!(emitted.is_some(), "{events:?}");
+    assert!(emitted.unwrap().unbuilt.is_empty());
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, Event::Printed(_)))
+    );
 }

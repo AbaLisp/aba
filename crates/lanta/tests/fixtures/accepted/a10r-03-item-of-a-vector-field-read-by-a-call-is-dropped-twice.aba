@@ -18,7 +18,7 @@
 (defn size [n] (len (get n :name)))
 (contract main [] nil "Runs.")
 (defn main []
-  (def s (Shelf :items [(N :name "s1")] :tag 1))
+  (def s (Shelf :items ![(N :name "s1")] :tag 1))
   (println (show (size (get (get s :items) 0))))
   (println "end"))
 (main)

@@ -12,7 +12,7 @@
 (defn age-of [v i] (get v i))
 (contract main [] nil "Runs.")
 (defn main []
-  (def v [3 9 2])
+  (def v:Vector<i64> ![3 9 2])
   (def x:i64 (get v 1))
   (println (show (+ x (age-of v 0)))))
 (main)

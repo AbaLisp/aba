@@ -1,3 +1,4 @@
+(use aba/utf8)
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 # The same program in Rust, which compiles:
 #
@@ -25,13 +26,13 @@
 #       println!("end");
 #   }
 
-(contract N (struct [name:str]) "Says when it is dropped.")
-(impl Drop N (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(contract N (struct [name:String]) "Says when it is dropped.")
+(impl Drop N (defn drop! [n] (print "drop ") (println (text-view (get n :name))) nil))
 (contract mk [str] N "Makes one.")
-(defn mk [s] (N :name (clone s)))
+(defn mk [s] (N :name (own-text s)))
 (contract find [Vector<N> str] Option<usize> "Where it is.")
 (defn find [v k]
-  (for [i 0 (len v)] (when (== (get (get v i) :name) k) (return (Some i))))
+  (for [i 0 (len v)] (when (== (text-view (get (get v i) :name)) k) (return (Some i))))
   None)
 (contract early [Vector<N>] i64 "Leaves early.")
 (defn early [v]
@@ -41,7 +42,7 @@
   0)
 (contract main [] nil "Runs.")
 (defn main []
-  (var v [(mk "a") (mk "b")])
+  (var v ![(mk "a") (mk "b")])
   (println (show (find v "b")))
   (println (show (early v)))
   (swap! v 0 1)

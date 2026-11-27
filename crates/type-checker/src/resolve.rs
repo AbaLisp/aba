@@ -7,9 +7,7 @@ use aba_core::errors::codes::Code;
 use aba_core::errors::diagnostic::Diagnostic;
 use aba_core::errors::span::Span;
 use aba_core::trees::ast::ParamText;
-use aba_core::types::{
-    BASE_TYPES, FnType, Generic, Mode, Param, StructDef, Type, TypeParam, TypeText,
-};
+use aba_core::types::{BASE_TYPES, FnType, Mode, Param, StructDef, Type, TypeParam, TypeText};
 
 use crate::checker::{Checker, plural_sources};
 use crate::plan::NewType;
@@ -51,6 +49,14 @@ impl Checker {
     ) -> Result<Vec<Param>, Diagnostic> {
         let typed = |(index, p): (usize, &ParamText)| {
             let ty = self.resolve_in(&p.ty, p.span, type_params)?;
+            if self.v1_at(p.span) && p.mode == Mode::Mut && ty == Type::Str {
+                return Err(Diagnostic::error(
+                    Code::BadForm,
+                    "cannot lend read-only text to change",
+                )
+                .at(p.span)
+                .help("use mut String for an owned, writable buffer"));
+            }
             // a fn taken for good with no source written may borrow for the length
             // of the call, as Rust's `f: impl Fn()`: its own source name lets the
             // function call it and pass it on, and keep it nowhere
@@ -163,6 +169,7 @@ impl Checker {
             ("bool", []) => Type::Bool,
             ("nil", []) => Type::Nil,
             ("str", []) => Type::Str,
+            ("String", []) => Type::String,
             ("Ptr", []) => Type::Ptr,
             ("Bytes", []) => Type::Bytes,
             ("Vector", [item]) => {
@@ -190,6 +197,13 @@ impl Checker {
                 Type::Chan(item)
             }
             ("Items", _) => Type::Items(one(args)?),
+            ("Tuple", []) => Type::Nil,
+            ("Tuple", items) => Type::Tuple(
+                items
+                    .iter()
+                    .map(|item| self.resolve_in(item, span, params))
+                    .collect::<Result<_, _>>()?,
+            ),
             ("Array", [item, TypeText::Number(len)]) => {
                 let item = self.resolve_in(item, span, params)?;
                 Type::Array(Box::new(item), *len)
@@ -271,10 +285,7 @@ impl Checker {
                                 hash: def.hash,
                                 comp: def.comp,
                                 sources: written,
-                                generic: Generic {
-                                    params: def.generic.params.clone(),
-                                    of: def.generic.of.clone(),
-                                },
+                                generic: def.generic.clone(),
                                 holds: Cell::new(def.holds.get()),
                             })),
                             false => Type::Struct(def.clone()),

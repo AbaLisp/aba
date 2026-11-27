@@ -21,6 +21,7 @@ pub enum Place {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Op {
     Add,
+    WrappingAdd,
     Sub,
     Mul,
     Div,
@@ -41,6 +42,7 @@ pub enum Op {
     Len,
     Get,
     Panic,
+    GenLock,
     /// A number, an enum's number or a char's code point as the number
     /// type its `Result` holds: `(u8 300)`, `(i64 Direction/West)`.
     ToNumber,
@@ -263,8 +265,8 @@ pub struct FnNode {
 /// A back end makes its own kind of value from it.
 #[derive(Debug, Clone)]
 pub enum Const {
-    Int(i64),
-    UInt(u64),
+    Int(i128),
+    UInt(u128),
     Float(f64),
     Char(char),
     Bool(bool),

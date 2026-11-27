@@ -19,8 +19,8 @@
   (loop (match (pop! from) (Some t) (push! to t) None (break))))
 (contract main [] nil "Runs.")
 (defn main []
-  (var a [(Task :name "a" :run (fn [x:i64] (* x 2)))])
-  (var b:Vector<Task> [])
+  (var a ![(Task :name "a" :run (fn [x:i64] (* x 2)))])
+  (var b:Vector<Task> ![])
   (move-all! a b)
   (println (show (len b))))
 (main)

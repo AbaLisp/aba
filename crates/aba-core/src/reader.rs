@@ -189,6 +189,17 @@ impl Reader<'_> {
     fn form_inside(&mut self) -> Result<Form, Diagnostic> {
         let start = self.pos;
         let c = self.peek().expect("form called before the end");
+        if self.source[start..].starts_with("![") {
+            self.pos += 1;
+            let form = self.bracketed(Shape::Vector)?;
+            let FormKind::Vector(items) = form.kind else {
+                unreachable!()
+            };
+            return Ok(Form {
+                kind: FormKind::GrowableVector(items),
+                span: self.span(start, self.pos),
+            });
+        }
         if let Some(shape) = Shape::open(c) {
             return self.bracketed(shape);
         }
@@ -268,13 +279,13 @@ impl Reader<'_> {
     fn out_of_range(&self, token: &str, start: usize) -> Diagnostic {
         let (headline, label, help) = match token.starts_with('-') {
             true => (
-                "number too small for i64",
-                format!("the smallest i64 is {}", i64::MIN),
+                "number too small for i128",
+                format!("the smallest i128 is {}", i128::MIN),
                 "use a number closer to zero",
             ),
             false => (
-                "number too big for u64",
-                format!("the largest u64 is {}", u64::MAX),
+                "number too big for u128",
+                format!("the largest u128 is {}", u128::MAX),
                 "use a smaller number",
             ),
         };
@@ -324,12 +335,12 @@ impl Reader<'_> {
                 "write the number after it, as 0xff",
             )));
         }
-        let number = u64::from_str_radix(&kept, base).ok();
+        let number = u128::from_str_radix(&kept, base).ok();
         let kind = match (negative, number) {
-            (true, Some(n)) if n <= i64::MIN.unsigned_abs() => {
-                Some(FormKind::Int(0i64.wrapping_sub_unsigned(n)))
+            (true, Some(n)) if n <= i128::MIN.unsigned_abs() => {
+                Some(FormKind::Int(0i128.wrapping_sub_unsigned(n)))
             }
-            (false, Some(n)) => Some(match i64::try_from(n) {
+            (false, Some(n)) => Some(match i128::try_from(n) {
                 Ok(n) => FormKind::Int(n),
                 Err(_) => FormKind::UInt(n),
             }),

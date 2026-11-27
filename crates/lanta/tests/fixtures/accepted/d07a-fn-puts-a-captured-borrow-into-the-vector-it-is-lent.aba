@@ -15,7 +15,7 @@
 (defn main []
   (def word "outer")
   (def r:Ref<str> word)
-  (var out:Vector<Ref<str>> [])
+  (var out:Vector<Ref<str>> ![])
   (def f!:Keeper! (fn [o] (push! o r)))
   (f! out)
   (println (show out)))

@@ -27,7 +27,7 @@
     None nil))
 (contract main [] nil "Runs.")
 (defn main []
-  (var in (Inbox :last (Some ["a"]) :count 0 :log []))
+  (var in (Inbox :last (Some !["a"]) :count 0 :log ![]))
   (handle! in)
   (println (show in)))
 (main)

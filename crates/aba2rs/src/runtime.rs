@@ -1,7 +1,12 @@
 //! The part of every compiled program that Aba brings.
 
 /// The Rust source of the runtime: one module, `rt`.
-pub const SOURCE: &str = include_str!("../runtime/rt.rs");
+pub const SOURCE: &str = concat!(
+    "mod aba_lockfile {\n",
+    include_str!("../runtime/lock.rs"),
+    "}\n",
+    include_str!("../runtime/rt.rs"),
+);
 
 /// What follows the module when the runtime is a crate of its own, so a
 /// program names `rt::show` as it does when the module is written into it.

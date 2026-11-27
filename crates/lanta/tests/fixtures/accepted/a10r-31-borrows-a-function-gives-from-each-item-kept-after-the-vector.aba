@@ -22,10 +22,10 @@
 (defn eat [v] nil)
 (contract main [] nil "Runs.")
 (defn main []
-  (def v ["p" "q"])
+  (def v !["p" "q"])
   (def o "o")
-  (def srcs [(Src/List v) (Src/One o)])
-  (var firsts:Vector<Ref<str>> [])
+  (def srcs ![(Src/List v) (Src/One o)])
+  (var firsts:Vector<Ref<str>> ![])
   (each [s srcs]
     (match (first s) (Some f) (push! firsts f) None nil))
   (eat srcs)

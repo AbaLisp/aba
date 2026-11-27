@@ -17,7 +17,7 @@
 (contract Pt (struct [x:i64 y:i64]) "A point.")
 (contract main [] nil "Runs.")
 (defn main []
-  (var pts [(Pt :x 1 :y 2) (Pt :x 3 :y 4) (Pt :x 5 :y 6)])
+  (var pts ![(Pt :x 1 :y 2) (Pt :x 3 :y 4) (Pt :x 5 :y 6)])
   (var far:Option<Ref<mut Pt>> None)
   (each! [p pts]
     (put! p :y (+ (get p :y) 1))

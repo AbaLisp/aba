@@ -14,7 +14,7 @@
 
 (contract main [] nil "Runs.")
 (defn main []
-  (var v:Vector<Vector<usize>> [[1] [2] [3]])
+  (var v:Vector<Vector<usize>> ![![1] ![2] ![3]])
   (var last:Option<Ref<mut Vector<usize>>> None)
   (each! [row v]
     (match last (Some prev) (push! prev (len row)) None nil)

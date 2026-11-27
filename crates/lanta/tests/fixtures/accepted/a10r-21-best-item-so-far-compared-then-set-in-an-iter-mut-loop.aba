@@ -26,7 +26,7 @@
   (match best (Some b) b None (panic "empty")))
 (contract main [] nil "Runs.")
 (defn main []
-  (var v [(Item :name "a" :qty 1) (Item :name "b" :qty 5)])
+  (var v ![(Item :name "a" :qty 1) (Item :name "b" :qty 5)])
   (put! (richest! v) :qty 0)
   (print (show (get (get v 0) :qty)))
   (print " ")

@@ -10,8 +10,8 @@
 
 (contract main [] nil "Runs.")
 (defn main []
-  (var grid [])
-  (push! grid [])
+  (var grid ![])
+  (push! grid ![])
   (push! (get grid 0) 1)
   (println (show grid)))
 (main)

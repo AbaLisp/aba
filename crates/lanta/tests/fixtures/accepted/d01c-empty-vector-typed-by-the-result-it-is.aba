@@ -20,13 +20,13 @@
 
 (contract evens [i64] Vector<i64> "The even numbers below n.")
 (defn evens [n]
-  (var out [])
+  (var out ![])
   (var i 0)
   (while (< i n) (push! out i) (set! i (+ i 2)))
   out)
 (contract nothing [] Vector<str> "No words.")
 (defn nothing []
-  (def out [])
+  (def out ![])
   out)
 (contract main [] nil "Runs.")
 (defn main []

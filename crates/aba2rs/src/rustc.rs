@@ -42,6 +42,12 @@ pub enum Make {
     Program,
 }
 
+#[derive(Clone, Copy, Default)]
+pub struct BuildOptions<'a> {
+    pub offline: bool,
+    pub lock: Option<&'a Path>,
+}
+
 /// The rustc on this machine.
 pub struct Rustc {
     path: PathBuf,
@@ -152,9 +158,94 @@ impl Rustc {
     /// Has rustc check or build the Rust source `rust`, in `work_folder`.
     /// A source it built before is not built again.
     pub fn build(&self, rust: &str, work_folder: &Path, make: Make) -> io::Result<Built> {
-        // A program is kept with the runtime it was linked with.
+        self.build_program(rust, &[], false, work_folder, make, BuildOptions::default())
+    }
+
+    pub fn build_emitted(
+        &self,
+        emitted: &crate::Emitted,
+        work_folder: &Path,
+        make: Make,
+        options: BuildOptions<'_>,
+    ) -> io::Result<Built> {
+        self.build_program(
+            &emitted.rust,
+            &emitted.dependencies,
+            emitted.needs_lockfile,
+            work_folder,
+            make,
+            options,
+        )
+    }
+
+    fn cargo(
+        &self,
+        rust: &str,
+        named: &[crates::Dependency],
+        needs_lockfile: bool,
+        work_folder: &Path,
+        options: BuildOptions<'_>,
+        update: bool,
+    ) -> io::Result<Option<crates::Linked>> {
+        let wanted = crates::wanted_in(rust);
+        if wanted.is_empty() && named.is_empty() && options.lock.is_none() && !needs_lockfile {
+            return Ok(None);
+        }
+        let folder = work_folder.join("dependencies");
+        let key = format!("{wanted:?} {named:?}");
+        let cache = std::path::absolute(
+            kept::crates_folder(&key, &self.path).unwrap_or_else(|| folder.clone()),
+        )?;
+        std::fs::create_dir_all(&cache)?;
+        crates::CargoBuild {
+            folder: &folder,
+            cache: &cache,
+            rustc: &self.path,
+            offline: options.offline,
+            lock: options.lock,
+            update,
+        }
+        .build(&wanted, named)
+        .map(Some)
+    }
+
+    pub fn update_dependencies(
+        &self,
+        emitted: &crate::Emitted,
+        work_folder: &Path,
+        lock: &Path,
+        offline: bool,
+    ) -> io::Result<()> {
+        let options = BuildOptions {
+            offline,
+            lock: Some(lock),
+        };
+        self.cargo(
+            &emitted.rust,
+            &emitted.dependencies,
+            true,
+            work_folder,
+            options,
+            true,
+        )?;
+        Ok(())
+    }
+
+    fn build_program(
+        &self,
+        rust: &str,
+        named: &[crates::Dependency],
+        needs_lockfile: bool,
+        work_folder: &Path,
+        make: Make,
+        options: BuildOptions<'_>,
+    ) -> io::Result<Built> {
+        let linked = self.cargo(rust, named, needs_lockfile, work_folder, options, false)?;
+        // Cargo checks local crate changes and the saved resolution on each build.
+        let cache_program = linked.is_none();
         let keyed = format!("{rust}\n// runtime {}\n", runtime::version());
         match make {
+            _ if !cache_program => {}
             Make::Check if kept::is_checked(&keyed, &self.path) => return Ok(Built::Checked),
             Make::Check => {}
             Make::Program => {
@@ -171,28 +262,21 @@ impl Rustc {
             .lines()
             .filter_map(|line| line.strip_prefix(externs::LINK_FOLDER))
             .collect();
-        // Crates from crates.io, built by cargo once for each set of them.
-        let wanted = crates::wanted_in(rust);
-        let linked = match wanted.is_empty() {
-            true => None,
-            false => {
-                let key = format!("{wanted:?}");
-                let folder = kept::crates_folder(&key, &self.path)
-                    .unwrap_or_else(|| work_folder.join("crates"));
-                Some(crates::build(&wanted, &folder, &self.path).map_err(io::Error::other)?)
-            }
-        };
         let refusals = self.run(&source, &output, make, &runtime, &folders, linked.as_ref())?;
         if !refusals.is_empty() {
             return Ok(Built::Refused(refusals));
         }
         Ok(match make {
             Make::Check => {
-                kept::keep(&keyed, &self.path, None);
+                if cache_program {
+                    kept::keep(&keyed, &self.path, None);
+                }
                 Built::Checked
             }
             Make::Program => {
-                let kept = kept::keep(&keyed, &self.path, Some(&output));
+                let kept = cache_program
+                    .then(|| kept::keep(&keyed, &self.path, Some(&output)))
+                    .flatten();
                 Built::Program(kept.unwrap_or(output))
             }
         })
@@ -206,16 +290,36 @@ impl Rustc {
         emitted: &crate::Emitted,
         work_folder: &Path,
     ) -> io::Result<Vec<Refusal>> {
+        self.generic_refusals_with_options(emitted, work_folder, BuildOptions::default())
+    }
+
+    pub fn generic_refusals_with_options(
+        &self,
+        emitted: &crate::Emitted,
+        work_folder: &Path,
+        options: BuildOptions<'_>,
+    ) -> io::Result<Vec<Refusal>> {
         let Some(with_generics) = &emitted.with_generics else {
             return Ok(Vec::new());
         };
-        Ok(match self.build(with_generics, work_folder, Make::Check)? {
-            Built::Refused(refusals) => refusals
-                .into_iter()
-                .filter(crate::report::is_about_borrows)
-                .collect(),
-            Built::Checked | Built::Program(_) => Vec::new(),
-        })
+        let folder = work_folder.join("generic-check");
+        std::fs::create_dir_all(&folder)?;
+        Ok(
+            match self.build_program(
+                with_generics,
+                &emitted.dependencies,
+                emitted.needs_lockfile,
+                &folder,
+                Make::Check,
+                options,
+            )? {
+                Built::Refused(refusals) => refusals
+                    .into_iter()
+                    .filter(crate::report::is_about_borrows)
+                    .collect(),
+                Built::Checked | Built::Program(_) => Vec::new(),
+            },
+        )
     }
 
     /// The runtime, built as a library each program is linked with: once by
@@ -267,10 +371,12 @@ impl Rustc {
     ) -> io::Result<Vec<Refusal>> {
         let mut crate_args: Vec<std::ffi::OsString> = Vec::new();
         if let Some(linked) = linked {
-            let mut dependencies = std::ffi::OsString::from("dependency=");
-            dependencies.push(&linked.dependencies);
-            crate_args.push("-L".into());
-            crate_args.push(dependencies);
+            for path in &linked.dependencies {
+                let mut dependency = std::ffi::OsString::from("dependency=");
+                dependency.push(path);
+                crate_args.push("-L".into());
+                crate_args.push(dependency);
+            }
             for built in &linked.crates {
                 let mut named = std::ffi::OsString::from(format!("{}=", built.name));
                 named.push(&built.library);

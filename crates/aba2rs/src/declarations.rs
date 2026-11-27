@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 use std::rc::Rc;
 
-use aba_core::types::{EnumDef, Generic, StructDef, Type, VariantDef};
+use aba_core::types::{EnumDef, Generic, ParamUse, StructDef, Type, VariantDef};
 
 use crate::emitter::Emitter;
 use crate::names;
@@ -47,29 +47,45 @@ fn headers(sources: &[String], generic: &Generic, bound: &str) -> Headers {
         .iter()
         .map(|source| names::lifetime(source))
         .collect();
-    let parameters: Vec<String> = generic
-        .params
-        .iter()
-        .map(|parameter| names::ident(&parameter.name))
-        .collect();
-    let join = |bound: &str| {
+    let mut parameters = Vec::new();
+    for (index, parameter) in generic.params.iter().enumerate() {
+        let usage = generic.param_use(index);
+        parameters.push((names::ident(&parameter.name), usage == ParamUse::Shared));
+        if usage == ParamUse::Both {
+            parameters.push((printer::view_parameter(&parameter.name), true));
+        }
+    }
+    let join = |bound: Option<&str>| {
         let mut parts = lifetimes.clone();
-        for parameter in &parameters {
-            parts.push(match bound.is_empty() {
-                true => parameter.clone(),
-                false => format!("{parameter}: {bound}"),
+        for (parameter, may_be_unsized) in &parameters {
+            parts.push(match (bound, may_be_unsized) {
+                (None, _) | (Some(""), false) => parameter.clone(),
+                (Some(""), true) => format!("{parameter}: ?Sized"),
+                (Some(bound), true) => format!("{parameter}: {bound} + ?Sized"),
+                (Some(bound), false) => format!("{parameter}: {bound}"),
             });
         }
-        match parts.is_empty() {
-            true => String::new(),
-            false => format!("<{}>", parts.join(", ")),
+        if parts.is_empty() {
+            String::new()
+        } else {
+            format!("<{}>", parts.join(", "))
         }
     };
     Headers {
-        declared: join(""),
-        bounded: join(bound),
-        used: join(""),
+        declared: join(Some("")),
+        bounded: join(Some(bound)),
+        used: join(None),
     }
+}
+
+fn shared_params(generic: &Generic) -> Vec<&str> {
+    generic
+        .params
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| generic.param_use(*index) == ParamUse::Both)
+        .map(|(_, param)| param.name.as_str())
+        .collect()
 }
 
 /// Whether Rust can derive `Clone` and `PartialEq` for a value of the
@@ -149,14 +165,21 @@ fn holds_a_drop(emitter: &Emitter, value_type: &Type, seen: &mut HashSet<String>
     }
 }
 
-fn derive_line(
+struct Derives {
+    attribute: String,
+    clone_fields: bool,
+    copy_fields: bool,
+}
+
+fn derives_for(
     emitter: &Emitter,
     held: &[Type],
     copy: bool,
     hashes: bool,
     comp: bool,
     user: &UserImpls,
-) -> String {
+    generic: &Generic,
+) -> Derives {
     let mut seen: HashSet<String> = HashSet::new();
     let derivable = held.iter().all(|part| can_derive(emitter, part, &mut seen));
     let mut seen: HashSet<String> = HashSet::new();
@@ -164,8 +187,11 @@ fn derive_line(
         || held
             .iter()
             .any(|part| holds_a_drop(emitter, part, &mut seen));
+    let has_shared_param =
+        (0..generic.params.len()).any(|index| generic.param_use(index) != ParamUse::Value);
     let mut traits: Vec<&str> = Vec::new();
-    if derivable && !dropped {
+    let clone = derivable && !dropped;
+    if clone && !has_shared_param {
         traits.push("Clone");
     }
     if derivable && user.equal.is_none() {
@@ -175,17 +201,64 @@ fn derive_line(
     if derivable && comp {
         traits.push("PartialOrd");
     }
-    if copy && derivable {
+    let copy = copy && derivable;
+    if copy && !has_shared_param {
         traits.push("Copy");
     }
     // Hash, derived: it hashes part by part, as the checker saw it can.
     if hashes && user.hash.is_none() {
         traits.push("Hash");
     }
-    match traits.is_empty() {
+    let attribute = match traits.is_empty() {
         true => String::new(),
         false => format!("#[derive({})]\n", traits.join(", ")),
+    };
+    Derives {
+        attribute,
+        clone_fields: clone && has_shared_param,
+        copy_fields: copy && has_shared_param,
     }
+}
+
+/// Rust's derives require all type parameters to implement the trait, even
+/// when a field only holds a reference and can copy it independently.
+fn copy_impls(
+    name: &str,
+    parts: &Headers,
+    generic: &Generic,
+    derives: &Derives,
+    clone_body: &str,
+) -> String {
+    let bounds = |trait_name| {
+        let predicates: Vec<_> = generic
+            .params
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| generic.param_use(*index) != ParamUse::Shared)
+            .map(|(_, param)| format!("{}: {trait_name}", names::ident(&param.name)))
+            .collect();
+        if predicates.is_empty() {
+            String::new()
+        } else {
+            format!(" where {}", predicates.join(", "))
+        }
+    };
+    let target = format!("{name}{}", parts.used);
+    let generics = &parts.declared;
+    let mut text = String::new();
+    if derives.clone_fields {
+        text.push_str(&format!(
+            "impl{generics} Clone for {target}{} {{\n    fn clone(&self) -> Self {{ {clone_body} }}\n}}\n",
+            bounds("Clone")
+        ));
+    }
+    if derives.copy_fields {
+        text.push_str(&format!(
+            "impl{generics} Copy for {target}{} {{}}\n",
+            bounds("Copy")
+        ));
+    }
+    text
 }
 
 fn show_part(place: &str, declared: &Type) -> String {
@@ -251,20 +324,27 @@ pub fn struct_text(emitter: &Emitter, definition: &Rc<StructDef>, user: &UserImp
     let name = names::type_ident(definition.family());
     let body_name = emitter.body_name(&of);
     let parts = headers(&definition.sources, &definition.generic, "rt::Show");
-    let derive = derive_line(
+    let shared = shared_params(&definition.generic);
+    let derives = derives_for(
         emitter,
         &fields,
         definition.copy,
         definition.hash,
         definition.comp,
         user,
+        &definition.generic,
     );
+    let derive = &derives.attribute;
     let mut declared: Vec<String> = Vec::with_capacity(fields.len());
     let mut shown: Vec<String> = Vec::with_capacity(fields.len());
+    let mut cloned: Vec<String> = Vec::new();
     for (index, field) in fields.iter().enumerate() {
         let field_name = names::ident(&definition.fields[index]);
-        let field_type = printer::type_text(field, Unnamed::Static);
+        let field_type = printer::type_text_in(field, Unnamed::Static, &shared);
         declared.push(format!("    pub {field_name}: {field_type},"));
+        if derives.clone_fields {
+            cloned.push(format!("{field_name}: Clone::clone(&self.{field_name})"));
+        }
         shown.push(format!(
             "        out.push_str(\" :{} \");\n        {}",
             definition.fields[index],
@@ -276,11 +356,25 @@ pub fn struct_text(emitter: &Emitter, definition: &Rc<StructDef>, user: &UserImp
         parts.declared,
         declared.join("\n")
     );
+    text.push_str(&copy_impls(
+        &body_name,
+        &parts,
+        &definition.generic,
+        &derives,
+        &format!("Self {{ {} }}", cloned.join(", ")),
+    ));
     let this = match emitter.is_boxed(&of) {
         true => {
             text.push_str(&format!(
                 "{derive}pub struct {name}{}(pub Box<{body_name}{}>);\n",
                 parts.declared, parts.used
+            ));
+            text.push_str(&copy_impls(
+                &name,
+                &parts,
+                &definition.generic,
+                &derives,
+                "Self(self.0.clone())",
             ));
             "&*self.0"
         }
@@ -308,23 +402,30 @@ pub fn variant_text(emitter: &Emitter, definition: &Rc<VariantDef>, user: &UserI
     let name = names::type_ident(definition.family());
     let body_name = emitter.body_name(&of);
     let parts = headers(&definition.sources, &definition.generic, "rt::Show");
+    let shared = shared_params(&definition.generic);
     let held: Vec<Type> = cases.iter().flatten().cloned().collect();
-    let derive = derive_line(
+    let derives = derives_for(
         emitter,
         &held,
         definition.copy,
         definition.hash,
         definition.comp,
         user,
+        &definition.generic,
     );
+    let derive = &derives.attribute;
     let shown_as = shown_name(definition.family());
     let mut declared: Vec<String> = Vec::with_capacity(cases.len());
     let mut arms: Vec<String> = Vec::with_capacity(cases.len());
+    let mut cloned: Vec<String> = Vec::new();
     for (index, case) in cases.iter().enumerate() {
         let case_name = names::ident(&definition.cases[index]);
         let written = &definition.cases[index];
         if case.is_empty() {
             declared.push(format!("    {case_name},"));
+            if derives.clone_fields {
+                cloned.push(format!("Self::{case_name} => Self::{case_name}"));
+            }
             arms.push(format!(
                 "            {body_name}::{case_name} => out.push_str(\"{shown_as}/{written}\"),"
             ));
@@ -332,10 +433,21 @@ pub fn variant_text(emitter: &Emitter, definition: &Rc<VariantDef>, user: &UserI
         }
         let types: Vec<String> = case
             .iter()
-            .map(|part| printer::type_text(part, Unnamed::Static))
+            .map(|part| printer::type_text_in(part, Unnamed::Static, &shared))
             .collect();
         declared.push(format!("    {case_name}({}),", types.join(", ")));
         let binders: Vec<String> = (0..case.len()).map(|at| format!("part{at}")).collect();
+        if derives.clone_fields {
+            let parts: Vec<_> = binders
+                .iter()
+                .map(|binder| format!("Clone::clone({binder})"))
+                .collect();
+            cloned.push(format!(
+                "Self::{case_name}({}) => Self::{case_name}({})",
+                binders.join(", "),
+                parts.join(", ")
+            ));
+        }
         let mut steps: Vec<String> = Vec::with_capacity(case.len());
         for (at, part) in case.iter().enumerate() {
             steps.push(format!(
@@ -354,11 +466,25 @@ pub fn variant_text(emitter: &Emitter, definition: &Rc<VariantDef>, user: &UserI
         parts.declared,
         declared.join("\n")
     );
+    text.push_str(&copy_impls(
+        &body_name,
+        &parts,
+        &definition.generic,
+        &derives,
+        &format!("match self {{ {} }}", cloned.join(", ")),
+    ));
     let this = match emitter.is_boxed(&of) {
         true => {
             text.push_str(&format!(
                 "{derive}pub struct {name}{}(pub Box<{body_name}{}>);\n",
                 parts.declared, parts.used
+            ));
+            text.push_str(&copy_impls(
+                &name,
+                &parts,
+                &definition.generic,
+                &derives,
+                "Self(self.0.clone())",
             ));
             "&*self.0"
         }

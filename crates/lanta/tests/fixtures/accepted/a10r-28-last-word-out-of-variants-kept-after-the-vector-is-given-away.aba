@@ -19,7 +19,7 @@
 (contract main [] nil "Runs.")
 (defn main []
   (def a "a")
-  (def toks [(Tok/Word a) (Tok/Num 4) Tok/End])
+  (def toks ![(Tok/Word a) (Tok/Num 4) Tok/End])
   (var last:Option<Ref<str>> None)
   (each [t toks]
     (match t (Tok/Word w) (set! last (Some w)) (Tok/Num n) nil Tok/End nil))

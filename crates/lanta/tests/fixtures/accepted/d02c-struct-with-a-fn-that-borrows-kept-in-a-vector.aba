@@ -9,8 +9,8 @@
 (defn keep! [js j] (push! js j))
 (contract main [] nil "Runs.")
 (defn main []
-  (var n 5)
-  (var js:Vector<Job> [])
+  (var n:i64 5)
+  (var js:Vector<Job> ![])
   (keep! js (Job :name "a" :run (fn [] (+ n 1))))
   (match (get js 0) (Some j) (println (show (run-job j))) None nil))
 (main)

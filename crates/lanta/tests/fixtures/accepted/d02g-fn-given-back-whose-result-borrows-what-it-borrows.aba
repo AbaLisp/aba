@@ -5,7 +5,7 @@
 (defn firster [v] (fn [] (match (get v 0) (Some s) s None (panic "none"))))
 (contract main [] nil "Runs.")
 (defn main []
-  (def v ["a" "b"])
+  (def v !["a" "b"])
   (def f (firster v))
   (println (f)))
 (main)

@@ -7,7 +7,7 @@
 (defn main []
   (def a "a")
   (def r:Ref<str> a)
-  (var refs:Vector<Ref<str>> [])
+  (var refs:Vector<Ref<str>> ![])
   (var keep (fn own [] (push! refs r) (len refs)))
   (println (show (keep)))
   (println (show (keep)))

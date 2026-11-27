@@ -22,8 +22,8 @@
 (defn set-n! [l] (put! l :n 7))
 (contract main [] nil "Runs.")
 (defn main []
-  (var v [(Mid :label "m0" :leaves [(Leaf :tag "a" :n 0) (Leaf :tag "b" :n 0)])
-          (Mid :label "m1" :leaves [(Leaf :tag "d" :n 0) (Leaf :tag "e" :n 0)])])
+  (var v ![(Mid :label "m0" :leaves ![(Leaf :tag "a" :n 0) (Leaf :tag "b" :n 0)])
+          (Mid :label "m1" :leaves ![(Leaf :tag "d" :n 0) (Leaf :tag "e" :n 0)])])
   (def m:Ref<mut Mid> (get v 1))
   (set-n! (get (get m :leaves) 1))
   (println (show v)))

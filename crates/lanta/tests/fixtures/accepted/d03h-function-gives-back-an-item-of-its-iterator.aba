@@ -13,8 +13,8 @@
 (defn first! [v] (var it (iter! v)) (next! it))
 (contract main [] nil "Runs.")
 (defn main []
-  (var v [[1] [2]])
+  (var v ![![1] ![2]])
   (match (first! v) (Some x) (push! x 1) None nil)
-  (push! v [3])
+  (push! v ![3])
   (println (show v)))
 (main)

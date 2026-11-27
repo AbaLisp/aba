@@ -198,6 +198,7 @@ impl<'emitter, 'program> Body<'emitter, 'program> {
                 Kind::Value | Kind::Borrow | Kind::BorrowMutGiven => code.text.clone(),
             },
             Want::Borrow => code.to_borrow(),
+            Want::BorrowOf(Type::Str) => code.to_text_view(),
             // An `Option` of borrows where an `Option` of values is read:
             // the values are copied out first, and that is lent.
             Want::BorrowOf(wanted)
@@ -209,7 +210,13 @@ impl<'emitter, 'program> Body<'emitter, 'program> {
             Want::BorrowOf(_) => code.to_borrow(),
             Want::BorrowMut => code.to_changing_borrow(),
             Want::Value(wanted) => as_value(code, wanted),
-            Want::Lent { .. } => match code.kind {
+            // A text borrow may point at a slice, so its owned alternative
+            // holds a String while the borrowed alternative holds an &str.
+            Want::Lent { text: true, .. } => match code.kind {
+                Kind::Value => format!("std::borrow::Cow::<str>::Owned({})", code.text),
+                _ => format!("std::borrow::Cow::<str>::Borrowed({})", code.to_text_view()),
+            },
+            Want::Lent { text: false, .. } => match code.kind {
                 Kind::Value | Kind::BorrowMutGiven => format!("rt::Lent::Owned({})", code.text),
                 Kind::Place | Kind::Borrow | Kind::BorrowMut => {
                     format!("rt::Lent::Borrowed({})", code.to_borrow())
@@ -251,7 +258,8 @@ impl<'emitter, 'program> Body<'emitter, 'program> {
             // each end lends it, as Rust's `if c { &a } else { &b }` does.
             let ends_lend = matches!(value_type, Type::Ref { .. }) || ends_are_names(node);
             if !given.is_empty() || !ends_lend {
-                let lent = self.write(node, &Want::Lent { given });
+                let text = matches!(want, Want::BorrowOf(Type::Str));
+                let lent = self.write(node, &Want::Lent { given, text });
                 return format!("&*{lent}");
             }
         }
@@ -308,7 +316,7 @@ impl<'emitter, 'program> Body<'emitter, 'program> {
             _ => {
                 let mut code = self.code(node);
                 // A name its form made ends with this end, which gives it.
-                if let Want::Lent { given } = want
+                if let Want::Lent { given, .. } = want
                     && code.kind == Kind::Place
                     && local_read(node).is_some_and(|slot| given.contains(&slot))
                 {
@@ -897,6 +905,9 @@ impl<'emitter, 'program> Body<'emitter, 'program> {
             }
             NodeKind::Deref(inner, span) => {
                 let inner = self.code(inner);
+                if inner.value_type == Type::Str && inner.kind == Kind::Borrow {
+                    return inner;
+                }
                 let mut place = inner.to_place();
                 let mut pointee = inner.value_type;
                 // A borrow to change reached through another borrow, as an item of a
@@ -981,6 +992,15 @@ impl<'emitter, 'program> Body<'emitter, 'program> {
     }
 
     fn vector(&mut self, items: &[Node], value_type: &Type) -> Code {
+        if let Type::Tuple(types) = value_type {
+            let text = printer::tuple_text(
+                items
+                    .iter()
+                    .zip(types)
+                    .map(|(node, ty)| self.write(node, &Want::of_declared(ty))),
+            );
+            return Code::value(text, value_type);
+        }
         let item = match value_type {
             Type::Vector(item) | Type::Array(item, _) => item.as_ref().clone(),
             _ => Type::Nil,
@@ -1248,7 +1268,12 @@ fn as_value(code: &Code, wanted: &Type) -> String {
                 inner,
                 ..
             } if shape::is_alike(inner, have) => {
-                return format!("{}.as_ref()", code.to_place());
+                let method = if **inner == Type::Str {
+                    "as_deref"
+                } else {
+                    "as_ref"
+                };
+                return format!("{}.{method}()", code.to_place());
             }
             Type::Ref {
                 mutable: true,

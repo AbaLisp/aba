@@ -20,6 +20,6 @@
   (def w:Wrapper<Ref<str>> (Wrapper :inner s :tag 1))
   (print (get-inner w)) (print " ")
   (println (show (get w :tag)))
-  (def o (Wrapper :inner [1] :tag 2))
+  (def o (Wrapper :inner ![1] :tag 2))
   (println (show (get-inner o))))
 (main)

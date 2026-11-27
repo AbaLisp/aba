@@ -19,7 +19,7 @@ impl Body<'_, '_> {
             .any(|(pattern, _)| matches!(pattern, Pat::Literal(Const::Str(_))));
         let place = self.emitter.to_inside(&of, &matched.to_place());
         let head = match of == Type::Str && has_text_arm {
-            true => format!("{place}.as_str()"),
+            true => matched.to_text_view(),
             false => place,
         };
         // Whether the value is matched through a borrow, so that a name
@@ -182,6 +182,13 @@ impl Body<'_, '_> {
         is_lent: bool,
     ) -> String {
         match of {
+            Type::Nil => "()".to_string(),
+            Type::Tuple(items) => crate::printer::tuple_text(
+                slots
+                    .iter()
+                    .zip(items)
+                    .map(|(slot, ty)| self.binding(*slot, ty, is_lent)),
+            ),
             Type::Enum(definition) => {
                 let case = &definition.cases[case as usize].0;
                 format!(

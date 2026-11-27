@@ -8,7 +8,7 @@
 
 (contract main [] nil "Runs.")
 (defn main []
-  (def ws ["a" "bb"])
+  (def ws !["a" "bb"])
   (def find (fn [n:usize] (each [w ws] (when (== (len w) n) (return (Some w)))) None))
   (println (show (find 2)))
   (println (show (find 5))))

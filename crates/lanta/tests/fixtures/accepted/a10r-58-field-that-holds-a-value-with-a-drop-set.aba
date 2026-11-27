@@ -1,3 +1,4 @@
+(use aba/utf8)
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 # The same program in Rust, which compiles:
 #
@@ -18,20 +19,20 @@
 #       println!("end");
 #   }
 
-(contract N (struct [name:str]) "Says when it is dropped.")
-(impl Drop N (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(contract N (struct [name:String]) "Says when it is dropped.")
+(impl Drop N (defn drop! [n] (print "drop ") (println (text-view (get n :name))) nil))
 (contract mk [str] N "Makes one.")
-(defn mk [s] (N :name (clone s)))
+(defn mk [s] (N :name (own-text s)))
 (contract Holder (struct [slot:Option<N> items:Vector<N>]) "Holds some.")
 (contract main [] nil "Runs.")
 (defn main []
-  (var h (Holder :slot (Some (mk "slot")) :items [(mk "i1")]))
+  (var h (Holder :slot (Some (mk "slot")) :items ![(mk "i1")]))
   (put! h :slot (Some (mk "new")))
   (println "put")
   (push! (get h :items) (mk "i2"))
-  (match (get h :slot) (Some n) (do (print "has ") (println (get n :name))) None nil)
+  (match (get h :slot) (Some n) (do (print "has ") (println (text-view (get n :name)))) None nil)
   (each! [it (get h :items)] (push! (get it :name) "!"))
-  (put! h :items [])
+  (put! h :items ![])
   (println "cleared")
   (put! h :slot None)
   (println "end"))

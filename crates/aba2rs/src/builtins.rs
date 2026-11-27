@@ -136,7 +136,7 @@ impl Body<'_, '_> {
 
     fn push(&mut self, target: &Code, held: &Type, pushed: &Node) -> String {
         match held {
-            Type::Str => {
+            Type::Str | Type::String => {
                 let more = self.code(pushed);
                 // A text made here is given; one with a name is lent.
                 let is_given = shape::is_plain_copy(&more.value_type) || more.kind == Kind::Value;
@@ -165,6 +165,12 @@ impl Body<'_, '_> {
     /// A built-in that works on values.
     pub fn builtin(&mut self, op: Op, args: &[Node], value_type: &Type) -> Code {
         match op {
+            Op::WrappingAdd => {
+                let want = Want::Value(value_type.clone());
+                let left = self.write(&args[0], &want);
+                let right = self.write(&args[1], &want);
+                Code::value(format!("({left}).wrapping_add({right})"), value_type)
+            }
             Op::Add | Op::Sub | Op::Mul | Op::Div | Op::Rem => {
                 Code::value(self.arithmetic(op, args, value_type), value_type)
             }
@@ -201,6 +207,11 @@ impl Body<'_, '_> {
                 Code::value(format!("rt::len({of})"), &Type::Usize)
             }
             Op::Get => self.get(args, value_type),
+            Op::GenLock => {
+                self.emitter.needs_lockfile.set(true);
+                let enabled = self.write(&args[0], &Want::Value(Type::Bool));
+                Code::value(format!("rt::gen_lock({enabled})"), &Type::Bool)
+            }
             Op::Panic => {
                 let message = self.code(&args[0]).to_borrow();
                 let here = self.here();
@@ -235,7 +246,7 @@ impl Body<'_, '_> {
                 let text = match &of.value_type {
                     Type::Vector(_) => format!("rt::join_chars({})", of.to_borrow()),
                     Type::Bytes => format!("rt::bytes_text({})", of.to_borrow()),
-                    Type::Str => format!("{}.clone()", of.to_place()),
+                    Type::Str => format!("{}.to_owned()", of.to_text_view()),
                     _ => format!("rt::show({})", of.to_borrow()),
                 };
                 Code::value(text, value_type)
@@ -372,6 +383,14 @@ impl Body<'_, '_> {
         let holds_borrow = |code: &Code| matches!(&code.value_type, Type::Option(item) if matches!(shape::normal(item), Type::Ref { .. }));
         let is_option = |code: &Code| matches!(&code.value_type, Type::Option(_));
         let as_borrows = |code: &Code| format!("{}.as_ref()", code.to_place());
+        if left.value_type == Type::Str && right.value_type == Type::Str {
+            return format!(
+                "({} {} {})",
+                left.to_text_view(),
+                comparison_word(op),
+                right.to_text_view()
+            );
+        }
         let (left, right) = match (both_copy, holds_borrow(&left), holds_borrow(&right)) {
             (_, true, false) if is_option(&right) => (left.to_place(), as_borrows(&right)),
             (_, false, true) if is_option(&left) => (as_borrows(&left), right.to_place()),
@@ -389,7 +408,13 @@ impl Body<'_, '_> {
     fn clone_of(&mut self, cloned: &Node) -> String {
         let of = self.code(cloned);
         let place = of.to_place();
+        let is_text_borrow = |ty: &Type| matches!(ty, Type::Ref { mutable: false, inner, .. } if **inner == Type::Str);
         match &of.value_type {
+            Type::Str => format!("{}.to_owned()", of.to_text_view()),
+            Type::Option(item) if is_text_borrow(item) => format!("{place}.map(str::to_owned)"),
+            Type::Vector(item) if is_text_borrow(item) => {
+                format!("{place}.iter().map(|item| (*item).to_owned()).collect::<Vec<_>>()")
+            }
             Type::Option(item) if matches!(item.as_ref(), Type::Ref { .. }) => {
                 format!("{place}.cloned()")
             }
@@ -445,7 +470,10 @@ impl Body<'_, '_> {
                     Type::Ref { mutable: false, .. } => ("iter_copied", item.clone()),
                     _ => ("iter", shape::borrow_of(item.clone())),
                 };
-                let text = format!("rt::{word}({})", of.to_borrow());
+                let mut text = format!("rt::{word}({})", of.to_borrow());
+                if item == Type::Str {
+                    text.push_str(".map(String::as_str)");
+                }
                 Code::value(text, &Type::Items(Box::new(given)))
             }
             (Type::Str, _) => {
@@ -492,6 +520,10 @@ impl Body<'_, '_> {
                         let have = option(shape::borrow_of(inner.as_ref().clone()));
                         Code::value(format!("{got}.map(|item| &**item)"), &have)
                     }
+                    Type::Str => Code::value(
+                        format!("{got}.map(String::as_str)"),
+                        &option(shape::borrow_of(item)),
+                    ),
                     _ => Code::value(got, &option(shape::borrow_of(item))),
                 }
             }

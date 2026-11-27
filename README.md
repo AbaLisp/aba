@@ -29,32 +29,39 @@ This puts `aba` in `~/.local/bin` and the library in `~/.local/lib/aba`.
 `make deploy system` installs under `/usr/local` instead, with sudo. To
 update, pull each repo and run `make deploy` again.
 
-## Your first program
+## Run the setup example
 
-Put this in `hello.aba`:
-
-```aba
-(use aba/stdlib)
-(use aba/io)
-
-(contract greet [str] str "A greeting for a name.")
-(defn greet [name]
-  (var out "Hello, ")
-  (push! out name)
-  out)
-
-(for [i 0 3]
-  (println (greet "Aba")))
-```
-
-Run it:
+From a checkout, build the driver with Cargo and run the example in a
+temporary directory.
 
 ```bash
-aba hello.aba
+cargo build -p lanta
+aba_bin="$PWD/target/debug/aba"
+scratch="$(mktemp -d)"
+cp examples/setup.aba "$scratch/"
+cd "$scratch"
+printf '%s' enable > config.txt
+"$aba_bin" check setup.aba
+"$aba_bin" run setup.aba
+"$aba_bin" build setup.aba
+./setup
+rm config.txt
+./setup
 ```
 
-It prints `Hello, Aba` three times. The first run takes a few seconds,
-while rustc builds Aba's runtime; later runs reuse it.
+`check` validates the contracts, Rust signatures, and borrows without
+running the setup actions. The script reads its UTF-8 configuration,
+calls the safe Rust function `strsim::levenshtein`, and prints the edit
+distance. If the file is missing, it handles the original Rust I/O error
+and prints a fallback message. The executable runs directly on the host
+without Aba or the Rust toolchain.
+
+File scripts use `i32` for unconstrained integer literals and `f64` for
+unconstrained floating-point literals. Use `[1 2]` for a fixed array,
+`![1 2]` for a vector, and `(tuple 1 true)` for a mixed-type tuple.
+Read an element with `(at xs index)` or use `(get xs index)` to handle
+absence. Quoted UTF-8 text is read-only. Import `aba/utf8` for
+`own-text`, `append!`, and `text-view`.
 
 ## Commands
 
@@ -64,6 +71,7 @@ while rustc builds Aba's runtime; later runs reuse it.
 | `aba FILE` | builds and runs a program |
 | `aba check FILE` | checks a program without running it |
 | `aba build FILE` | writes the program beside its file, to run without Aba |
+| `aba deps update FILE` | refreshes the saved resolution without executing the script |
 | `aba test FILE` | runs each function the file marks `@test` |
 
 At the REPL, `(doc NAME)` explains any built-in, form or type, with
@@ -85,27 +93,36 @@ code.
 `aba` looks for modules first in the folders listed in `ABA_PATH`, then in
 `lib/aba` beside its own `bin` folder, where `make deploy` puts them.
 
-## Trust
+## Rust dependencies
 
-An Aba program is as trusted as a shell script: `@(extern "C")` reaches any
-C function `aba` links, and there is no sandbox. Do not run a file you have
-not read.
+Declare a crate once per source file and reuse its local name across
+extern contracts.
 
-A program that does not use `extern` cannot corrupt memory. Overflow
-panics, recursion stops at a limit, and an import path stays below the
-importing file's folder. A crash of `aba` itself is a bug: report it.
+```lisp
+(depends-on distance {:crate "strsim" :version "0.11"})
+@(extern "Rust" distance "levenshtein")
+(contract edits [str str] usize "Count the edits between two strings.")
+```
 
-## Calling C and Rust
+A local crate can use `:path` in place of `:version`. The path is relative
+to the source that declares it. Use `--offline` before the file name with
+`check`, `run`, `build`, or `deps update` to limit Cargo to its cache.
+`@(extern "Rust" std "io::Error")` can name a standard Rust type.
+For a crate or standard Rust type, use a `(rust-type)` contract and
+declare each callable function or method separately.
 
-- A C library: put `@(extern "C" "libname")` on a contract, and its name
-  calls the C function. Each number type crosses as itself: an `i32` in
-  the contract is C's `int32_t`.
-- A crate from crates.io: put `@(extern "Rust" "strsim 0.11"
-  "strsim::levenshtein")` on a contract, and its name calls the crate's
-  function. cargo fetches and builds the crate once.
-- From Rust: `aba emit --lib file.aba > file.rs` writes an Aba file as a
-  Rust module; `#[path = "file.rs"] mod file;` takes it in, and its
-  functions are called as any Rust function is.
+Cargo's default lockfile lives in the build cache. A source run saves
+`setup.aba.lock` beside `setup.aba` when it reaches `(gen-lock? true)`.
+Aba uses an existing sidecar on subsequent builds and runs. If the
+declarations change, use `aba deps update setup.aba` to refresh the saved
+resolution. Direct execution of a built executable has no source
+lockfile to save.
+
+V1 targets host-native system scripts and safe Rust interop.
+C interop remains available for existing scripts. Use Rust interop for new
+scripts. Concurrency forms and the interactive session are prototype
+features. Run Aba scripts, including any Rust dependencies they build,
+with the same trust you would give shell scripts.
 
 ## Working on Aba
 
@@ -116,5 +133,4 @@ make lint           # formatting and clippy
 make help           # every command
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and
-[architecture.md](docs/contributing/architecture.md).
+The V1 decisions and rationale are recorded under [docs/adr](docs/adr).

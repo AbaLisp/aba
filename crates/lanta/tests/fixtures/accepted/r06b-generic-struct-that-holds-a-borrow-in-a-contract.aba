@@ -24,7 +24,7 @@
 (defn step! [w] (put! w :at (+ 1 (get w :at))))
 (contract main [] nil "Runs.")
 (defn main []
-  (def v ["a" "b" "c"])
+  (def v !["a" "b" "c"])
   (def r:Option<Ref<str>>
     (do (var w (view v))
         (step! w)

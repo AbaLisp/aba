@@ -12,7 +12,7 @@
 (defn for-each! [items f] (each! [x items] (f x)))
 (contract main [] nil "Runs.")
 (defn main []
-  (var nums [1 2 3])
+  (var nums:Vector<i64> ![1 2 3])
   (for-each! nums (fn [n:i64] (set! n (* n 2)) nil))
   (println (show nums)))
 (main)

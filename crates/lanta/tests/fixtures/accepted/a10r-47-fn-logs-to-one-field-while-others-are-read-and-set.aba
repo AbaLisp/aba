@@ -15,7 +15,7 @@
 (contract Game (struct [score:i64 log:Vector<str> name:str]) "A game.")
 (contract main [] nil "Runs.")
 (defn main []
-  (var g (Game :score 0 :log [] :name "g"))
+  (var g (Game :score 0 :log ![] :name "g"))
   (def note! (fn [s:str] (push! (get g :log) (clone s)) nil))
   (put! g :score (+ (get g :score) 5))
   (note! "five")

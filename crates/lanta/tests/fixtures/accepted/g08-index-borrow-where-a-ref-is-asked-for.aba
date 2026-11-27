@@ -15,7 +15,7 @@
 #       println!("{} {} {}", get_or(&v, 7, &other), last(&v), x);
 #   }
 
-(contract get-or [Vector<str> usize str] Ref<str> "Item i, or the other text.")
+(contract get-or [^a Vector<str> usize ^a str] Ref<^a str> "Item i, or the other text.")
 (defn get-or [v i other] (if (< i (len v)) (get v i) other))
 (contract last [Vector<str>] Ref<str> "The last item.")
 (defn last [v]
@@ -23,7 +23,7 @@
   (get v (- n 1)))
 (contract main [] nil "Runs.")
 (defn main []
-  (def v ["a" "b"])
+  (def v !["a" "b"])
   (def other "other")
   (def x:Ref<str> (get v 1))
   (println (get-or v 7 other))

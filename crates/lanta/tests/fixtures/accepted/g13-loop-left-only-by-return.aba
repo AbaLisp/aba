@@ -16,4 +16,4 @@
   (loop
     (when (== (match (get v i) (Some x) x None n) n) (return i))
     (set! i (+ i 1))))
-(println (show (index-of [4 5 6] 5)))
+(println (show (index-of ![4 5 6] 5)))

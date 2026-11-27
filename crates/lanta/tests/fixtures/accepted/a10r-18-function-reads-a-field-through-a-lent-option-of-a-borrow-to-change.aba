@@ -20,7 +20,7 @@
 (defn beats [best q] (match best (Some b) (> q (get b :qty)) None true))
 (contract main [] nil "Runs.")
 (defn main []
-  (var v [(Item :name "a" :qty 1) (Item :name "b" :qty 5)])
+  (var v ![(Item :name "a" :qty 1) (Item :name "b" :qty 5)])
   (var best:Option<Ref<mut Item>> None)
   (each! [it v]
     (when (beats best (get it :qty)) (set! best (Some it))))

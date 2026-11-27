@@ -18,10 +18,9 @@ fn printed(file: &Path) -> (bool, String) {
         .stdin(Stdio::null())
         .output()
         .expect("the aba binary runs");
-    (
-        ran.status.success(),
-        String::from_utf8_lossy(&ran.stdout).into_owned(),
-    )
+    let success = ran.status.success();
+    let stream = if success { &ran.stdout } else { &ran.stderr };
+    (success, String::from_utf8_lossy(stream).into_owned())
 }
 
 #[test]

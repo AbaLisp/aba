@@ -5,14 +5,14 @@
 (contract add!<^a ^b> [mut Vector<Two<^a ^b>> Ref<^a str> Ref<^b str>] nil "Adds.")
 (defn add! [v l r] (push! v (Two/Both l r)))
 (contract lefts<^a ^b> [Vector<Two<^a ^b>>] Vector<Ref<^a str>> "The lefts.")
-(defn lefts [v] (var out:Vector<Ref<^a str>> []) (each [t v] (match t (Two/Both l r) (push! out l) (Two/Left l) (push! out l) Two/Neither nil)) out)
+(defn lefts [v] (var out:Vector<Ref<^a str>> ![]) (each [t v] (match t (Two/Both l r) (push! out l) (Two/Left l) (push! out l) Two/Neither nil)) out)
 (contract main [] nil "Runs.")
 (defn main []
   (def a "a")
-  (var keep:Vector<Ref<str>> [])
+  (var keep:Vector<Ref<str>> ![])
   (do
     (def b "b")
-    (var v:Vector<Two> [])
+    (var v:Vector<Two> ![])
     (add! v a b)
     (set! keep (lefts v)))
   (println (show keep)))

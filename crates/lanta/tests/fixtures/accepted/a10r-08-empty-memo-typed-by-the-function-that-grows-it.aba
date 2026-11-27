@@ -24,7 +24,7 @@
   (get memo n))
 (contract main [] nil "Runs.")
 (defn main []
-  (var memo [])
+  (var memo ![])
   (println (show (fib! 10 memo)))
   (println (show (len memo))))
 (main)

@@ -24,7 +24,7 @@
 (defn total [v] (+ (size (get v 0)) (size (get v 1))))
 (contract main [] nil "Runs.")
 (defn main []
-  (def v [(mk "v1") (mk "v22")])
+  (def v ![(mk "v1") (mk "v22")])
   (println (show (total v)))
   (var i 0)
   (while (< i (len v)) (println (show (size (get v i)))) (set! i (+ i 1)))

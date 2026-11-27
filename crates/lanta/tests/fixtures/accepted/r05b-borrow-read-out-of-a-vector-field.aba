@@ -17,6 +17,6 @@
 (contract main [] nil "Runs.")
 (defn main []
   (def a "one")
-  (def l (do (def ix (Index :words [a] :hits 0)) (pick ix)))
+  (def l (do (def ix (Index :words ![a] :hits 0)) (pick ix)))
   (println (show l)))
 (main)

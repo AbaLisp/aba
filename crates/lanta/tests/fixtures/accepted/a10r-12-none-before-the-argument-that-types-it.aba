@@ -8,7 +8,7 @@
 
 (contract both<T> [own Option<T> own Option<T>] Vector<T> "What they hold.")
 (defn both [a b]
-  (var out:Vector<T> [])
+  (var out:Vector<T> ![])
   (match a (Some x) (push! out x) None nil)
   (match b (Some y) (push! out y) None nil)
   out)

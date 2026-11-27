@@ -15,7 +15,7 @@
 (defn add! [v] (push! v "z"))
 (contract main [] nil "Runs.")
 (defn main []
-  (var v ["a"])
+  (var v !["a"])
   (match (first v) (Some x) (add! v) None nil)
   (println (show v)))
 (main)

@@ -27,7 +27,7 @@
   (println (get one :name)))
 (contract main [] nil "Runs.")
 (defn main []
-  (def p (Pool :free [(Res :name "f")] :one (Res :name "one")))
+  (def p (Pool :free ![(Res :name "f")] :one (Res :name "one")))
   (report p)
   (println "end"))
 (main)

@@ -12,8 +12,8 @@
 
 (contract main [] nil "Runs.")
 (defn main []
-  (def flags [true false])
-  (def nums:Vector<usize> [3 2 5])
+  (def flags ![true false])
+  (def nums:Vector<usize> ![3 2 5])
   (if (get flags 0) (println "yes") (println "no"))
   (println (show (+ (get nums 0) (get nums 1))))
   (println (show (* 2 (get nums 1))))

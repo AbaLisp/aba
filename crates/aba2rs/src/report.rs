@@ -251,7 +251,7 @@ pub fn is_about_borrows(refusal: &Refusal) -> bool {
         "E0515", "E0507", "E0508", "E0509", "E0373", "E0521", "E0621", "E0106", "E0310", "E0311",
         "E0525",
     ];
-    if is_no_clone(refusal) || is_main_local_named(refusal) {
+    if is_no_clone(refusal) || is_main_local_named(refusal) || moves_text_slice(refusal) {
         return true;
     }
     match refusal.code.as_deref() {
@@ -264,6 +264,24 @@ pub fn is_about_borrows(refusal: &Refusal) -> bool {
                 || refusal.message.contains("not general enough")
         }
     }
+}
+
+fn type_mismatch(refusal: &Refusal) -> Option<(&str, &str)> {
+    if refusal.code.as_deref() != Some("E0308") {
+        return None;
+    }
+    expected_and_found(&refusal.primary.as_ref()?.label)
+}
+
+/// Moving out of a shared text view tries to use the unsized `str` as
+/// a value, where Aba's owned text is a `String`.
+fn moves_text_slice(refusal: &Refusal) -> bool {
+    matches!(
+        type_mismatch(refusal),
+        Some(("String", "str") | ("str", "String"))
+    ) || (refusal.code.as_deref() == Some("E0277")
+        && refusal.message
+            == "the size for values of type `str` cannot be known at compilation time")
 }
 
 /// Whether what rustc names is a part of a value, as `p.x` or `v[0]`, and
@@ -336,7 +354,12 @@ fn words_for(refusal: &Refusal, emitted: &Emitted) -> Words {
             help: "move it, or lend it".to_string(),
         };
     }
-    match refusal.code.as_deref() {
+    let code = match type_mismatch(refusal) {
+        Some(("&mut String", "&mut str")) => Some("E0596"),
+        _ if moves_text_slice(refusal) => Some("E0507"),
+        _ => refusal.code.as_deref(),
+    };
+    match code {
         Some("E0382") => Words {
             code: Code::UseAfterMove,
             headline: format!("`{name}` was moved"),

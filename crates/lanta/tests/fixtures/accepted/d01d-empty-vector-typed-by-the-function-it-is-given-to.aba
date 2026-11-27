@@ -16,10 +16,10 @@
 (defn total [v] (var t 0) (each [x v] (set! t (+ t x))) t)
 (contract main [] nil "Runs.")
 (defn main []
-  (def v [])
+  (def v ![])
   (println (show (total v)))
-  (var a [])
-  (var b [])
+  (var a ![])
+  (var b ![])
   (push! a 1)
   (set! b a)
   (println (show b)))

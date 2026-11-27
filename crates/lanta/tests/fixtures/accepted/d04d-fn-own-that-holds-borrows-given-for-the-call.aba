@@ -10,6 +10,6 @@
 (contract main [] nil "Runs.")
 (defn main []
   (def a "a")
-  (var words:Vector<Ref<str>> [a a])
+  (var words:Vector<Ref<str>> ![a a])
   (println (show (run (fn own [] (pop! words) (len words))))))
 (main)

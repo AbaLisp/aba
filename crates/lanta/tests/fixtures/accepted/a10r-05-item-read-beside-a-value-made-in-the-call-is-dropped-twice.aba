@@ -31,7 +31,7 @@
   (def h (H :n (mk "held") :k 1))
   (def n (+ (size (get h :n)) (size (mk "t"))))
   (println (show n))
-  (def v [(mk "v1") (mk "v22")])
+  (def v ![(mk "v1") (mk "v22")])
   (println (show (longer (get v 0) (mk "tmp"))))
   (println (show (longer (mk "tmp2") (get v 1))))
   (println "end"))

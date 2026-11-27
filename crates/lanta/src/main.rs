@@ -9,8 +9,8 @@ use lanta::repl;
 use lanta::session::{Outcome, Session, with_big_stack};
 
 const USAGE: &str = "usage: aba [--eval FORMS]\n       aba FILE [ARGS...]\n       \
-                     aba check FILE\n       aba run FILE [ARGS...]\n       \
-                     aba build FILE\n       aba test FILE\n       \
+                     aba check [--offline] FILE\n       aba run [--offline] FILE [ARGS...]\n       \
+                     aba build [--offline] FILE\n       aba deps update [--offline] FILE\n       aba test FILE\n       \
                      aba emit [--lib] FILE";
 
 const FAILED: u8 = 1;
@@ -51,7 +51,10 @@ fn run() -> ExitCode {
             return ExitCode::from(BAD_USAGE);
         }
     };
-    match (first.to_str(), rest.as_slice()) {
+    let offline = matches!(first.to_str(), Some("check" | "build" | "run"))
+        && rest.first().is_some_and(|arg| arg == "--offline");
+    let command_arguments = if offline { &rest[1..] } else { &rest };
+    match (first.to_str(), command_arguments) {
         (Some("emit"), [file]) => {
             let file = std::path::PathBuf::from(file);
             with_big_stack(move || emit(&file, false))
@@ -62,11 +65,11 @@ fn run() -> ExitCode {
         }
         (Some("check"), [file]) => {
             let file = std::path::PathBuf::from(file);
-            with_big_stack(move || compile(&file, aba2rs::Make::Check, Vec::new()))
+            with_big_stack(move || compile(&file, aba2rs::Make::Check, Vec::new(), offline))
         }
         (Some("build"), [file]) => {
             let file = std::path::PathBuf::from(file);
-            with_big_stack(move || build(&file))
+            with_big_stack(move || build(&file, offline))
         }
         (Some("test"), [file]) => {
             let file = std::path::PathBuf::from(file);
@@ -75,7 +78,7 @@ fn run() -> ExitCode {
         (Some("run"), [file, arguments @ ..]) => {
             let file = std::path::PathBuf::from(file);
             let arguments = arguments.to_vec();
-            with_big_stack(move || compile(&file, aba2rs::Make::Program, arguments))
+            with_big_stack(move || compile(&file, aba2rs::Make::Program, arguments, offline))
         }
         (Some("--eval"), [source]) => {
             let source = source.clone();
@@ -93,10 +96,22 @@ fn run() -> ExitCode {
                 }
             })
         }
+        (Some("deps"), [update, file]) if update == "update" => {
+            let file = std::path::PathBuf::from(file);
+            with_big_stack(move || update_dependencies(&file, false))
+        }
+        (Some("deps"), [update, option, file]) if update == "update" && option == "--offline" => {
+            let file = std::path::PathBuf::from(file);
+            with_big_stack(move || update_dependencies(&file, true))
+        }
+        (Some("check" | "build" | "run" | "emit" | "test" | "deps"), _) => {
+            eprintln!("{USAGE}");
+            ExitCode::from(BAD_USAGE)
+        }
         // `aba FILE` is `aba run FILE`.
         _ if !first.as_encoded_bytes().starts_with(b"-") => {
             let file = std::path::PathBuf::from(first);
-            with_big_stack(move || compile(&file, aba2rs::Make::Program, rest))
+            with_big_stack(move || compile(&file, aba2rs::Make::Program, rest, false))
         }
         _ => {
             eprintln!("{USAGE}");
@@ -138,9 +153,13 @@ struct WorkFolder {
 
 impl WorkFolder {
     fn new() -> std::io::Result<WorkFolder> {
-        let name = format!("aba-{}", std::process::id());
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let name = format!("aba-{}-{now}", std::process::id());
         let path = std::env::temp_dir().join(name);
-        std::fs::create_dir_all(&path)?;
+        std::fs::create_dir(&path)?;
         Ok(WorkFolder { path })
     }
 }
@@ -153,7 +172,12 @@ impl Drop for WorkFolder {
     }
 }
 
-fn compile(file: &std::path::Path, make: aba2rs::Make, arguments: Vec<String>) -> ExitCode {
+fn compile(
+    file: &std::path::Path,
+    make: aba2rs::Make,
+    arguments: Vec<String>,
+    offline: bool,
+) -> ExitCode {
     let folder = match WorkFolder::new() {
         Ok(folder) => folder,
         Err(error) => {
@@ -163,11 +187,18 @@ fn compile(file: &std::path::Path, make: aba2rs::Make, arguments: Vec<String>) -
     };
     let mut session = Session::new();
     let mut failures: Vec<lanta::session::Event> = Vec::new();
-    let (outcome, program, places) = session.compile_file(file, &folder.path, make, &mut |event| {
+    session.set_offline(offline);
+    let mut record_failure = |event| {
         if matches!(event, lanta::session::Event::Failure(_)) {
             failures.push(event);
         }
-    });
+    };
+    let (outcome, program, places) = match make {
+        aba2rs::Make::Check => session.compile_file(file, &folder.path, make, &mut record_failure),
+        aba2rs::Make::Program => {
+            session.compile_source_run(file, &folder.path, &mut record_failure)
+        }
+    };
     for failure in &failures {
         eprintln!("{}", session.render(failure, repl::output_colour()));
     }
@@ -177,10 +208,10 @@ fn compile(file: &std::path::Path, make: aba2rs::Make, arguments: Vec<String>) -
     let Some(program) = program else {
         return ExitCode::SUCCESS;
     };
-    run_program(&session, file, &program, &arguments, &places)
+    run_program(&session, file, &program, &arguments, &places, &folder.path)
 }
 
-fn build(file: &std::path::Path) -> ExitCode {
+fn build(file: &std::path::Path, offline: bool) -> ExitCode {
     let folder = match WorkFolder::new() {
         Ok(folder) => folder,
         Err(error) => {
@@ -189,6 +220,7 @@ fn build(file: &std::path::Path) -> ExitCode {
         }
     };
     let mut session = Session::new();
+    session.set_offline(offline);
     let mut failures: Vec<lanta::session::Event> = Vec::new();
     let (outcome, program, _) =
         session.compile_file(file, &folder.path, aba2rs::Make::Program, &mut |event| {
@@ -202,11 +234,52 @@ fn build(file: &std::path::Path) -> ExitCode {
     let (Outcome::Ran, Some(program)) = (outcome, program) else {
         return ExitCode::from(FAILED);
     };
-    let built = file.with_extension("");
+    let built = file.with_extension(std::env::consts::EXE_EXTENSION);
+    if built == file {
+        eprintln!("error: the executable would overwrite `{}`", file.display());
+        return ExitCode::from(FAILED);
+    }
     match std::fs::copy(&program, &built) {
         Ok(_) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("error: cannot write `{}`: {error}", built.display());
+            ExitCode::from(FAILED)
+        }
+    }
+}
+
+fn update_dependencies(file: &std::path::Path, offline: bool) -> ExitCode {
+    let result = (|| {
+        let folder = WorkFolder::new()?;
+        let saved = lanta::dependencies::saved_lock(file);
+        if !saved.try_exists()? {
+            return Err(std::io::Error::other(format!(
+                "no saved lockfile at `{}`",
+                saved.display()
+            )));
+        }
+        let mut session = Session::new();
+        let mut failures = Vec::new();
+        let emitted = session.emit_file(file, &mut |event| {
+            if matches!(event, lanta::session::Event::Failure(_)) {
+                failures.push(event);
+            }
+        });
+        for failure in &failures {
+            eprintln!("{}", session.render(failure, repl::output_colour()));
+        }
+        let Some(emitted) = emitted else {
+            return Ok(ExitCode::from(FAILED));
+        };
+        let rustc =
+            aba2rs::Rustc::find().ok_or_else(|| std::io::Error::other("rustc was not found"))?;
+        rustc.update_dependencies(&emitted, &folder.path, &saved, offline)?;
+        Ok(ExitCode::SUCCESS)
+    })();
+    match result {
+        Ok(code) => code,
+        Err(error) => {
+            eprintln!("error: cannot update dependencies: {error}");
             ExitCode::from(FAILED)
         }
     }
@@ -315,10 +388,17 @@ fn run_program(
     program: &std::path::Path,
     arguments: &[String],
     places: &lanta::session::Places,
+    work_folder: &std::path::Path,
 ) -> ExitCode {
     use std::io::{Read, Write};
     let mut command = std::process::Command::new(program);
     name_program(&mut command, file);
+    command
+        .env(
+            "ABA_RESOLVED_LOCK",
+            lanta::dependencies::resolved_lock(work_folder),
+        )
+        .env("ABA_SOURCE_LOCK", lanta::dependencies::saved_lock(file));
     let started = command
         .args(arguments)
         .env("ABA_RECORDS", "panic")

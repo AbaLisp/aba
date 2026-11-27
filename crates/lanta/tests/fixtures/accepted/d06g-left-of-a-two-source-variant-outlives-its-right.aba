@@ -7,7 +7,7 @@
 (contract main [] nil "Runs.")
 (defn main []
   (def a "a")
-  (var out:Vector<Ref<str>> [])
+  (var out:Vector<Ref<str>> ![])
   (do (def b "b") (push! out (left (Two/Both a b))))
   (println (show out)))
 (main)

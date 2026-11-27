@@ -112,6 +112,7 @@ pub fn lower(form: &Form) -> Result<Expr, Diagnostic> {
         FormKind::Char(c) => expr(ExprKind::Char(*c), span),
         FormKind::Str(text) => expr(ExprKind::Str(text.clone()), span),
         FormKind::Vector(items) => expr(ExprKind::Vector(lower_all(items)?), span),
+        FormKind::GrowableVector(items) => expr(ExprKind::GrowableVector(lower_all(items)?), span),
         FormKind::Keyword(name) => expr(ExprKind::Keyword(name.clone()), span),
         FormKind::Table(_) => return Err(not_yet(span, "`{ }`")),
         FormKind::Quote(_) | FormKind::Unquote(_) | FormKind::Splice(_) => {
@@ -303,11 +304,16 @@ fn extern_expr(items: &[Form], span: Span) -> Result<ExternExpr, Diagnostic> {
         _ => return Err(not_yet(span, "this annotation")),
     }
     let mut texts = Vec::with_capacity(rest.len());
+    let mut named_dependency = false;
     let mut size = None;
     let mut items = rest.iter();
     while let Some(item) = items.next() {
         match &item.kind {
             FormKind::Str(text) => texts.push(text.clone()),
+            FormKind::Symbol(name) if texts.as_slice() == ["Rust"] => {
+                texts.push(name.clone());
+                named_dependency = true;
+            }
             FormKind::Keyword(option) if option == "blocking" => blocking = true,
             FormKind::Keyword(option) if option == "variadic" => {
                 let count = items.next().and_then(|n| match n.kind {
@@ -359,6 +365,7 @@ fn extern_expr(items: &[Form], span: Span) -> Result<ExternExpr, Diagnostic> {
     Ok(ExternExpr {
         abi: abi.clone(),
         args: args.to_vec(),
+        named_dependency,
         blocking,
         variadic,
         size,
@@ -415,6 +422,11 @@ fn lower_list(items: &[Form], span: Span) -> Result<Expr, Diagnostic> {
             )),
         },
         "do" => Ok(expr(ExprKind::Do(body(args)?), span)),
+        "tuple" => Ok(if args.is_empty() {
+            expr(ExprKind::Nil, span)
+        } else {
+            expr(ExprKind::Tuple(lower_all(args)?), span)
+        }),
         "if" => match args {
             [cond, then, other] => Ok(expr(
                 ExprKind::If(
@@ -424,9 +436,20 @@ fn lower_list(items: &[Form], span: Span) -> Result<Expr, Diagnostic> {
                 ),
                 span,
             )),
+            [cond, action] => Ok(expr(
+                ExprKind::If(
+                    Box::new(lower(cond)?),
+                    Box::new(expr(
+                        ExprKind::Do(vec![lower(action)?, expr(ExprKind::Nil, span)]),
+                        span,
+                    )),
+                    Box::new(expr(ExprKind::Nil, span)),
+                ),
+                span,
+            )),
             _ => Err(bad_form(
                 span,
-                "`if` needs a condition and two branches",
+                "`if` needs a condition and one or two branches",
                 "(if (< a b) a b)",
             )),
         },
@@ -668,6 +691,9 @@ fn pattern(form: &Form) -> Result<Pattern, Diagnostic> {
                 },
                 rest,
             )) => match head.as_str() {
+                "tuple" => Ok(Pattern::Tuple(
+                    rest.iter().map(part).collect::<Result<_, _>>()?,
+                )),
                 "Some" => Ok(Pattern::Some(inner(rest)?)),
                 "Ok" => Ok(Pattern::Ok(inner(rest)?)),
                 "Err" => Ok(Pattern::Err(inner(rest)?)),
@@ -864,6 +890,12 @@ fn lower_contract(args: &[Form], span: Span) -> Result<Expr, Diagnostic> {
                     ..
                 },
             ] if head == "handle" => (ContractKind::Handle, rest),
+            [
+                Form {
+                    kind: FormKind::Symbol(head),
+                    ..
+                },
+            ] if head == "rust-type" => (ContractKind::RustType, rest),
             [
                 Form {
                     kind: FormKind::Symbol(head),
@@ -1087,7 +1119,11 @@ fn enum_cases(items: &[Form], at: Span) -> Result<Vec<EnumCase>, Diagnostic> {
                 span: item.span,
             }),
             FormKind::Int(n) => match cases.last_mut() {
-                Some(case) if case.number.is_none() => case.number = Some(*n),
+                Some(case) if case.number.is_none() => {
+                    let number = i64::try_from(*n)
+                        .map_err(|_| bad_form(item.span, "an enum number must fit an i64", help))?;
+                    case.number = Some(number);
+                }
                 _ => return Err(bad_form(item.span, "a number with no name before it", help)),
             },
             _ => return Err(bad_form(item.span, "an enum holds names", help)),

@@ -7,14 +7,15 @@ use crate::errors::span::Span;
 pub enum FormKind {
     List(Vec<Form>),
     Vector(Vec<Form>),
+    GrowableVector(Vec<Form>),
     Table(Vec<Form>),
     /// A name, including one with a type, such as `n:i64`.
     Symbol(String),
     /// `:name`, stored without the colon.
     Keyword(String),
-    Int(i64),
-    /// A whole number too big for an `i64` that fits a `u64`.
-    UInt(u64),
+    Int(i128),
+    /// A whole number above i128::MAX.
+    UInt(u128),
     Float(f64),
     Str(String),
     Bool(bool),
@@ -39,9 +40,10 @@ impl Form {
     /// a walk over every form of a large expansion calls this per form.
     fn inner(&self) -> impl Iterator<Item = &Form> {
         let (items, last): (&[Form], Option<&Form>) = match &self.kind {
-            FormKind::List(items) | FormKind::Vector(items) | FormKind::Table(items) => {
-                (items, None)
-            }
+            FormKind::List(items)
+            | FormKind::Vector(items)
+            | FormKind::GrowableVector(items)
+            | FormKind::Table(items) => (items, None),
             FormKind::Quote(inner) | FormKind::Unquote(inner) | FormKind::Splice(inner) => {
                 (&[], Some(inner))
             }

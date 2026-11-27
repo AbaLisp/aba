@@ -11,8 +11,8 @@
 (defn stash! [js w] (push! js (Job :name "m" :run (fn [] (len w)))))
 (contract main [] nil "Runs.")
 (defn main []
-  (def n [1 2 3])
-  (var js:Vector<Job> [])
+  (def n:Vector<i64> ![1 2 3])
+  (var js:Vector<Job> ![])
   (stash! js n)
   (match (get js 0) (Some j) (println (show (run-job j))) None nil))
 (main)

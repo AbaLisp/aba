@@ -20,6 +20,6 @@
 (contract main [] nil "Runs.")
 (defn main []
   (def src "hello")
-  (def r (do (def ts [(Token :text src :line 1)]) (first-text ts)))
+  (def r (do (def ts ![(Token :text src :line 1)]) (first-text ts)))
   (println (show r)))
 (main)

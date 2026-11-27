@@ -9,16 +9,25 @@ pub struct Span {
     pub source: SourceId,
     pub start: usize,
     pub end: usize,
+    pub expansion: Option<std::num::NonZeroU32>,
 }
 
 impl Span {
     pub fn new(source: SourceId, start: usize, end: usize) -> Span {
-        Span { source, start, end }
+        Span {
+            source,
+            start,
+            end,
+            expansion: None,
+        }
     }
 
     /// The span from the start of `self` to the end of `other`.
     pub fn to(self, other: Span) -> Span {
-        Span::new(self.source, self.start, other.end)
+        Span {
+            end: other.end,
+            ..self
+        }
     }
 }
 

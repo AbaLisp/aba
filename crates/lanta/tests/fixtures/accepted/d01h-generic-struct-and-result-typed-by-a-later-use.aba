@@ -17,7 +17,7 @@
 (defn add! [s x] (push! (get s :items) x))
 (contract main [] nil "Runs.")
 (defn main []
-  (var s (Stack :items []))
+  (var s (Stack :items ![]))
   (add! s "a")
   (println (show (len (get s :items))))
   (var r (Ok 1))

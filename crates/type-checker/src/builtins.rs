@@ -15,7 +15,19 @@ use aba_core::trees::resolved::{
 use aba_core::types::Type;
 
 /// The built-in functions, each with the doc `(doc name)` prints.
-pub const BUILTINS: [(&str, &str); 33] = [
+pub const BUILTINS: [(&str, &str); 36] = [
+    (
+        "at",
+        "Read an array or vector element. The index is checked and a non-copy element is borrowed.",
+    ),
+    (
+        "wrapping-add",
+        "Add two integers of the same type, wrapping on overflow.",
+    ),
+    (
+        "gen-lock?",
+        "Saves the resolved dependency lockfile when given true during a source run. Returns whether it saved the file.",
+    ),
     (
         "+",
         concat!(
@@ -1058,7 +1070,15 @@ pub const FORMS: [(&str, &str); 24] = [
 
 /// The types, each with the doc `(doc name)` prints. `Vector<i64>` gives the
 /// doc of `Vector`.
-pub const TYPES: [(&str, &str); 27] = [
+pub const TYPES: [(&str, &str); 29] = [
+    (
+        "String",
+        "Owned growable UTF-8 text. Use aba/utf8 to make, read and append to a string.",
+    ),
+    (
+        "Tuple",
+        "A fixed sequence of possibly different types. (tuple 1 true) constructs Tuple<i32 bool> in a file.",
+    ),
     (
         "i8",
         concat!(
@@ -1860,6 +1880,16 @@ impl Checker {
                 };
                 Ok(typed(ty, call(op, nodes)))
             }
+            "wrapping-add" => {
+                if args.len() != 2 {
+                    return Err(count_error(span, name, "2 arguments"));
+                }
+                let (ty, nodes) = self.same_type(args, scope, Some(&Type::is_integer), expected)?;
+                if !ty.is_integer() {
+                    return Err(wrong(&args[0], "a whole number", &ty));
+                }
+                Ok(typed(ty, call(Op::WrappingAdd, nodes)))
+            }
             "bit-and" | "bit-or" | "bit-xor" | "bit-not" | "shift-left" | "shift-right" => {
                 let (op, takes) = match name {
                     "bit-and" => (Op::BitAnd, None),
@@ -1954,13 +1984,31 @@ impl Checker {
                 let [arg] = args else {
                     return Err(count_error(span, name, "1 argument"));
                 };
-                let sized =
-                    |ty: &Type| ty.item().is_some() || matches!(ty.read(), Type::Str | Type::Bytes);
+                let sized = |ty: &Type| {
+                    ty.item().is_some()
+                        || matches!(ty.read(), Type::Str | Type::String | Type::Bytes)
+                };
                 let (ty, node) = self.read_or_item(arg, scope, &sized)?;
-                if ty.item().is_none() && !matches!(ty.read(), Type::Str | Type::Bytes) {
+                if ty.item().is_none()
+                    && !matches!(ty.read(), Type::Str | Type::String | Type::Bytes)
+                {
                     return Err(wrong(arg, "an `Array`, `Vector`, `str` or `Bytes`", &ty));
                 }
                 Ok(typed(Type::Usize, call(Op::Len, vec![node])))
+            }
+            "at" => {
+                let [target, key] = args else {
+                    return Err(count_error(span, name, "2 arguments"));
+                };
+                let (ty, value) = self.check_read(target, scope)?;
+                let Some(item) = ty.item() else {
+                    return Err(wrong(target, "an array or vector", &ty));
+                };
+                let (_, index) = self.check(key, scope, Some(&Type::Usize), Use::Read)?;
+                Ok(typed(
+                    lent(item.clone()),
+                    NodeKind::Item(Box::new(value), Box::new(index), span),
+                ))
             }
             "get" => {
                 let [target, key] = args else {
@@ -2160,7 +2208,7 @@ impl Checker {
                                 Some(node)
                             }
                             // a text pushed onto a text that is a part
-                            (None, Type::Str) => {
+                            (None, Type::Str | Type::String) => {
                                 let (_, node) = self.check_read(&args[1], scope)?;
                                 let mut held = Vec::new();
                                 let node = self.hold_if_leaving(node, true, span, scope, &mut held);
@@ -2195,12 +2243,20 @@ impl Checker {
                     place = Place::Local(slot);
                     ty = *inner;
                 }
-                if ty == Type::Str && name == "push!" {
+                if self.v1_at(span) && ty == Type::Str && name == "push!" {
+                    return Err(Diagnostic::error(
+                        Code::BadForm,
+                        "cannot append to read-only text",
+                    )
+                    .at(args[0].span)
+                    .help("import aba/utf8 and use own-text to make a String"));
+                }
+                if matches!(ty, Type::Str | Type::String) && name == "push!" {
                     let (found, node) = match early {
                         Some(node) => (node.ty.clone(), node),
                         None => self.check_read(&args[1], scope)?,
                     };
-                    if !matches!(found.read(), Type::Str | Type::Char) {
+                    if !matches!(found.read(), Type::Str | Type::String | Type::Char) {
                         return Err(wrong(&args[1], "a `str` or `char`", &found));
                     }
                     let push = NodeKind::Change {
@@ -2265,6 +2321,13 @@ impl Checker {
                         span,
                     },
                 ))
+            }
+            "gen-lock?" => {
+                let [enabled] = args else {
+                    return Err(count_error(span, name, "1 argument"));
+                };
+                let (_, node) = self.check(enabled, scope, Some(&Type::Bool), Use::Read)?;
+                Ok(typed(Type::Bool, call(Op::GenLock, vec![node])))
             }
             "panic" => {
                 let [message] = args else {

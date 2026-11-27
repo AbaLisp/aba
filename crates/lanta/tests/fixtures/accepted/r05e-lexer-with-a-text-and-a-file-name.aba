@@ -27,10 +27,10 @@
     None None))
 (contract main [] nil "Runs.")
 (defn main []
-  (def ws ["a" "b"])
+  (def ws !["a" "b"])
   (def f "file.txt")
   (var lx (Lexer :src ws :file f :pos 0))
   (loop (match (nxt! lx)
-          (Some s) (println (show [(clone (get s :file)) (show (get s :at)) (clone (get s :text))]))
+          (Some s) (println (show ![(clone (get s :file)) (show (get s :at)) (clone (get s :text))]))
           None (break))))
 (main)

@@ -17,7 +17,7 @@
 (defn cur [w] (get (get w :items) (get w :at)))
 (contract main [] nil "x")
 (defn main []
-  (def w (View :items [(make "tmp")] :at 0))
+  (def w (View :items ![(make "tmp")] :at 0))
   (println "made")
   (println (show (len (get w :items)))))
 (main)

@@ -22,7 +22,7 @@
     None nil))
 (contract main [] nil "Runs.")
 (defn main []
-  (var o (Some [5]))
+  (var o:Option<Vector<i64>> (Some ![5]))
   (trim! o)
   (println (show o))
   (trim! o)

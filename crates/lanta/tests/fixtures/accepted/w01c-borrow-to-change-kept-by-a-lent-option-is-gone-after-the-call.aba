@@ -13,7 +13,7 @@
 (defn aim! [o v] (set! o (Some v)))
 (contract main [] nil "Runs.")
 (defn main []
-  (var second [1 2 3])
+  (var second ![1 2 3])
   (var o:Option<Ref<mut Vector<i64>>> None)
   (aim! o second)
   (match o (Some c) (push! c 4) None nil)

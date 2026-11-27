@@ -5,8 +5,8 @@
 (defn bump-all! [refs] (each! [r refs] (push! r 1)))
 (contract main [] nil "Runs.")
 (defn main []
-  (var rows [[1] [2] [3]])
-  (var kept:Vector<Ref<mut Vector<i64>>> [])
+  (var rows:Vector<Vector<i64>> ![![1] ![2] ![3]])
+  (var kept:Vector<Ref<mut Vector<i64>>> ![])
   (each! [row rows] (push! kept row))
   (bump-all! kept)
   (println (show rows)))

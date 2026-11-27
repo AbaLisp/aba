@@ -24,7 +24,7 @@
 (defn main []
   (def a "aa")
   (def b "bbbb")
-  (var out:Vector<Ref<str>> [a b])
+  (var out:Vector<Ref<str>> ![a b])
   (def w:Ref<str> (get out 0))
   (push! out w)
   (println (longest out)))

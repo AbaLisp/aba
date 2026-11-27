@@ -14,12 +14,12 @@
 
 (contract cells! [mut Vector<Vector<i64>>] Vector<Ref<mut i64>> "Every cell, to change.")
 (defn cells! [grid]
-  (var all [])
+  (var all ![])
   (each! [row grid] (each! [c row] (push! all c)))
   all)
 (contract main [] nil "Runs.")
 (defn main []
-  (var grid [[1 2] [3]])
+  (var grid:Vector<Vector<i64>> ![![1 2] ![3]])
   (var cs (cells! grid))
   (each! [c cs] (set! c (+ c 1)))
   (println (show grid)))

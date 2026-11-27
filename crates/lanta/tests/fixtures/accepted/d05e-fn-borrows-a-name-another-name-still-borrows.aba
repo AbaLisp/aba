@@ -6,7 +6,7 @@
 (defn keep! [out s] (push! out s))
 (contract main [] nil "Runs.")
 (defn main []
-  (def ws ["a" "bb"])
+  (def ws !["a" "bb"])
   (def r (get ws 0))
   (def f (fn [] (len ws)))
   (println (show r))
