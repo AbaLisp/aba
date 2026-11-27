@@ -1,0 +1,13 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# With `enum Tok<'s> { Word(&'s str), End }`, Rust takes the same: `fn lex<'s>(code: &'s str) -> Vec<Tok<'s>>`.
+
+(contract Tok<^s> (variant (Word Ref<^s str>) End) "A token.")
+(contract lex<^s> [Ref<^s str>] Vector<Tok<^s>> "One word and the end.")
+(defn lex [code] [(Tok/Word code) Tok/End])
+(contract main [] nil "Runs.")
+(defn main []
+  (def code "hi")
+  (def toks (lex code))
+  (println (show toks))
+  (println (show (len toks))))
+(main)

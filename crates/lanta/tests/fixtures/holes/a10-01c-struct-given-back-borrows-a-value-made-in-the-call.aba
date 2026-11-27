@@ -1,0 +1,20 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   struct View<'a> { text: &'a String, n: i64 }
+#   fn view<'a>(s: &'a String) -> View<'a> { View { text: s, n: 1 } }
+#   pub fn main() {
+#       let v = view(&5.to_string());
+#       println!("{}", v.text);
+#   }
+#
+#   rustc: error[E0716]: temporary value dropped while borrowed
+
+(contract main [] nil "Runs.")
+(contract View<^a> (struct [text:Ref<^a str> n:i64]) "A look at a text.")
+(contract view<^a> [Ref<^a str>] View<^a> "Views.")
+(defn view [s] (View :text s :n 1))
+(defn main []
+  (def v (view (show 5)))
+  (println (get v :text)))
+(main)

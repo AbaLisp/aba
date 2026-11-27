@@ -1,0 +1,26 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct Task { pub name: String, pub run: Box<dyn Fn(i64) -> i64> }
+#   pub fn move_all(from: &mut Vec<Task>, to: &mut Vec<Task>) {
+#       loop { match from.pop() { Some(t) => to.push(t), None => break } }
+#   }
+#   pub fn main() {
+#       let mut a = vec![Task { name: String::from("a"), run: Box::new(|x| x * 2) }];
+#       let mut b: Vec<Task> = vec![];
+#       move_all(&mut a, &mut b);
+#       println!("{}", b.len());
+#   }
+
+(contract Op (alias (fn [i64] i64)) "An op.")
+(contract Task (struct [name:str run:Op]) "A task with what it runs.")
+(contract move-all! [mut Vector<Task> mut Vector<Task>] nil "Moves every task over.")
+(defn move-all! [from to]
+  (loop (match (pop! from) (Some t) (push! to t) None (break))))
+(contract main [] nil "Runs.")
+(defn main []
+  (var a [(Task :name "a" :run (fn [x:i64] (* x 2)))])
+  (var b:Vector<Task> [])
+  (move-all! a b)
+  (println (show (len b))))
+(main)

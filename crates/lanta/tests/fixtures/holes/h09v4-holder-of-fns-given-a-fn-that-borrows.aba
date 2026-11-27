@@ -1,0 +1,6 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+(contract F (alias (fn [usize] usize)) "A fn of a number.")
+(contract Button (struct [label:str on-click:F]) "A button.")
+(contract keep! [Ref<mut Vector<F>> str] nil "Stores a fn that borrows s, through a borrow to change.")
+(defn keep! [fs s] (push! fs (fn [x:usize] (+ x (len s)))))
+(println "ran")

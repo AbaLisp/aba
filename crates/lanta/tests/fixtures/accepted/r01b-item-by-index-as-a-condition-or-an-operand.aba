@@ -1,0 +1,23 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   let flags = vec![true, false];
+#   let nums = vec![3, 2, 5];
+#   if flags[0] { println!("yes"); } else { println!("no"); }
+#   println!("{}", nums[0] + nums[1]);
+#   println!("{}", 2 * nums[1]);
+#   println!("{}", nums[1] == 2);
+#   println!("{}", nums[1] < nums[2]);
+#   println!("{}", nums.len() + nums[0] as usize);
+
+(contract main [] nil "Runs.")
+(defn main []
+  (def flags [true false])
+  (def nums:Vector<usize> [3 2 5])
+  (if (get flags 0) (println "yes") (println "no"))
+  (println (show (+ (get nums 0) (get nums 1))))
+  (println (show (* 2 (get nums 1))))
+  (println (show (== (get nums 1) 2)))
+  (println (show (< (get nums 1) (get nums 2))))
+  (println (show (+ (len nums) (get nums 0)))))
+(main)

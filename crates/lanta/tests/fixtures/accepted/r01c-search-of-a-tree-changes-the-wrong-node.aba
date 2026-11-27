@@ -1,0 +1,35 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   #[derive(Debug)]
+#   pub struct Node { pub name: String, pub kids: Vec<Node> }
+#   pub fn find<'a>(n: &'a mut Node, name: &str) -> Option<&'a mut Node> {
+#       if n.name == name { return Some(n); }
+#       for k in n.kids.iter_mut() {
+#           match find(k, name) { Some(hit) => return Some(hit), None => {} }
+#       }
+#       None
+#   }
+#   pub fn main() {
+#       let mut root = Node { name: String::from("root"), kids: vec![
+#           Node { name: String::from("a"), kids: vec![Node { name: String::from("b"), kids: vec![] }] },
+#       ] };
+#       match find(&mut root, "b") { Some(n) => n.name = String::from("B"), None => {} }
+#       println!("{:?}", root);
+#   }
+
+(contract Node (struct [name:str kids:Vector<Node>]) "A tree of names.")
+(contract find! [mut Node str] Option<Ref<mut Node>> "The node with that name, to change.")
+(defn find! [n name]
+  (when (== (get n :name) name) (return (Some n)))
+  (each! [k (get n :kids)]
+    (match (find! k name)
+      (Some hit) (return (Some hit))
+      None nil))
+  None)
+(contract main [] nil "Runs.")
+(defn main []
+  (var root (Node :name "root" :kids [(Node :name "a" :kids [(Node :name "b" :kids [])])]))
+  (match (find! root "b") (Some n) (put! n :name "B") None nil)
+  (println (show root)))
+(main)

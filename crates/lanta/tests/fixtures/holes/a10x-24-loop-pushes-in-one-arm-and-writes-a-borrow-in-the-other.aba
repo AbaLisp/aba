@@ -1,0 +1,11 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: a later round writes `*r` after `v.push(3)`.
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var v [1 2])
+  (def r:Ref<mut i64> (get v 0))
+  (var k 0)
+  (loop (match (== k 0) true (push! v 3) false (set! r 5)) (set! k (+ k 1)) (when (> k 2) (break)))
+  (println (show v)))
+(main)

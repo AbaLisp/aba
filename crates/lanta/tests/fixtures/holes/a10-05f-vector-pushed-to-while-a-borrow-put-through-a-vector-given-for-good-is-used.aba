@@ -1,0 +1,28 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   fn fill<'a>(kept: Vec<&mut Vec<&'a Vec<i64>>>, s: &'a Vec<i64>) { let mut all = kept; for o in all.iter_mut() { o.push(s); } }
+#   pub fn main() {
+#       let mut outs: Vec<Vec<&Vec<i64>>> = vec![vec![]];
+#       let mut t = vec![1];
+#       let mut kept: Vec<&mut Vec<&Vec<i64>>> = vec![];
+#       for o in outs.iter_mut() { kept.push(o); }
+#       fill(kept, &t);
+#       t.push(2);
+#       println!("{:?}", outs);
+#   }
+#
+#   rustc: error[E0502]: cannot borrow `t` as mutable because it is also borrowed as immutable
+
+(contract main [] nil "Runs.")
+(contract fill<^a> [own Vector<Ref<mut Vector<Ref<^a Vector<i64>>>>> Ref<^a Vector<i64>>] nil "Pushes s to each.")
+(defn fill [kept s] (var all kept) (each! [o all] (push! o s)))
+(defn main []
+  (var outs:Vector<Vector<Ref<Vector<i64>>>> [[]])
+  (var t [1])
+  (var kept:Vector<Ref<mut Vector<Ref<Vector<i64>>>>> [])
+  (each! [o outs] (push! kept o))
+  (fill kept t)
+  (push! t 2)
+  (println (show outs)))
+(main)

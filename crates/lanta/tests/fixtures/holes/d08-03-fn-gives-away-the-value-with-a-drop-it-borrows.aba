@@ -1,0 +1,14 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# With a `Noisy` that has `impl Drop`, Rust refuses the same for a closure called more than once: it cannot move `n` out.
+
+(contract Noisy (struct [name:str]) "Says when it is dropped.")
+(impl Drop Noisy (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(contract eat [own Noisy] nil "Takes a Noisy.")
+(defn eat [n] nil)
+(contract Len (alias (fn [] i64)) "A fn that gives a length.")
+(contract main [] nil "Runs.")
+(defn main []
+  (def n (Noisy :name "n"))
+  (def f (fn [] (eat n) 0))
+  (println (show (f))))
+(main)

@@ -1,0 +1,16 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Moved from accepted/ on 2026-11-20: rustc refuses this as Aba writes it: a
+# fn cannot give back a borrow of what it owns. The label was wrong.
+# Rust takes the same with a named closure type: the borrow `pick()` gives ends before `pick` does.
+
+(contract size [Ref<str>] usize "How long.")
+(defn size [s] (len s))
+(contract Pick (alias (fn [] Ref<str>)) "A fn that lends a text.")
+(contract Tok (struct [text:str n:i64]) "A token.")
+(contract maker [] Pick "A fn that lends what it owns.")
+(defn maker [] (def mine "owned") (fn [] mine))
+(contract main [] nil "Runs.")
+(defn main []
+  (def pick (maker))
+  (println (pick)))
+(main)

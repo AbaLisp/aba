@@ -1,0 +1,17 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `let f = |o: &mut Vec<&str>| o.push(r);` with `r = &word`, then
+# `f(&mut out)`, and `word` does not live as long as `out`.
+
+(contract keep!<^a> [mut Vector<Ref<^a str>> Ref<^a str>] nil "Keeps the borrow.")
+(defn keep! [out s] (push! out s))
+(contract Keeper! (alias (fn [mut Vector<Ref<str>>] nil)) "A fn that puts a borrow into what it is lent.")
+(contract main [] nil "Runs.")
+(defn main []
+  (var out:Vector<Ref<str>> [])
+  (do (def word "inner")
+      (def r:Ref<str> word)
+      (def f!:Keeper! (fn [o] (push! o r)))
+      (f! out)
+      (println word))
+  (println (show out)))
+(main)

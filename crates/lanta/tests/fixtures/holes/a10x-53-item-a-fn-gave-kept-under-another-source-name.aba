@@ -1,0 +1,12 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: a `&'a str` goes into a `Vec<&'b str>`.
+
+(contract fill!<^a ^b> [own (fn [i64] Ref<^a str>) mut Vector<Ref<^b str>>] nil "Puts one in.")
+(defn fill! [f out] (push! out (f 0)))
+(contract main [] nil "Runs.")
+(defn main []
+  (def names ["a"])
+  (var out:Vector<Ref<str>> [])
+  (fill! (fn [i:i64] (def s:Ref<str> (get names i)) s) out)
+  (println (show out)))
+(main)

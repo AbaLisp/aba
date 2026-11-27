@@ -1,0 +1,24 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   struct N { name: String }
+#   impl Drop for N { fn drop(&mut self) { println!("drop {}", self.name); } }
+#   struct H { n: N, k: i64 }
+#   fn k_of(h: &H) -> i64 { h.k }
+#   fn main() {
+#       let v = vec![H { n: N { name: String::from("in") }, k: 4 }];
+#       println!("{}", k_of(&v[0]));
+#       println!("end");
+#   }
+
+(contract N (struct [name:str]) "Says when it is dropped.")
+(impl Drop N (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(contract H (struct [n:N k:i64]) "Holds one.")
+(contract k-of [H] i64 "Its k.")
+(defn k-of [h] (get h :k))
+(contract main [] nil "Runs.")
+(defn main []
+  (def v [(H :n (N :name "in") :k 4)])
+  (println (show (k-of (get v 0))))
+  (println "end"))
+(main)

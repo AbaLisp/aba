@@ -1,0 +1,13 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# With `enum Two<'a, 'b> { Both(&'a str, &'b str), Left(&'a str), Neither }`, Rust refuses the same: `b` does not live long enough.
+
+(contract Two<^a ^b> (variant (Both Ref<^a str> Ref<^b str>) (Left Ref<^a str>) Neither) "Two borrows.")
+(contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
+
+(contract main [] nil "Runs.")
+(defn main []
+  (def a "a")
+  (var v [(Two/Left a)])
+  (do (def b "b") (each! [t v] (set! t (Two/Both a b))))
+  (println (show v)))
+(main)

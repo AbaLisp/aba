@@ -1,0 +1,16 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Moved from holes/ on 2026-11-20: rustc takes this as Aba writes it. The fn
+# takes what it captures, which nothing names again, as a Rust closure made with `move`
+# does, and drops it when the fn goes. The label was wrong.
+# With a `Noisy` that has `impl Drop`, Rust refuses the same: the closure borrows `n`, and is not `'static`.
+
+(contract Noisy (struct [name:str]) "Says when it is dropped.")
+(impl Drop Noisy (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(contract eat [own Noisy] nil "Takes a Noisy.")
+(defn eat [n] nil)
+(contract Len (alias (fn [] i64)) "A fn that gives a length.")
+(contract main [] nil "Runs.")
+(defn main []
+  (def n (Noisy :name "n"))
+  (weave (fn [] (println (get n :name)) nil)))
+(main)

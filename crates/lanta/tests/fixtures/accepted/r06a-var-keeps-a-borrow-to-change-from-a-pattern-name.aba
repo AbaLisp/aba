@@ -1,0 +1,31 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   #[derive(Debug)]
+#   pub struct Item { pub name: String, pub qty: i64 }
+#   #[derive(Debug)]
+#   pub enum Shelf { Bare, Holding(Item, i64) }
+#   pub fn pick(s: &mut Shelf) -> Option<&mut Item> {
+#       let mut found: Option<&mut Item> = None;
+#       match s { Shelf::Bare => {}, Shelf::Holding(it, _) => found = Some(it) }
+#       found
+#   }
+#   pub fn main() {
+#       let mut s = Shelf::Holding(Item { name: String::from("a"), qty: 1 }, 0);
+#       match pick(&mut s) { Some(it) => it.qty = 5, None => {} }
+#       println!("{:?}", s);
+#   }
+
+(contract Item (struct [name:str qty:i64]) "An item.")
+(contract Shelf (variant Bare (Holding Item i64)) "A shelf.")
+(contract pick! [mut Shelf] Option<Ref<mut Item>> "The item, to change.")
+(defn pick! [s]
+  (var found:Option<Ref<mut Item>> None)
+  (match s Shelf/Bare nil (Shelf/Holding it _) (set! found (Some it)))
+  found)
+(contract main [] nil "Runs.")
+(defn main []
+  (var s (Shelf/Holding (Item :name "a" :qty 1) 0))
+  (match (pick! s) (Some it) (put! it :qty 5) None nil)
+  (println (show s)))
+(main)

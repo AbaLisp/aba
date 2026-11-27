@@ -1,0 +1,73 @@
+# aba/value: values whose shape is known only when the program runs, such as
+# ones from Python, JavaScript or JSON. match takes a Value apart; the
+# functions below ask for one shape.
+
+(use aba/def)
+(use aba/flow)
+
+@export @(derive Equal)
+(contract Value (variant
+    Nil
+    (Bool bool)
+    (Int i64)
+    (Float f64)
+    (Str str)
+    (List Vector<Value>)
+    (Fields Vector<str> Vector<Value>))
+  "A value of one of these shapes. Fields holds names and their values.")
+
+@export
+(contract kind [Value] str
+  "Which shape it is: nil, bool, int, float, str, list or fields.")
+(defn kind [d]
+  (match d
+    Value/Nil "nil"
+    (Value/Bool _) "bool"
+    (Value/Int _) "int"
+    (Value/Float _) "float"
+    (Value/Str _) "str"
+    (Value/List _) "list"
+    (Value/Fields _ _) "fields"))
+
+@export
+(contract as-bool [Value] Option<bool>
+  "The bool it holds, if it is one.")
+(defn as-bool [d] (match d (Value/Bool b) (Some b) _ None))
+
+@export
+(contract as-int [Value] Option<i64>
+  "The whole number it holds, if it is one.")
+(defn as-int [d] (match d (Value/Int n) (Some n) _ None))
+
+@export
+(contract as-float [Value] Option<f64>
+  "The number it holds, if it is one; a whole number counts.")
+(defn as-float [d]
+  (match d
+    (Value/Float x) (Some x)
+    (Value/Int n) (Some (unwrap (f64 n)))
+    _ None))
+
+@export
+(contract as-str [Value] Option<Ref<str>>
+  "The text it holds, lent, if it is text.")
+(defn as-str [d] (match d (Value/Str s) (Some s) _ None))
+
+@export
+(contract as-list [Value] Option<Ref<Vector<Value>>>
+  "The items it holds, lent, if it is a list.")
+(defn as-list [d] (match d (Value/List items) (Some items) _ None))
+
+@export
+(contract field [Value str] Option<Ref<Value>>
+  "The value named name, lent, if it holds fields with that name.")
+(defn field [d name]
+  (match d
+    (Value/Fields names items)
+      (do
+        (for [i 0 (len names)]
+          (match (get names i)
+            (Some n) (when (== n name) (return (get items i)))
+            None nil))
+        None)
+    _ None))

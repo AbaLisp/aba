@@ -1,0 +1,14 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `v.push(..)` while `cur` is used after.
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var v [[1] [2]])
+  (var spare [0])
+  (var cur:Ref<mut Vector<i64>> spare)
+  (var k 0)
+  (match (== k 0) true (match (== k 0) true (set! cur (get v 0)) false nil) false nil)
+  (push! v [9])
+  (push! cur 1)
+  (println (show v)))
+(main)

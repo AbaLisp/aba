@@ -1,0 +1,17 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# With `struct Job { name: String, go: Box<dyn Fn() + Send> }`, Rust refuses the same: a closure that borrows `v` is not `'static`.
+
+(contract Go (alias (fn [] nil)) "A fn to weave.")
+(contract Job (struct [name:str go:Go]) "A job.")
+(contract start [own Job] nil "Weaves a job it was given.")
+(defn start [j] (match j (Job :go g) (weave g)) nil)
+(contract start! [mut Vector<Job>] nil "Takes a job out and weaves it.")
+(defn start! [js] (match (pop! js) (Some j) (match j (Job :go g) (weave g)) None nil) nil)
+(contract main [] nil "Runs.")
+(defn main []
+  (var v [1 2])
+  (var js [(Job :name "b" :go (fn [] (println (show (len v))) nil))])
+  (println (show v))
+  (start! js)
+  (push! v 3))
+(main)

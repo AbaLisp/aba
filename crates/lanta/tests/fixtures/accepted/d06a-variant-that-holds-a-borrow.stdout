@@ -1,0 +1,2 @@
+(Ast/Call "f" [(Ast/Name "x") (Ast/Lit 1)])
+["f" "x"]

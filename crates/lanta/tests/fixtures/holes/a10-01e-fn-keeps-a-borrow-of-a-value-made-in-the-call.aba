@@ -1,0 +1,19 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   pub fn main() {
+#       let mut words: Vec<&String> = vec![];
+#       let mut keep = |s| { words.push(s); 1 };
+#       keep(&5.to_string());
+#       println!("{:?}", words);
+#   }
+#
+#   rustc: error[E0716]: temporary value dropped while borrowed
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var words:Vector<Ref<str>> [])
+  (def keep! (fn [s:Ref<str>] (push! words s) 1))
+  (keep! (show 5))
+  (println (show words)))
+(main)

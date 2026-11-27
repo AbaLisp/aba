@@ -1,0 +1,17 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct Graph { pub edges: Vec<Vec<i64>>, pub names: Vec<String> }
+#   pub fn main() {
+#       let mut g = Graph { edges: vec![vec![], vec![]], names: vec![] };
+#       g.edges[0].push(1);
+#       println!("{:?}", g.edges);
+#   }
+
+(contract Graph (struct [edges:Vector<Vector<i64>> names:Vector<str>]) "A graph of indices.")
+(contract main [] nil "Runs.")
+(defn main []
+  (var g (Graph :edges [[] []] :names []))
+  (push! (get (get g :edges) 0) 1)
+  (println (show g)))
+(main)

@@ -1,0 +1,34 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   struct Noisy { name: String }
+#   impl Drop for Noisy { fn drop(&mut self) { println!("drop {}", self.name); } }
+#   fn eat(_n: Noisy) {}
+#   pub fn main() {
+#       let mut seen: Vec<&Noisy> = vec![];
+#       let mut note = |s| { seen.push(s); if let Some(w) = seen.get(0) { println!("first is {}", w.name); } };
+#       let a = Noisy { name: String::from("a") };
+#       note(&a);
+#       eat(a);
+#       println!("a is gone");
+#       let z = Noisy { name: String::from("z") };
+#       note(&z);
+#   }
+#
+#   rustc: error[E0505]: cannot move out of `a` because it is borrowed
+
+(contract main [] nil "Runs.")
+(contract Noisy (struct [name:str]) "Says when it is dropped.")
+(impl Drop Noisy (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(contract eat [own Noisy] nil "Takes a Noisy.")
+(defn eat [n] nil)
+(defn main []
+  (var seen:Vector<Ref<Noisy>> [])
+  (def note! (fn [s:Ref<Noisy>] (push! seen s) (match (get seen 0) (Some w) (do (print "first is ") (println (get w :name))) None nil) nil))
+  (def a (Noisy :name "a"))
+  (note! a)
+  (eat a)
+  (println "a is gone")
+  (def z (Noisy :name "z"))
+  (note! z))
+(main)

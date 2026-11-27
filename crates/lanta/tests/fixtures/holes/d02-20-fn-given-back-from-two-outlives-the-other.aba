@@ -1,0 +1,15 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Aba cannot tell which of two fns with no source name is given back, so the
+# result borrows what both do: `b` does not live long enough.
+
+(contract Op (alias (fn [] i64)) "A fn.")
+(contract Task (struct [name:str run:Op]) "A task.")
+(contract hold [own (fn [] i64) own (fn [] i64)] (fn [] i64) "Gives the first back.")
+(defn hold [f g] f)
+(contract main [] nil "Runs.")
+(defn main []
+  (def a [1])
+  (var out (fn [] 0))
+  (do (def b [2]) (set! out (hold (fn [] (len a)) (fn [] (len b)))) (println (show b)))
+  (println (show (out))))
+(main)

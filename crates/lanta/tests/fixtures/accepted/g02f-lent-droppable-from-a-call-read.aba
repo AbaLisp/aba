@@ -1,0 +1,25 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct Res { pub name: String }
+#   impl Drop for Res { fn drop(&mut self) { println!("{}", self.name); } }
+#   pub fn item(rs: &Vec<Res>, i: usize) -> &Res { &rs[i] }
+#   pub fn size(r: &Res) -> usize { r.name.len() }
+#   pub fn main() {
+#       let rs = vec![Res { name: String::from("p") }];
+#       println!("{}", size(item(&rs, 0)));
+#       println!("end");
+#   }
+
+(contract Res (struct [name:str]) "A resource.")
+(impl Drop Res (defn drop! [r] (println (get r :name)) nil))
+(contract item [Vector<Res> usize] Ref<Res> "Item i, lent.")
+(defn item [rs i] (get rs i))
+(contract size [Res] usize "How long its name is.")
+(defn size [r] (len (get r :name)))
+(contract main [] nil "Runs.")
+(defn main []
+  (def rs [(Res :name "p")])
+  (println (show (size (item rs 0))))
+  (println "end"))
+(main)

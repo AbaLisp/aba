@@ -1,0 +1,9 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: a closure that borrows `v` given back as `impl Fn() -> usize + 'static`.
+
+(contract mk [Vector<i64>] (fn ^static [] usize) "A fn that borrows nothing, wrongly.")
+(defn mk [v] (fn [] (len v)))
+(contract main [] nil "Runs.")
+(defn main []
+  (println "x"))
+(main)

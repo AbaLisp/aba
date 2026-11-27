@@ -1,0 +1,20 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust takes the same, and prints both vectors.
+
+(contract make-vec<^a> [usize own (fn [usize] Ref<^a str>)] Vector<Ref<^a str>> "n items, each from f.")
+(defn make-vec [n f]
+  (var out [])
+  (for [i 0 n] (push! out (f i)))
+  out)
+(contract fill!<^a> [mut Vector<Ref<^a str>> own (fn [usize] Ref<^a str>)] nil "Puts one in.")
+(defn fill! [out f] (push! out (f 0)))
+(contract one<^a> [(fn [usize] Ref<^a str>)] Ref<^a str> "The first, from a fn it is lent.")
+(defn one [f] (f 0))
+(contract main [] nil "Runs.")
+(defn main []
+  (def names ["a" "b"])
+  (def f (fn [i:usize] (def s:Ref<str> (get names i)) s))
+  (def refs:Vector<Ref<str>> (make-vec 2 f))
+  (println (show refs))
+  (println (show names)))
+(main)

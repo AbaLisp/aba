@@ -1,0 +1,8 @@
+drop slot
+put
+has new
+drop i1!
+drop i2!
+cleared
+drop new
+end

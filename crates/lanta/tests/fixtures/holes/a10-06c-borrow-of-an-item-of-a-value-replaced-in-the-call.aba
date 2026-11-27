@@ -1,0 +1,26 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   struct View<'a> { text: &'a String, n: i64 }
+#   struct Shelf<'a> { top: Vec<View<'a>>, n: i64 }
+#   fn first<T>(v: &Vec<T>) -> &T { &v[0] }
+#   pub fn main() {
+#       let s = String::from("s");
+#       let mut sh = Shelf { top: vec![View { text: &s, n: 1 }], n: 0 };
+#       let r = first(&std::mem::replace(&mut sh.top, vec![]));
+#       println!("{}", r.text);
+#   }
+#
+#   rustc: error[E0716]: temporary value dropped while borrowed
+
+(contract main [] nil "Runs.")
+(contract View<^a> (struct [text:Ref<^a str> n:i64]) "A look at a text.")
+(contract Shelf<^a> (struct [top:Vector<View<^a>> n:i64]) "A shelf.")
+(contract first<T> [Vector<T>] Ref<T> "First.")
+(defn first [v] (get v 0))
+(defn main []
+  (def s "s")
+  (var sh (Shelf :top [(View :text s :n 1)] :n 0))
+  (def r (first (replace! sh :top [])))
+  (println (get r :text)))
+(main)

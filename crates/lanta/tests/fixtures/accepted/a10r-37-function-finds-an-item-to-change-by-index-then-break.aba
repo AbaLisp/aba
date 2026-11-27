@@ -1,0 +1,28 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   fn first_long(v: &mut Vec<String>) -> Option<&mut String> {
+#       let mut found: Option<&mut String> = None;
+#       for i in 0..v.len() {
+#           if v[i].len() > 1 { found = Some(&mut v[i]); break; }
+#       }
+#       found
+#   }
+#   fn main() {
+#       let mut v = vec![String::from("a"), String::from("bb")];
+#       if let Some(s) = first_long(&mut v) { s.push_str("!"); }
+#       println!("{:?}", v);
+#   }
+
+(contract first-long! [mut Vector<str>] Option<Ref<mut str>> "The first long one.")
+(defn first-long! [v]
+  (var found:Option<Ref<mut str>> None)
+  (for [i 0 (len v)]
+    (when (> (len (get v i)) 1) (set! found (Some (get v i))) (break)))
+  found)
+(contract main [] nil "Runs.")
+(defn main []
+  (var v ["a" "bb"])
+  (match (first-long! v) (Some s) (push! s "!") None nil)
+  (println (show v)))
+(main)

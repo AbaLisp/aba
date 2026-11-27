@@ -1,0 +1,6 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+(contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
+(contract One<^a> (struct [it:Ref<^a str> other:Ref<^a str>]) "Two borrows, one name.")
+(contract fix!<^a> [mut Vector<One<^a>>] nil "x")
+(defn fix! [v] (each! [p v] (put! p :it (get p :other))))
+(println "ran")

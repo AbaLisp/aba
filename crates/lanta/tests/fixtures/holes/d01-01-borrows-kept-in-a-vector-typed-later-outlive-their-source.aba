@@ -1,0 +1,12 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# `kept` is typed by the push, as a vector of borrows of `names`,
+# which is dropped at the end of its block while `kept` lives on.
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var kept [])
+  (do
+    (def names ["x" "y"])
+    (each [s names] (push! kept s)))
+  (println (show kept)))
+(main)

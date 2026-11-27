@@ -1,0 +1,16 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust takes the same, `match *n > 2 { true => *s = State::Done, false => *n += 1 }`, and prints 3.
+
+(contract State (variant Idle (Run i64) Done) "A state.")
+(contract step! [mut State] nil "One step.")
+(defn step! [s]
+  (match s
+    (State/Run n) (match (> n 2) true (set! s State/Done) false (set! n (+ n 1)))
+    _ nil))
+(contract main [] nil "Runs.")
+(defn main []
+  (var s (State/Run 1))
+  (step! s)
+  (step! s)
+  (println (match s State/Idle "idle" (State/Run n) (show n) State/Done "done")))
+(main)

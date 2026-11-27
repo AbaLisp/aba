@@ -1,0 +1,14 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Moved from holes/ on 2026-11-20: rustc takes this as Aba writes it. The label
+# was wrong.
+# Rust refuses the same when the fn owns what it lends: `f` ends with the call.
+
+(contract size [Ref<str>] usize "How long.")
+(defn size [s] (len s))
+(contract Tok (struct [text:str n:i64]) "A token.")
+(contract call-it [own (fn [] Ref<str>)] Ref<str> "Calls a fn it took, and gives back what that gave.")
+(defn call-it [f] (f))
+(contract main [] nil "Runs.")
+(defn main []
+  (println "x"))
+(main)

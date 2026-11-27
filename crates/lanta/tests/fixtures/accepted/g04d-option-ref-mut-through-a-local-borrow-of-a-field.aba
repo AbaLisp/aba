@@ -1,0 +1,38 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct Item { pub name: String, pub tags: Vec<String> }
+#   pub struct Shop { pub items: Vec<Item>, pub best: Item }
+#   pub fn best_name(s: &mut Shop) -> Option<&mut String> {
+#       let b: &mut Item = &mut s.best;
+#       Some(&mut b.name)
+#   }
+#   pub fn first_item(s: &mut Shop) -> Option<&mut Item> {
+#       let items: &mut Vec<Item> = &mut s.items;
+#       if items.len() > 0 { Some(&mut items[0]) } else { None }
+#   }
+#   pub fn main() {
+#       let mut s = Shop { items: vec![Item { name: String::from("a"), tags: vec![] }],
+#                          best: Item { name: String::from("b"), tags: vec![] } };
+#       if let Some(n) = best_name(&mut s) { n.push('!'); }
+#       if let Some(it) = first_item(&mut s) { it.name.push('?'); }
+#       println!("{} {}", s.best.name, s.items[0].name);
+#   }
+
+(contract Item (struct [name:str tags:Vector<str>]) "A thing.")
+(contract Shop (struct [items:Vector<Item> best:Item]) "A shop.")
+(contract best-name! [mut Shop] Option<Ref<mut str>> "The best item's name, to change.")
+(defn best-name! [s]
+  (def b:Ref<mut Item> (get s :best))
+  (Some (get b :name)))
+(contract first-item! [mut Shop] Option<Ref<mut Item>> "The first item, to change.")
+(defn first-item! [s]
+  (def items:Ref<mut Vector<Item>> (get s :items))
+  (if (> (len items) 0) (Some (get items 0)) None))
+(contract main [] nil "Runs.")
+(defn main []
+  (var s (Shop :items [(Item :name "a" :tags [])] :best (Item :name "b" :tags [])))
+  (match (best-name! s) (Some n) (push! n "!") None nil)
+  (match (first-item! s) (Some it) (push! (get it :name) "?") None nil)
+  (println (show s)))
+(main)

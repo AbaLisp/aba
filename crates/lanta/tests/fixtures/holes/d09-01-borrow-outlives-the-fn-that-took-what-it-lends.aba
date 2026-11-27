@@ -1,0 +1,13 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same with a `move` closure: what it owns ends with it.
+
+(contract Pick (alias (fn [] Ref<str>)) "A fn that lends a text.")
+(contract main [] nil "Runs.")
+(defn main []
+  (def keep "k")
+  (var r:Ref<str> keep)
+  (do (def mine "moved in")
+      (def pick:Pick (fn [] mine))
+      (set! r (pick)))
+  (println r))
+(main)

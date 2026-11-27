@@ -1,0 +1,24 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   fn count(v: &Vec<u64>) -> usize { v.len() }
+#   pub fn main() {
+#       let mut sizes = Vec::new();
+#       sizes.push(1);
+#       println!("{}", count(&sizes));
+#       let mut plain = Vec::new();
+#       plain.push(1);
+#       println!("{:?}", plain);
+#   }
+
+(contract count [Vector<u64>] usize "How many.")
+(defn count [v] (len v))
+(contract main [] nil "Runs.")
+(defn main []
+  (var sizes [])
+  (push! sizes 1)
+  (println (show (count sizes)))
+  (var plain [])
+  (push! plain 1)
+  (println (show plain)))
+(main)

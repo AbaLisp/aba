@@ -1,0 +1,13 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `names` does not live long enough for the `&str`s the closure gave.
+
+(contract make-vec<^a> [usize own (fn [usize] Ref<^a str>)] Vector<Ref<^a str>> "n items, each from f.")
+(defn make-vec [n f]
+  (var out [])
+  (for [i 0 n] (push! out (f i)))
+  out)
+(contract main [] nil "Runs.")
+(defn main []
+  (def refs (do (def names ["a"]) (make-vec 1 (fn [i:usize] (def s:Ref<str> (get names i)) s))))
+  (println (show refs)))
+(main)

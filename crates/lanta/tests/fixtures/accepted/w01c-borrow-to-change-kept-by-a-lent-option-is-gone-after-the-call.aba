@@ -1,0 +1,21 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles and prints [1, 2, 3, 4]:
+#
+#   pub fn aim<'a>(o: &mut Option<&'a mut Vec<i64>>, v: &'a mut Vec<i64>) { *o = Some(v); }
+#   pub fn main() {
+#       let mut second = vec![1, 2, 3];
+#       let mut o: Option<&mut Vec<i64>> = None;
+#       aim(&mut o, &mut second);
+#       match o { Some(c) => c.push(4), None => {} }
+#       println!("{:?}", second);
+#   }
+(contract aim!<^a> [mut Option<Ref<^a mut Vector<i64>>> ^a mut Vector<i64>] nil "Points it at v.")
+(defn aim! [o v] (set! o (Some v)))
+(contract main [] nil "Runs.")
+(defn main []
+  (var second [1 2 3])
+  (var o:Option<Ref<mut Vector<i64>>> None)
+  (aim! o second)
+  (match o (Some c) (push! c 4) None nil)
+  (println (show second)))
+(main)

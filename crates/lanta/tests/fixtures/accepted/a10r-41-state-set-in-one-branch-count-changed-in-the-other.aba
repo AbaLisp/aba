@@ -1,0 +1,31 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   #[derive(Debug)]
+#   enum State { Idle, Run(i64), Done }
+#   fn step(s: &mut State) {
+#       match s {
+#           State::Idle => *s = State::Run(1),
+#           State::Run(n) => { if *n > 2 { *s = State::Done; } else { *n += 1; } }
+#           State::Done => {}
+#       }
+#   }
+#   fn main() {
+#       let mut s = State::Idle;
+#       for _ in 0..5 { step(&mut s); }
+#       println!("{:?}", s);
+#   }
+
+(contract State (variant Idle (Run i64) Done) "A state.")
+(contract step! [mut State] nil "One step.")
+(defn step! [s]
+  (match s
+    State/Idle (set! s (State/Run 1))
+    (State/Run n) (if (> n 2) (set! s State/Done) (set! n (+ n 1)))
+    State/Done nil))
+(contract main [] nil "Runs.")
+(defn main []
+  (var s State/Idle)
+  (for [i 0 5] (step! s))
+  (println (match s State/Idle "idle" (State/Run n) "run" State/Done "done")))
+(main)

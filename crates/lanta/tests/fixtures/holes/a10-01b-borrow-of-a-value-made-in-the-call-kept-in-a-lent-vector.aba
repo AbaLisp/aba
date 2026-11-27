@@ -1,0 +1,20 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   fn keep2<'a>(out: &mut Vec<&'a Vec<i64>>, s: &'a Vec<i64>) { out.push(s) }
+#   pub fn main() {
+#       let mut rows: Vec<&Vec<i64>> = vec![];
+#       keep2(&mut rows, &vec![1, 2, 3]);
+#       println!("{:?}", rows);
+#   }
+#
+#   rustc: error[E0716]: temporary value dropped while borrowed
+
+(contract main [] nil "Runs.")
+(contract keep2!<^a> [mut Vector<Ref<^a Vector<i64>>> Ref<^a Vector<i64>>] nil "Keeps the borrow.")
+(defn keep2! [out s] (push! out s))
+(defn main []
+  (var rows:Vector<Ref<Vector<i64>>> [])
+  (keep2! rows [1 2 3])
+  (println (show rows)))
+(main)

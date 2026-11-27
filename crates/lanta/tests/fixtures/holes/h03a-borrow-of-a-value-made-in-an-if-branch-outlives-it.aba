@@ -1,0 +1,29 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   pub struct Res { pub name: String }
+#   impl Drop for Res { fn drop(&mut self) { println!("  dropped: {}", self.name); } }
+#   pub fn mk(n: &str) -> Vec<Res> { vec![Res { name: n.to_string() }] }
+#   pub fn first(v: &Vec<Res>) -> &Res { &v[0] }
+#   pub fn main() {
+#       let r: &Res = if true { first(&mk("a")) } else { first(&mk("b")) };
+#       // error[E0716]: temporary value dropped while borrowed
+#       println!("after");
+#       println!("{}", r.name);
+#   }
+#
+# Here the vector made in the branch is dropped as the branch ends, and
+# `r` is read after it.
+(contract Res (struct [name:str]) "A resource that says when it is dropped.")
+(impl Drop Res (defn drop! [r] (println "  dropped:") (println (get r :name)) nil))
+(contract mk [own str] Vector<Res> "A vector of one.")
+(defn mk [n] [(Res :name n)])
+(contract first [Vector<Res>] Ref<Res> "Item 0, lent.")
+(defn first [v] (get v 0))
+(contract main [] nil "Runs.")
+(defn main []
+  (def r:Ref<Res> (if true (first (mk "a")) (first (mk "b"))))
+  (println "after")
+  (println (get r :name))
+  (println "end"))
+(main)

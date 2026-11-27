@@ -1,0 +1,12 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `move || { let r = &a; refs.push(r); refs.len() }`.
+
+(contract size [Ref<str>] usize "How long.")
+(defn size [s] (len s))
+(contract main [] nil "Runs.")
+(defn main []
+  (def a "a")
+  (var refs:Vector<Ref<str>> [])
+  (var keep (fn own [] (def r:Ref<str> a) (push! refs r) (len refs)))
+  (println (show (keep))))
+(main)

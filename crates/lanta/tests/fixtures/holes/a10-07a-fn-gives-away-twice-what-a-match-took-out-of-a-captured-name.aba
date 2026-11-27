@@ -1,0 +1,23 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   pub fn main() {
+#       let o = Some(vec![1, 2, 3]);
+#       let mut sink: Vec<Vec<i64>> = vec![];
+#       let mut f = || { match o { Some(v) => sink.push(v), None => {} } };
+#       f();
+#       f();
+#       println!("{:?}", sink);
+#   }
+#
+#   rustc: error[E0382]: use of moved value: `f`
+
+(contract main [] nil "Runs.")
+(defn main []
+  (def o (Some [1 2 3]))
+  (var sink:Vector<Vector<i64>> [])
+  (def f (fn [] (match o (Some v) (push! sink v) None nil) nil))
+  (f)
+  (f)
+  (println (show sink)))
+(main)

@@ -1,0 +1,33 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct Res { pub name: String }
+#   impl Drop for Res { fn drop(&mut self) { println!("{}", self.name); } }
+#   pub struct Pool { pub free: Vec<Res>, pub one: Res }
+#   pub fn report(p: &Pool) {
+#       println!("{}", p.free.len());
+#       println!("{}", p.one.name);
+#       let one: &Res = &p.one;
+#       println!("{}", one.name);
+#   }
+#   pub fn main() {
+#       let p = Pool { free: vec![Res { name: String::from("f") }], one: Res { name: String::from("one") } };
+#       report(&p);
+#       println!("end");
+#   }
+
+(contract Res (struct [name:str]) "A resource.")
+(impl Drop Res (defn drop! [r] (println (get r :name)) nil))
+(contract Pool (struct [free:Vector<Res> one:Res]) "A pool.")
+(contract report [Pool] nil "Reads the fields.")
+(defn report [p]
+  (println (show (len (get p :free))))
+  (println (get (get p :one) :name))
+  (def one:Ref<Res> (get p :one))
+  (println (get one :name)))
+(contract main [] nil "Runs.")
+(defn main []
+  (def p (Pool :free [(Res :name "f")] :one (Res :name "one")))
+  (report p)
+  (println "end"))
+(main)

@@ -1,0 +1,41 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub fn apply_n(c: &mut dyn FnMut() -> i64, n: i64) -> i64 { let mut last = 0; for _ in 0..n { last = c(); } last }
+#   pub fn for_each(v: &Vec<i64>, f: &mut dyn FnMut(i64)) { for x in v { f(*x); } }
+#   pub fn make_counter() -> Box<dyn FnMut() -> i64> { let mut n = 0; Box::new(move || { n += 1; n }) }
+#   pub fn main() {
+#       // a fn that owns its count, and one that changes nothing, go to the same parameter
+#       let mut c = make_counter();
+#       println!("{}", apply_n(&mut c, 3));
+#       let mut five = || 5;
+#       println!("{}", apply_n(&mut five, 3));
+#       // one that changes names around it
+#       let mut total = 0;
+#       let mut seen: Vec<i64> = vec![];
+#       let mut h = |x: i64| { total += x; seen.push(x); };
+#       for_each(&vec![1, 2, 3], &mut h);
+#       println!("{} {:?}", total, seen);
+#   }
+
+(contract Counter (alias (fn mut [] i64)) "A fn that may change what it owns.")
+(contract Handler (alias (fn mut [i64] nil)) "A fn that may change what it owns.")
+(contract apply-n! [mut Counter i64] i64 "Calls it n times.")
+(defn apply-n! [c n] (var last 0) (for [i 0 n] (set! last (c))) last)
+(contract for-each! [Vector<i64> mut Handler] nil "Calls it with each item.")
+(defn for-each! [v f] (each [x v] (f x)))
+(contract make-counter [] Counter "A counter that owns its count.")
+(defn make-counter [] (var n 0) (fn own [] (set! n (+ n 1)) n))
+(contract main [] nil "Runs.")
+(defn main []
+  (var c (make-counter))
+  (println (show (apply-n! c 3)))
+  (var five:Counter (fn [] 5))
+  (println (show (apply-n! five 3)))
+  (var total 0)
+  (var seen:Vector<i64> [])
+  (var h:Handler (fn [x:i64] (set! total (+ total x)) (push! seen x) nil))
+  (for-each! [1 2 3] h)
+  (println (show total))
+  (println (show seen)))
+(main)

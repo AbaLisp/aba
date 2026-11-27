@@ -1,0 +1,14 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `&mut *kept[0]` twice, both used.
+
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var rows [[1] [2] [3]])
+  (var kept:Vector<Ref<mut Vector<i64>>> [])
+  (each! [row rows] (push! kept row))
+  (def a:Ref<mut Vector<i64>> (get kept 0))
+  (def b:Ref<mut Vector<i64>> (get kept 0))
+  (push! a 1)
+  (push! b 2))
+(main)

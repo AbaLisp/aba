@@ -1,0 +1,14 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust takes the same: `let mut f = move || { words.pop(); words.len() };` with `words: Vec<&str>`.
+
+(contract Noisy (struct [name:str]) "Says when it is dropped.")
+(impl Drop Noisy (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(contract View<^a> (struct [text:Ref<^a str> n:i64]) "A look at a text.")
+(contract main [] nil "Runs.")
+(defn main []
+  (def a "a") (def b "b")
+  (var words:Vector<Ref<str>> [a b])
+  (var f (fn own [] (pop! words) (len words)))
+  (println (show (f)))
+  (println (show (f))))
+(main)

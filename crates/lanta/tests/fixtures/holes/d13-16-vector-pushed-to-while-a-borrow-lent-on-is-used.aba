@@ -1,0 +1,13 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `rows.push(..)` while `r` points into it.
+
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var rows [[1] [2] [3]])
+  (var kept:Vector<Ref<mut Vector<i64>>> [])
+  (each! [row rows] (push! kept row))
+  (def r:Ref<mut Vector<i64>> (get kept 0))
+  (push! rows [9])
+  (push! r 6))
+(main)

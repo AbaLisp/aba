@@ -1,0 +1,20 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   fn first<T>(v: &mut Vec<T>) -> Option<&mut T> { v.iter_mut().next() }
+#   pub fn main() {
+#       let mut v = vec![vec![1], vec![2]];
+#       if let Some(x) = first(&mut v) { x.push(1); }
+#       v.push(vec![3]);
+#       println!("{:?}", v);
+#   }
+
+(contract first!<T> [mut Vector<T>] Option<Ref<mut T>> "The first item, to change.")
+(defn first! [v] (var it (iter! v)) (next! it))
+(contract main [] nil "Runs.")
+(defn main []
+  (var v [[1] [2]])
+  (match (first! v) (Some x) (push! x 1) None nil)
+  (push! v [3])
+  (println (show v)))
+(main)

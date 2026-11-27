@@ -1,0 +1,29 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct Pair { pub first: Vec<i64>, pub second: String }
+#   pub fn eat(v: Vec<i64>) -> usize { v.len() }
+#   pub fn f(p: Pair) -> usize {
+#       let n = eat(p.first);
+#       n + p.second.len()
+#   }
+#   pub fn g(p: Pair) -> usize {
+#       match p { Pair { first: a, .. } => eat(a) + p.second.len() }
+#   }
+#   pub fn main() {
+#       println!("{}", f(Pair { first: vec![1, 2], second: String::from("abc") }));
+#       println!("{}", g(Pair { first: vec![1, 2], second: String::from("abc") }));
+#   }
+
+(contract Pair (struct [first:Vector<i64> second:str]) "A pair.")
+(contract eat [own Vector<i64>] usize "Takes a vector.")
+(defn eat [v] (len v))
+(contract f [own Pair] usize "Gives one field away and reads the other.")
+(defn f [p]
+  (def n (eat (get p :first)))
+  (+ n (len (get p :second))))
+(contract g [own Pair] usize "Takes one field out by match and reads the other.")
+(defn g [p]
+  (match p (Pair :first a) (+ (eat a) (len (get p :second)))))
+(println (show (f (Pair :first [1 2] :second "abc"))))
+(println (show (g (Pair :first [1 2] :second "abc"))))

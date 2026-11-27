@@ -1,0 +1,13 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: the closure captures `v` to change and `r`, which borrows `v`.
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var v [1 2])
+  (def r:Ref<mut i64> (get v 0))
+  (var k 0)
+  (var f (fn [] (if (== k 0) (push! v 3) (set! r 5)) (set! k (+ k 1))))
+  (f)
+  (f)
+  (println (show v)))
+(main)

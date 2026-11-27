@@ -1,0 +1,36 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct P { pub name: String, pub age: i64 }
+#   pub fn size(s: &str) -> i64 { s.len() as i64 }
+#   pub fn dbl(n: i64) -> i64 { n * 2 }
+#   pub fn age(p: &P) -> i64 { p.age }
+#   pub fn main() {
+#       let ws = vec![String::from("a"), String::from("bb")];
+#       let nums = vec![1, 2];
+#       let ps = vec![P { name: String::from("ann"), age: 3 }];
+#       println!("{}", size(&ws[1]));
+#       println!("{}", dbl(nums[1]));
+#       println!("{}", age(&ps[0]));
+#       println!("{}", ws[1]);
+#       println!("{}", ws[1].len());
+#   }
+
+(contract P (struct [name:str age:i64]) "A person.")
+(contract size [str] usize "How long.")
+(defn size [s] (len s))
+(contract dbl [i64] i64 "Twice.")
+(defn dbl [n] (* n 2))
+(contract age [P] i64 "The age.")
+(defn age [p] (get p :age))
+(contract main [] nil "Runs.")
+(defn main []
+  (def ws ["a" "bb"])
+  (def nums [1 2])
+  (def ps [(P :name "ann" :age 3)])
+  (println (show (size (get ws 1))))
+  (println (show (dbl (get nums 1))))
+  (println (show (age (get ps 0))))
+  (println (get ws 1))
+  (println (show (len (get ws 1)))))
+(main)

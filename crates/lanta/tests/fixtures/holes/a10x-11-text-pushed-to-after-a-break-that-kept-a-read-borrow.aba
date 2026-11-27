@@ -1,0 +1,12 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `v[1].push_str(..)` while `first`, set before the `break`, is read after.
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var v ["a" "bb"])
+  (var first:Option<Ref<str>> None)
+  (for [i 0 (len v)]
+    (when (> (len (get v i)) 1) (set! first (Some (get v i))) (break)))
+  (push! (get v 1) "x")
+  (println (show first)))
+(main)

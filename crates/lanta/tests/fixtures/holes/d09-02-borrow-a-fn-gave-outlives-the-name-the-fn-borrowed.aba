@@ -1,0 +1,14 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `word` does not live long enough.
+
+(contract Pick (alias (fn [] Ref<str>)) "A fn that lends a text.")
+(contract main [] nil "Runs.")
+(defn main []
+  (def keep "k")
+  (var r:Ref<str> keep)
+  (do (def word "inner")
+      (def pick:Pick (fn [] word))
+      (set! r (pick))
+      (println word))
+  (println r))
+(main)

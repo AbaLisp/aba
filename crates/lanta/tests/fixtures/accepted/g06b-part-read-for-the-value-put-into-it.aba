@@ -1,0 +1,24 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct Stats { pub counts: Vec<i64>, pub name: String }
+#   pub fn first(v: &Vec<i64>) -> i64 { v[0] }
+#   pub fn main() {
+#       let mut s = Stats { counts: vec![1, 2], name: String::from("n") };
+#       s.counts[0] = first(&s.counts) + 1;
+#       s.name.push_str(&s.name.clone());
+#       s.name.push_str(&s.name.len().to_string());
+#       println!("{:?} {}", s.counts, s.name);
+#   }
+
+(contract Stats (struct [counts:Vector<i64> name:str]) "Counts, and a name.")
+(contract first [Vector<i64>] i64 "Item 0.")
+(defn first [v] (match (get v 0) (Some x) x None 0))
+(contract main [] nil "Runs.")
+(defn main []
+  (var s (Stats :counts [1 2] :name "n"))
+  (put! (get s :counts) 0 (+ (first (get s :counts)) 1))
+  (push! (get s :name) (clone (get s :name)))
+  (push! (get s :name) (show (len (get s :name))))
+  (println (show s)))
+(main)

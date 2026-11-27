@@ -1,0 +1,18 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub fn main() {
+#       let limit = 3;
+#       let f = |x: i64| { if x > 100 { return false; } x > limit };
+#       let g = |v: &Vec<i64>| { for x in v { if *x > limit { return *x; } } -1 };
+#       println!("{} {}", f(5), g(&vec![1, 9, 3]));
+#   }
+
+(contract main [] nil "Runs.")
+(defn main []
+  (def limit 3)
+  (def f (fn [x:i64] (when (> x 100) (return false)) (> x limit)))
+  (def g (fn [v:Vector<i64>] (each [x v] (when (> x limit) (return x))) -1))
+  (println (show (f 5)))
+  (println (show (g [1 9 3]))))
+(main)

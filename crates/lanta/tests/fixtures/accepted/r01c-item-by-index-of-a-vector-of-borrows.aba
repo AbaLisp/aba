@@ -1,0 +1,31 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub fn longest<'a>(v: &Vec<&'a str>) -> &'a str {
+#       let mut b: &'a str = v[0];
+#       for x in v { if x.len() > b.len() { b = x; } }
+#       b
+#   }
+#   pub fn main() {
+#       let a = String::from("aa");
+#       let b = String::from("bbbb");
+#       let mut out: Vec<&str> = vec![&a, &b];
+#       let w: &str = out[0];
+#       out.push(w);
+#       println!("{}", longest(&out));
+#   }
+
+(contract longest<^a> [Vector<Ref<^a str>>] Ref<^a str> "The longest.")
+(defn longest [v]
+  (var b:Ref<^a str> (get v 0))
+  (each [x v] (when (> (len x) (len b)) (set! b x)))
+  b)
+(contract main [] nil "Runs.")
+(defn main []
+  (def a "aa")
+  (def b "bbbb")
+  (var out:Vector<Ref<str>> [a b])
+  (def w:Ref<str> (get out 0))
+  (push! out w)
+  (println (longest out)))
+(main)

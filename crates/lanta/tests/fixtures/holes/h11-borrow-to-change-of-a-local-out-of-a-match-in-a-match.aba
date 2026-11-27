@@ -1,0 +1,11 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+(contract Node (struct [name:str n:i64 kid:Option<Node>]) "A chain of names.")
+(contract kid! [mut Node] Option<Ref<mut Node>> "The kid, to change.")
+(defn kid! [n] (match (get n :kid) (Some k) (Some k) None None))
+(contract bad! [mut Node] Option<Ref<mut Node>> "A borrow of a kid of its own node.")
+(defn bad! [n]
+  (match (kid! n)
+    (Some k) (do (var tmp (Node :name "t" :n 0 :kid (Some (Node :name "u" :n 0 :kid None))))
+                 (match (kid! tmp) (Some g) (Some g) None None))
+    None None))
+(println "ran")

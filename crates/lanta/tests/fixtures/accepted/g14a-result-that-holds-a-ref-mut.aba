@@ -1,0 +1,22 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct Account { pub owner: String, pub balance: i64 }
+#   pub fn account(all: &mut Vec<Account>, n: usize) -> Result<&mut Account, String> {
+#       if n < all.len() { Ok(&mut all[n]) } else { Err(String::from("no such account")) }
+#   }
+#   pub fn main() {
+#       let mut all = vec![Account { owner: String::from("a"), balance: 1 }];
+#       match account(&mut all, 0) { Ok(a) => a.balance = 2, Err(e) => println!("{}", e) }
+#       println!("{}", all[0].balance);
+#   }
+
+(contract Account (struct [owner:str balance:i64]) "An account.")
+(contract account! [mut Vector<Account> usize] Result<Ref<mut Account> str> "Account n to change, or why not.")
+(defn account! [all n] (if (< n (len all)) (Ok (get all n)) (Err "no such account")))
+(contract main [] nil "Runs.")
+(defn main []
+  (var all [(Account :owner "a" :balance 1)])
+  (match (account! all 0) (Ok a) (put! a :balance 2) (Err e) (println e))
+  (println (show all)))
+(main)

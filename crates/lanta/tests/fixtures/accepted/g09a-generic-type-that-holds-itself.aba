@@ -1,0 +1,20 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub enum List<T> { Nil, Cons(T, Box<List<T>>) }
+#   pub fn length<T>(l: &List<T>) -> i64 { match l { List::Nil => 0, List::Cons(_, rest) => 1 + length(rest) } }
+#   pub struct Node<T> { pub value: T, pub next: Option<Box<Node<T>>> }
+#   pub fn main() {
+#       let l: List<i64> = List::Cons(1, Box::new(List::Nil));
+#       let n: Node<i64> = Node { value: 1, next: None };
+#       println!("{} {}", length(&l), n.value);
+#   }
+
+(contract List<T> (variant Nil (Cons T List<T>)) "A linked list of any item.")
+(contract length<T> [List<T>] i64 "How many items.")
+(defn length [l] (match l List/Nil 0 (List/Cons _ rest) (+ 1 (length rest))))
+(contract Node<T> (struct [value:T next:Option<Node<T>>]) "A cell of any item.")
+(def l:List<i64> (List/Cons 1 List/Nil))
+(def n:Node<i64> (Node :value 1 :next None))
+(println (show (length l)))
+(println (show (get n :value)))

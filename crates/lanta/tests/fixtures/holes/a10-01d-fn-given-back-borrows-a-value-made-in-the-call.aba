@@ -1,0 +1,19 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   fn reader<'a>(v: &'a Vec<i64>) -> impl Fn() -> usize + 'a { move || v.len() }
+#   pub fn main() {
+#       let f = reader(&vec![1, 2, 3]);
+#       println!("{}", f());
+#   }
+#
+#   rustc: error[E0716]: temporary value dropped while borrowed
+
+(contract main [] nil "Runs.")
+(contract Op (alias (fn [] usize)) "A fn.")
+(contract reader<^a> [Ref<^a Vector<i64>>] (fn ^a [] usize) "Reads.")
+(defn reader [v] (fn [] (len v)))
+(defn main []
+  (def f (reader [1 2 3]))
+  (println (show (f))))
+(main)

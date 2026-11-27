@@ -1,0 +1,23 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub fn main() {
+#       let mut rows = vec![vec![1], vec![2], vec![3]];
+#       let mut cur: &mut Vec<i64> = &mut rows[0];
+#       cur.push(5);
+#       let nxt: &mut Vec<i64> = &mut rows[2];
+#       cur = nxt;
+#       cur.push(99);
+#       println!("{:?}", rows);
+#   }
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var rows [[1] [2] [3]])
+  (var cur:Ref<mut Vector<i64>> (get rows 0))
+  (push! cur 5)
+  (def nxt:Ref<mut Vector<i64>> (get rows 2))
+  (set! cur nxt)
+  (push! cur 99)
+  (println (show rows)))
+(main)

@@ -1,0 +1,14 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: the `continue` inside the arm starts a round that writes `v[0]`.
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var v [3 0 5 0])
+  (var slot:Option<Ref<mut i64>> None)
+  (for [i 0 (len v)]
+    (match (get v i)
+      (Some x) (when (== x 0) (set! slot (Some (get v i))) (continue))
+      None nil)
+    (put! v 0 4))
+  (match slot (Some s) (set! s 7) None nil))
+(main)

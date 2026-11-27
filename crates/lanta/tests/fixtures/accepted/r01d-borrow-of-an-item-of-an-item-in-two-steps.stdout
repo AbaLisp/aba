@@ -1,0 +1,1 @@
+[(Mid :label "m0" :leaves [(Leaf :tag "a" :n 0) (Leaf :tag "b" :n 0)]) (Mid :label "m1" :leaves [(Leaf :tag "d" :n 0) (Leaf :tag "e" :n 7)])]

@@ -1,0 +1,12 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust takes the same, and prints ["a", "a"].
+
+(contract push-twice!<^a> [mut Vector<Ref<^a str>> own Ref<^a str>] nil "Adds it twice.")
+(defn push-twice! [v x] (push! v x) (push! v x))
+(contract main [] nil "Runs.")
+(defn main []
+  (def a "a")
+  (var refs:Vector<Ref<str>> [])
+  (push-twice! refs a)
+  (println (show refs)))
+(main)

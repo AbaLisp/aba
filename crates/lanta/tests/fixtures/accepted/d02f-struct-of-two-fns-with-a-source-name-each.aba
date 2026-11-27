@@ -1,0 +1,17 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust takes the same: `struct Both<'a, 'b> { l: Box<dyn Fn() -> i64 + 'a>, r: Box<dyn Fn() -> i64 + 'b> }`,
+# and `p.l = f` with `f: impl Fn() -> i64 + 'a`.
+
+(contract Run<^a> (alias (fn ^a [] usize)) "A fn that borrows.")
+(contract Both<^a ^b> (struct [l:Run<^a> r:Run<^b>]) "Two fns.")
+(contract left!<^a ^b> [mut Both<^a ^b> own (fn ^a [] usize)] nil "Sets the left.")
+(defn left! [p f] (put! p :l f))
+(contract main [] nil "Runs.")
+(defn main []
+  (def a [1]) (def b [1 2])
+  (var p (Both :l (fn [] (len a)) :r (fn [] (len b))))
+  (left! p (fn [] (+ 1 (len a))))
+  (println (show ((get p :l))))
+  (println (show a))
+  (println (show b)))
+(main)

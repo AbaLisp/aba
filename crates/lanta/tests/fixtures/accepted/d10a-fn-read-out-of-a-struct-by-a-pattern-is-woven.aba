@@ -1,0 +1,11 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# With `struct Job { name: String, go: Box<dyn Fn() + Send> }`, Rust takes the same: `let Job { go, .. } = j; thread::spawn(go);`.
+
+(contract Go (alias (fn [] nil)) "A fn to weave.")
+(contract Job (struct [name:str go:Go]) "A job.")
+(contract main [] nil "Runs.")
+(defn main []
+  (def j (Job :name "a" :go (fn [] (println "woven") nil)))
+  (match j (Job :go g) (weave g))
+  (println "end"))
+(main)

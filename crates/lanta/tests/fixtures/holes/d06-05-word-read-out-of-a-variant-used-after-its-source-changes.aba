@@ -1,0 +1,13 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# With `enum Tok<'s> { Word(&'s str), End }`, Rust refuses the same: `s` changes while the word read out of the variant is used.
+
+(contract Tok<^s> (variant (Word Ref<^s str>) End) "A token.")
+(contract text<^s> [Tok<^s>] Ref<^s str> "The word.")
+(defn text [t] (match t (Tok/Word w) w Tok/End (panic "end")))
+(contract main [] nil "Runs.")
+(defn main []
+  (var s "abc")
+  (def w (text (Tok/Word s)))
+  (push! s "d")
+  (println w))
+(main)

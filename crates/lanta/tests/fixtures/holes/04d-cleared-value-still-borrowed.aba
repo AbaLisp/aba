@@ -1,0 +1,16 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: a value only main holds is dropped where it is
+# cleared, while a borrow of it is still used.
+#
+#   let a = Noisy { name: String::from("a") };
+#   let r = &a;
+#   drop(a);
+#   println!("{}", r.name);
+#
+#   rustc: error[E0505]: cannot move out of `a` because it is borrowed
+(contract Noisy (struct [name:str]) "Says when dropped.")
+(impl Drop Noisy (defn drop! [n] (print "dropped ") (println (get n :name)) nil))
+(def a (Noisy :name "a"))
+(def r:Ref<Noisy> a)
+(clear a)
+(println (get r :name))

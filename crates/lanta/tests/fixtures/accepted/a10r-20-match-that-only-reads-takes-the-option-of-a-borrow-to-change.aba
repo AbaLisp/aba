@@ -1,0 +1,28 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   fn main() {
+#       let mut a = 5;
+#       let mut best: Option<&mut i64> = Some(&mut a);
+#       let mut n = 0;
+#       while n < 3 {
+#           let big = match &best { Some(b) => **b > 3, None => false };
+#           if big { n += 1; }
+#           n += 1;
+#       }
+#       if let Some(b) = best { *b = n; }
+#       println!("{}", a);
+#   }
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var a 5)
+  (var best:Option<Ref<mut i64>> (Some a))
+  (var n 0)
+  (while (< n 3)
+    (def big (match best (Some b) (> b 3) None false))
+    (when big (set! n (+ n 1)))
+    (set! n (+ n 1)))
+  (match best (Some b) (set! b n) None nil)
+  (println (show a)))
+(main)

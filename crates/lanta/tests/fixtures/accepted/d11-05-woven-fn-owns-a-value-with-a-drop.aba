@@ -1,0 +1,20 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust takes the same: a woven fn's thread drops what the fn owns when
+# it ends. Prints end, n, drop n.
+
+(contract Noisy (struct [name:str]) "Says when it is dropped.")
+(impl Drop Noisy (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(contract eat [own Noisy] nil "Takes a Noisy.")
+(defn eat [n] nil)
+(contract Len (alias (fn own [] i64)) "A fn that owns what is dropped with it.")
+(contract Plain (alias (fn [] i64)) "A fn that owns nothing to drop.")
+(contract run [own (fn own [] i64)] i64 "Calls a fn it took, and drops it.")
+(defn run [f] (f))
+(contract call [own (fn [] i64)] i64 "Calls a fn that owns nothing to drop.")
+(defn call [f] (f))
+(contract main [] nil "Runs.")
+(defn main []
+  (def n (Noisy :name "n"))
+  (weave (fn own [] (println (get n :name)) nil))
+  (println "end"))
+(main)

@@ -1,0 +1,12 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `kept` was moved.
+
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var rows [[1] [2] [3]])
+  (var kept:Vector<Ref<mut Vector<i64>>> [])
+  (each! [row rows] (push! kept row))
+  (def moved kept)
+  (each! [r kept] (push! r 7)))
+(main)

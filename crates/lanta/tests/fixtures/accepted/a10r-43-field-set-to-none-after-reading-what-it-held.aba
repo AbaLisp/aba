@@ -1,0 +1,34 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   struct Slot { item: Option<String>, uses: i64 }
+#   fn touch(s: &mut Slot) {
+#       match &mut s.item {
+#           Some(t) => { t.push_str("!"); if t.len() > 2 { s.item = None; } }
+#           None => s.uses += 1,
+#       }
+#   }
+#   fn main() {
+#       let mut s = Slot { item: Some(String::from("a")), uses: 0 };
+#       touch(&mut s);
+#       touch(&mut s);
+#       touch(&mut s);
+#       println!("{:?} {}", s.item, s.uses);
+#   }
+
+(contract Slot (struct [item:Option<str> uses:i64]) "A slot.")
+(contract touch! [mut Slot] nil "Uses it.")
+(defn touch! [s]
+  (match (get s :item)
+    (Some t) (do (push! t "!") (when (> (len t) 2) (put! s :item None)))
+    None (put! s :uses (+ (get s :uses) 1))))
+(contract main [] nil "Runs.")
+(defn main []
+  (var s (Slot :item (Some "a") :uses 0))
+  (touch! s)
+  (touch! s)
+  (touch! s)
+  (print (show (get s :item)))
+  (print " ")
+  (println (show (get s :uses))))
+(main)

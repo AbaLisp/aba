@@ -1,0 +1,10 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: a round swaps the sides before the loop ends.
+
+(contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
+(contract f<^a ^b> [^a str ^b str i64] Pairing<^a ^b> "A pairing.")
+(defn f [a b k]
+  (var p (Pairing :left a :right b))
+  (for [i 0 3] (match i 0 nil 1 (set! p (Pairing :left b :right a)) _ (break)))
+  p)
+(println "ran")

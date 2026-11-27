@@ -1,0 +1,14 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `s.push_str(..)` while `refs` holds the `&s` that `keep` was passed.
+
+(contract keep!<^a> [mut Vector<Ref<^a str>> Ref<^a str>] nil "Keeps it.")
+(defn keep! [v x] (push! v x))
+(contract main [] nil "Runs.")
+(defn main []
+  (var s "s")
+  (def sr:Ref<str> s)
+  (var refs:Vector<Ref<str>> [])
+  (keep! refs sr)
+  (push! s "!")
+  (println (show refs)))
+(main)

@@ -1,0 +1,33 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   enum Src<'a> { List(&'a Vec<String>), One(&'a String) }
+#   fn first<'a>(s: &Src<'a>) -> Option<&'a String> {
+#       match s { Src::List(v) => v.get(0), Src::One(x) => Some(x) }
+#   }
+#   fn main() {
+#       let v = vec![String::from("p"), String::from("q")];
+#       let o = String::from("o");
+#       let srcs = vec![Src::List(&v), Src::One(&o)];
+#       let mut firsts: Vec<&String> = Vec::new();
+#       for s in &srcs { if let Some(f) = first(s) { firsts.push(f); } }
+#       drop(srcs);
+#       println!("{:?}", firsts);
+#   }
+
+(contract Src<^a> (variant (List Ref<^a Vector<str>>) (One Ref<^a str>)) "A source.")
+(contract first<^a> [Src<^a>] Option<Ref<^a str>> "The first.")
+(defn first [s] (match s (Src/List v) (get v 0) (Src/One x) (Some x)))
+(contract eat<^a> [own Vector<Src<^a>>] nil "Takes them.")
+(defn eat [v] nil)
+(contract main [] nil "Runs.")
+(defn main []
+  (def v ["p" "q"])
+  (def o "o")
+  (def srcs [(Src/List v) (Src/One o)])
+  (var firsts:Vector<Ref<str>> [])
+  (each [s srcs]
+    (match (first s) (Some f) (push! firsts f) None nil))
+  (eat srcs)
+  (println (show firsts)))
+(main)

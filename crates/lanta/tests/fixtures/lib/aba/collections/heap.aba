@@ -1,0 +1,69 @@
+# aba/collections/heap: a priority queue; the smallest item comes out
+# first. A binary heap in one vector: each item is no bigger than the two
+# below it, at 2i+1 and 2i+2.
+
+(use aba/def)
+(use aba/flow)
+(use aba/compare)
+
+@export
+(contract Heap<T> (struct [items:Vector<T>])
+  "Items that come out smallest first. An item's type is Comp.")
+
+@export
+(contract new<T:Comp> [] Heap<T>
+  "An empty heap: (def h:Heap<i64> (new)).")
+(defn new [] (Heap :items []))
+
+@export
+(contract size<T> [Heap<T>] usize
+  "How many items it holds.")
+(defn size [h] (len (get h :items)))
+
+@export
+(contract peek-min<T> [Heap<T>] Option<Ref<T>>
+  "The smallest item, lent and left in place.")
+(defn peek-min [h] (get (get h :items) 0))
+
+(contract less?<T:Comp> [Vector<T> usize usize] bool
+  "Whether item i is smaller than item j.")
+(defn less? [items i j]
+  (match (get items i)
+    (Some a) (match (get items j) (Some b) (< a b) None false)
+    None false))
+
+@export
+(contract add!<T:Comp> [mut Heap<T> own T] nil
+  "Add an item.")
+(defn add! [h item]
+  (var items (replace! h :items []))
+  (push! items item)
+  # the new item rises past every bigger one above it
+  (var at (- (len items) 1))
+  (while (and (> at 0) (less? items at (/ (- at 1) 2)))
+    (swap! items at (/ (- at 1) 2))
+    (set! at (/ (- at 1) 2)))
+  (put! h :items items))
+
+@export
+(contract pop-min!<T:Comp> [mut Heap<T>] Option<T>
+  "Take the smallest item, if there is one.")
+(defn pop-min! [h]
+  (var items (replace! h :items []))
+  (def n (len items))
+  (when (> n 1) (swap! items 0 (- n 1)))
+  (def smallest (pop! items))
+  # the item now on top sinks below every smaller one
+  (var at 0)
+  (var settled false)
+  (while (not settled)
+    (def left (+ (* 2 at) 1))
+    (def right (+ left 1))
+    (var low at)
+    (when (and (< left (len items)) (less? items left low)) (set! low left))
+    (when (and (< right (len items)) (less? items right low)) (set! low right))
+    (if (== low at)
+      (set! settled true)
+      (do (swap! items at low) (set! at low))))
+  (put! h :items items)
+  smallest)

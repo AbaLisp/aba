@@ -1,0 +1,25 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   pub fn main() {
+#       let mut seen: Vec<&Vec<i64>> = vec![];
+#       let mut note = |s| { seen.push(s); if let Some(w) = seen.get(0) { println!("{:?}", w); } };
+#       let mut a = vec![1];
+#       note(&a);
+#       a.push(2);
+#       let z = vec![9];
+#       note(&z);
+#   }
+#
+#   rustc: error[E0502]: cannot borrow `a` as mutable because it is also borrowed as immutable
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var seen:Vector<Ref<Vector<i64>>> [])
+  (def note! (fn [s:Ref<Vector<i64>>] (push! seen s) (match (get seen 0) (Some w) (println (show w)) None nil) nil))
+  (var a [1])
+  (note! a)
+  (push! a 2)
+  (def z [9])
+  (note! z))
+(main)

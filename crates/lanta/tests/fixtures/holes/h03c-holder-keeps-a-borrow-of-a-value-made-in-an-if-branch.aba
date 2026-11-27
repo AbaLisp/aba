@@ -1,0 +1,24 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   pub fn main() {
+#       let mut keep: Vec<&Res> = vec![];
+#       if true { keep.push(first(&mk("t"))); }
+#       // error[E0716]: temporary value dropped while borrowed
+#       println!("after");
+#       for r in &keep { println!("{}", r.name); }
+#   }
+(contract Res (struct [name:str]) "A resource that says when it is dropped.")
+(impl Drop Res (defn drop! [r] (println "  dropped:") (println (get r :name)) nil))
+(contract mk [own str] Vector<Res> "A vector of one.")
+(defn mk [n] [(Res :name n)])
+(contract first [Vector<Res>] Ref<Res> "Item 0, lent.")
+(defn first [v] (get v 0))
+(contract main [] nil "Runs.")
+(defn main []
+  (var keep:Vector<Ref<Res>> [])
+  (if true (push! keep (first (mk "t"))) nil)
+  (println "after")
+  (each [r keep] (println (get r :name)))
+  (println "end"))
+(main)

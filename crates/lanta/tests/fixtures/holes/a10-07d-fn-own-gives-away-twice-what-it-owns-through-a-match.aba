@@ -1,0 +1,22 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   fn eat(v: Vec<i64>) -> usize { v.len() }
+#   pub fn main() {
+#       let o = Some(vec![1, 2, 3]);
+#       let f = move || match o { Some(v) => eat(v), None => 0 };
+#       println!("{}", f());
+#       println!("{}", f());
+#   }
+#
+#   rustc: error[E0382]: use of moved value: `f`
+
+(contract main [] nil "Runs.")
+(contract eat [own Vector<i64>] usize "Takes.")
+(defn eat [v] (len v))
+(defn main []
+  (def o (Some [1 2 3]))
+  (def f (fn own [] (match o (Some v) (eat v) None 0)))
+  (println (show (f)))
+  (println (show (f))))
+(main)

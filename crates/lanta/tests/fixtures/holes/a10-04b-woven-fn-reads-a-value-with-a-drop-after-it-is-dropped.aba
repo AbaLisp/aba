@@ -1,0 +1,26 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   use std::thread;
+#   struct Noisy { name: String }
+#   impl Drop for Noisy { fn drop(&mut self) { println!("drop {}", self.name); } }
+#   fn start(g: impl Fn() + Send + 'static) { thread::spawn(g); }
+#   fn launch(f: impl Fn() + Send) { start(f) }
+#   pub fn main() {
+#       { let a = Noisy { name: String::from("a") }; launch(|| println!("woven reads {}", a.name)); println!("block ends"); }
+#       println!("end");
+#   }
+#
+#   rustc: error[E0310]: the parameter type `impl Fn() + Send` may not live long enough
+
+(contract main [] nil "Runs.")
+(contract Noisy (struct [name:str]) "Says when it is dropped.")
+(impl Drop Noisy (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(contract start [own (fn ^static [] nil)] nil "Weaves it.")
+(defn start [g] (weave g) nil)
+(contract launch [own (fn [] nil)] nil "Launches.")
+(defn launch [f] (start f))
+(defn main []
+  (do (def a (Noisy :name "a")) (launch (fn [] (print "woven reads ") (println (get a :name)) nil)) (println "block ends"))
+  (println "end"))
+(main)

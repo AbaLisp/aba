@@ -1,0 +1,8 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+(contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
+(contract Three<^a ^b> (struct [p:Pairing<^a ^b> n:i64]) "Holds a Pairing.")
+(contract f<^a ^b> [own Vector<Pairing<^a ^b>> ^a str ^b str] Vector<Pairing<^a ^b>> "Pushes one.")
+(defn f [ps a b] (var v ps) (push! v (Pairing :left a :right b)) v)
+(contract main [] nil "Runs.")
+(defn main [] (def a "a") (def b "b") (def v (f [] a b)) (println (show (len v))))
+(main)

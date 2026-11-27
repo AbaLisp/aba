@@ -1,0 +1,27 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct Writer<'a> { pub out: &'a mut Vec<String>, pub indent: i64 }
+#   pub fn line(w: &mut Writer, text: &str) { w.out.push(text.to_string()); }
+#   pub fn main() {
+#       let mut lines: Vec<String> = vec![];
+#       {
+#           let mut w = Writer { out: &mut lines, indent: 0 };
+#           line(&mut w, "a");
+#           line(&mut w, "b");
+#       }
+#       println!("{:?}", lines);
+#   }
+
+(contract Writer<^a> (struct [out:Ref<^a mut Vector<str>> indent:i64]) "Writes lines into a vector it was lent.")
+(contract line! [mut Writer str] nil "Adds a line.")
+(defn line! [w text] (push! (get w :out) (clone text)))
+(contract main [] nil "Runs.")
+(defn main []
+  (var lines:Vector<str> [])
+  (do
+    (var w (Writer :out lines :indent 0))
+    (line! w "a")
+    (line! w "b"))
+  (println (show lines)))
+(main)

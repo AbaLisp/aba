@@ -1,0 +1,23 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   struct Item { name: String, tags: Vec<String> }
+#   fn main() {
+#       let mut items = vec![Item { name: String::from("a"), tags: vec![] }, Item { name: String::from("b"), tags: vec![] }];
+#       let mut names: Vec<&mut String> = Vec::new();
+#       for it in items.iter_mut() { names.push(&mut it.name); }
+#       for n in names { n.push_str("!"); }
+#       println!("{} {}", items[0].name, items[1].name);
+#   }
+
+(contract Item (struct [name:str tags:Vector<str>]) "An item.")
+(contract main [] nil "Runs.")
+(defn main []
+  (var items [(Item :name "a" :tags []) (Item :name "b" :tags [])])
+  (var names:Vector<Ref<mut str>> [])
+  (each! [it items] (push! names (get it :name)))
+  (each! [n names] (push! n "!"))
+  (print (get (get items 0) :name))
+  (print " ")
+  (println (get (get items 1) :name)))
+(main)

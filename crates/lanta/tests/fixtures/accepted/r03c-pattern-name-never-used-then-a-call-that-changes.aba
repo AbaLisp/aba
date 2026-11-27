@@ -1,0 +1,21 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub fn first(v: &Vec<String>) -> Option<&String> { v.get(0) }
+#   pub fn add(v: &mut Vec<String>) { v.push(String::from("z")); }
+#   pub fn main() {
+#       let mut v = vec![String::from("a")];
+#       match first(&v) { Some(x) => add(&mut v), None => {} }
+#       println!("{:?}", v);
+#   }
+
+(contract first [Vector<str>] Option<Ref<str>> "Item 0, lent.")
+(defn first [v] (get v 0))
+(contract add! [mut Vector<str>] nil "Adds a text.")
+(defn add! [v] (push! v "z"))
+(contract main [] nil "Runs.")
+(defn main []
+  (var v ["a"])
+  (match (first v) (Some x) (add! v) None nil)
+  (println (show v)))
+(main)

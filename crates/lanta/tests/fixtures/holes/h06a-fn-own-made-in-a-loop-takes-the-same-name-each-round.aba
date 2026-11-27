@@ -1,0 +1,26 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   pub fn main() {
+#       let v = vec![1, 2, 3];
+#       let mut i = 0;
+#       loop {
+#           if i > 1 { break; }
+#           let f = move || v.len();
+#           // error[E0382]: use of moved value: `v`, moved in the previous iteration of the loop
+#           println!("{}", f());
+#           i += 1;
+#       }
+#   }
+#
+# Here the checker accepts it, and the second round finds `v` gone.
+(contract main [] nil "Runs.")
+(defn main []
+  (def v [1 2 3])
+  (var i 0)
+  (loop
+    (when (> i 1) (break))
+    (def f (fn own [] (len v)))
+    (println (show (f)))
+    (set! i (+ i 1))))
+(main)

@@ -1,0 +1,22 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   fn main() {
+#       let mut v = vec![String::from("a"), String::from("bb"), String::from("c")];
+#       let mut first: Option<&String> = None;
+#       for i in 0..v.len() {
+#           if v[i].len() > 1 { first = Some(&v[i]); break; }
+#           v[i].push_str("x");
+#       }
+#       println!("{:?}", first);
+#   }
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var v ["a" "bb" "c"])
+  (var first:Option<Ref<str>> None)
+  (for [i 0 (len v)]
+    (when (> (len (get v i)) 1) (set! first (Some (get v i))) (break))
+    (push! (get v i) "x"))
+  (println (show first)))
+(main)

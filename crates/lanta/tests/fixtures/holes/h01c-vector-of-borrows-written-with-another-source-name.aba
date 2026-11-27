@@ -1,0 +1,21 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same function:
+#
+#   pub fn pick<'a, 'b>(x: &'a Vec<i64>, y: &'b Vec<i64>) -> &'a Vec<i64> {
+#       let vs: Vec<&'a Vec<i64>> = vec![x, y];
+#       vs[1]
+#   }
+#   // error: lifetime may not live long enough
+(contract pick<^a ^b> [Ref<^a Vector<i64>> Ref<^b Vector<i64>>] Ref<^a Vector<i64>> "Says x, gives y.")
+(defn pick [x y]
+  (def vs:Vector<Ref<^a Vector<i64>>> [x y])
+  (match (get vs 1) (Some z) z None x))
+(contract main [] nil "Runs.")
+(defn main []
+  (var a [1])
+  (var b [2])
+  (def l:Ref<Vector<i64>> (pick a b))
+  (push! b 3)
+  (println (show l))
+  (println (show b)))
+(main)

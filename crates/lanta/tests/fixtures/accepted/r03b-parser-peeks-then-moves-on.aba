@@ -1,0 +1,44 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   #[derive(Debug)]
+#   pub enum Token { Num(i64), Plus, Star }
+#   pub struct Parser { pub toks: Vec<Token>, pub pos: usize }
+#   pub fn peek(p: &Parser) -> Option<&Token> { p.toks.get(p.pos) }
+#   pub fn advance(p: &mut Parser) { p.pos += 1; }
+#   pub fn atom(p: &mut Parser) -> i64 {
+#       match peek(p) {
+#           Some(t) => match t {
+#               Token::Num(n) => { let v = *n; advance(p); v }
+#               Token::Plus => { advance(p); -1 }
+#               _ => -2,
+#           },
+#           None => -3,
+#       }
+#   }
+#   pub fn main() {
+#       let mut p = Parser { toks: vec![Token::Num(1), Token::Plus], pos: 0 };
+#       println!("{}", atom(&mut p));
+#       println!("{}", atom(&mut p));
+#   }
+
+(contract Token (variant (Num i64) Plus Star) "A token.")
+(contract Parser (struct [toks:Vector<Token> pos:usize]) "A parser.")
+(contract peek [Parser] Option<Ref<Token>> "The next token, lent.")
+(defn peek [p] (get (get p :toks) (get p :pos)))
+(contract advance! [mut Parser] nil "Moves on.")
+(defn advance! [p] (put! p :pos (+ (get p :pos) 1)))
+(contract atom! [mut Parser] i64 "Reads one token and moves past it.")
+(defn atom! [p]
+  (match (peek p)
+    (Some t) (match t
+      (Token/Num n) (do (def v n) (advance! p) v)
+      Token/Plus (do (advance! p) -1)
+      _ -2)
+    None -3))
+(contract main [] nil "Runs.")
+(defn main []
+  (var p (Parser :toks [(Token/Num 1) Token/Plus] :pos 0))
+  (println (show (atom! p)))
+  (println (show (atom! p))))
+(main)

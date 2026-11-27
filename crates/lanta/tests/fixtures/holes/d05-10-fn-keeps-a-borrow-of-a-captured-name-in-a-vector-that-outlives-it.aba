@@ -1,0 +1,15 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `let mut f = || out.push(&word);` with an `out` that outlives `word`.
+
+(contract Pick (alias (fn [] Ref<str>)) "A fn that lends a text.")
+(contract keep!<^a> [mut Vector<Ref<^a str>> Ref<^a str>] nil "Keeps the borrow.")
+(defn keep! [out s] (push! out s))
+(contract main [] nil "Runs.")
+(defn main []
+  (var out:Vector<Ref<str>> [])
+  (do (def word "inner")
+      (def f (fn [] (keep! out word)))
+      (f)
+      (println word))
+  (println (show out)))
+(main)

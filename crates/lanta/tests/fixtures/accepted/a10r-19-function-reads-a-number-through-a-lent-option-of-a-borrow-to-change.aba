@@ -1,0 +1,27 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   fn beats(best: &Option<&mut i64>, x: i64) -> bool {
+#       match best { Some(b) => x > **b, None => true }
+#   }
+#   fn main() {
+#       let mut v = vec![3, 9, 4];
+#       let mut best: Option<&mut i64> = None;
+#       for x in v.iter_mut() {
+#           if beats(&best, *x) { best = Some(x); }
+#       }
+#       if let Some(b) = best { *b = 0; }
+#       println!("{:?}", v);
+#   }
+
+(contract beats [Option<Ref<mut i64>> i64] bool "Whether x is more.")
+(defn beats [best x] (match best (Some b) (> x b) None true))
+(contract main [] nil "Runs.")
+(defn main []
+  (var v [3 9 4])
+  (var best:Option<Ref<mut i64>> None)
+  (each! [x v]
+    (when (beats best (+ x 0)) (set! best (Some x))))
+  (match best (Some b) (set! b 0) None nil)
+  (println (show v)))
+(main)

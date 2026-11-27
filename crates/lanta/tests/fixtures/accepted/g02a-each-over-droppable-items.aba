@@ -1,0 +1,22 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct Res { pub name: String }
+#   impl Drop for Res { fn drop(&mut self) { println!("{}", self.name); } }
+#   pub fn names(rs: &Vec<Res>) { for r in rs { println!("{}", r.name); } }
+#   pub fn main() {
+#       let rs = vec![Res { name: String::from("p") }, Res { name: String::from("q") }];
+#       names(&rs);
+#       println!("end");
+#   }
+
+(contract Res (struct [name:str]) "A resource.")
+(impl Drop Res (defn drop! [r] (println (get r :name)) nil))
+(contract names [Vector<Res>] nil "Prints each name.")
+(defn names [rs] (each [r rs] (println (get r :name))))
+(contract main [] nil "Runs.")
+(defn main []
+  (def rs [(Res :name "p") (Res :name "q")])
+  (names rs)
+  (println "end"))
+(main)

@@ -1,0 +1,19 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust takes the same, and prints ["a", "b", "a"].
+
+(contract flatten<^a> [Vector<Vector<Ref<^a str>>>] Vector<Ref<^a str>> "All of them in one.")
+(defn flatten [vv]
+  (var out [])
+  (each [v vv] (each [x v] (push! out x)))
+  out)
+(contract eat [own Vector<Vector<Ref<str>>>] nil "Takes it.")
+(defn eat [v] nil)
+(contract main [] nil "Runs.")
+(defn main []
+  (def a "a")
+  (def b "b")
+  (def vv:Vector<Vector<Ref<str>>> [[a] [b a]])
+  (def flat (flatten vv))
+  (eat vv)
+  (println (show flat)))
+(main)

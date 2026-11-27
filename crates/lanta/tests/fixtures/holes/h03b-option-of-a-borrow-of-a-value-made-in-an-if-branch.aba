@@ -1,0 +1,20 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   pub fn main() {
+#       let o: Option<&Res> = if true { mk("a").get(0) } else { None };
+#       // error[E0716]: temporary value dropped while borrowed
+#       println!("after");
+#       if let Some(r) = o { println!("{}", r.name); }
+#   }
+(contract Res (struct [name:str]) "A resource that says when it is dropped.")
+(impl Drop Res (defn drop! [r] (println "  dropped:") (println (get r :name)) nil))
+(contract mk [own str] Vector<Res> "A vector of one.")
+(defn mk [n] [(Res :name n)])
+(contract main [] nil "Runs.")
+(defn main []
+  (def o:Option<Ref<Res>> (if true (get (mk "a") 0) None))
+  (println "after")
+  (match o (Some r) (println (get r :name)) None nil)
+  (println "end"))
+(main)

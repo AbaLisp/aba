@@ -1,0 +1,36 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   #[derive(Debug)]
+#   pub enum Ast<'s> { Name(&'s str), Call(&'s str, Vec<Ast<'s>>), Lit(i64) }
+#   pub fn names<'s>(a: &Ast<'s>, out: &mut Vec<&'s str>) {
+#       match a {
+#           Ast::Name(n) => out.push(n),
+#           Ast::Lit(_) => {}
+#           Ast::Call(f, args) => { out.push(f); for x in args { names(x, out); } }
+#       }
+#   }
+#   pub fn main() {
+#       let f = String::from("f"); let x = String::from("x");
+#       let a = Ast::Call(&f, vec![Ast::Name(&x), Ast::Lit(1)]);
+#       let mut out = vec![];
+#       names(&a, &mut out);
+#       println!("{:?} {:?}", a, out);
+#   }
+
+(contract Ast<^s> (variant (Name Ref<^s str>) (Call Ref<^s str> Vector<Ast<^s>>) (Lit i64)) "A tree with borrowed names.")
+(contract names!<^s> [Ast<^s> mut Vector<Ref<^s str>>] nil "Every name.")
+(defn names! [a out]
+  (match a
+    (Ast/Name n) (push! out n)
+    (Ast/Lit _) nil
+    (Ast/Call f args) (do (push! out f) (each [x args] (names! x out)))))
+(contract main [] nil "Runs.")
+(defn main []
+  (def f "f") (def x "x")
+  (def a (Ast/Call f [(Ast/Name x) (Ast/Lit 1)]))
+  (var out:Vector<Ref<str>> [])
+  (names! a out)
+  (println (show a))
+  (println (show out)))
+(main)

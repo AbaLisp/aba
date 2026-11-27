@@ -1,0 +1,24 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   struct View<'a> { text: &'a String, n: i64 }
+#   fn inner<'a, 'b>(o: &'b Option<View<'a>>) -> &'b View<'a> { match o { Some(v) => v, None => panic!("n") } }
+#   pub fn main() {
+#       let s = String::from("s");
+#       let mut views = vec![View { text: &s, n: 1 }];
+#       let r = inner(&views.pop());
+#       println!("{}", r.text);
+#   }
+#
+#   rustc: error[E0716]: temporary value dropped while borrowed
+
+(contract main [] nil "Runs.")
+(contract View<^a> (struct [text:Ref<^a str> n:i64]) "A look at a text.")
+(contract inner<^a> [Option<View<^a>>] Ref<View<^a>> "Inner.")
+(defn inner [o] (match o (Some v) v None (panic "n")))
+(defn main []
+  (def s "s")
+  (var views [(View :text s :n 1)])
+  (def r (inner (pop! views)))
+  (println (get r :text)))
+(main)

@@ -1,0 +1,28 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   use std::thread;
+#   type Go = Box<dyn Fn() + Send>;
+#   fn start_opt(o: Option<Go>) { if let Some(g) = o { thread::spawn(g); } }
+#   fn launch(f: impl Fn() + Send) { start_opt(Some(Box::new(f))) }
+#   pub fn main() {
+#       let mut v = vec![1, 2, 3];
+#       launch(|| println!("{}", v.len()));
+#       v.push(4);
+#       println!("end");
+#   }
+#
+#   rustc: error[E0310]: the parameter type `impl Fn() + Send` may not live long enough
+
+(contract main [] nil "Runs.")
+(contract Go (alias (fn [] nil)) "A fn to weave.")
+(contract start-opt [own Option<Go>] nil "Weaves it.")
+(defn start-opt [o] (match o (Some g) (weave g) None nil) nil)
+(contract launch [own (fn [] nil)] nil "Launches.")
+(defn launch [f] (start-opt (Some f)))
+(defn main []
+  (var v [1 2 3])
+  (launch (fn [] (println (show (len v))) nil))
+  (push! v 4)
+  (println "end"))
+(main)

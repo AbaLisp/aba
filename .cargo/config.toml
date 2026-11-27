@@ -1,0 +1,4 @@
+# Cargo fetches the alib crates with the git command, so it signs in the
+# way git already does on this machine.
+[net]
+git-fetch-with-cli = true

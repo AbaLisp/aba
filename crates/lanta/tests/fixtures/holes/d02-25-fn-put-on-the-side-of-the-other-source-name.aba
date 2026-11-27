@@ -1,0 +1,11 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `p.l = f` with `f: impl Fn() -> i64 + 'b` and `l: Box<dyn Fn() -> i64 + 'a>`.
+
+(contract Run<^a> (alias (fn ^a [] i64)) "A fn that borrows.")
+(contract Both<^a ^b> (struct [l:Run<^a> r:Run<^b>]) "Two fns.")
+(contract mix!<^a ^b> [mut Both<^a ^b> own (fn ^b [] i64)] nil "Puts a ^b fn on the left.")
+(defn mix! [p f] (put! p :l f))
+(contract main [] nil "Runs.")
+(defn main []
+  (println "x"))
+(main)

@@ -1,0 +1,8 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+(contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
+(contract Three<^a ^b> (struct [p:Pairing<^a ^b> n:i64]) "Holds a Pairing.")
+(contract Flip<^a ^b> (struct [q:Pairing<^b ^a> n:i64]) "Holds a Pairing the other way round.")
+(contract Bag<^a ^b> (struct [items:Vector<Pairing<^a ^b>>]) "Holds many.")
+(contract f<^a ^b> [^a str ^b str i64] Pairing<^a ^b> "x")
+(defn f [a b n] (var p (Pairing :left a :right b)) (var i 0) (while (< i n) (set! p (Pairing :left b :right a)) (set! i (+ i 1))) p)
+(println "ran")

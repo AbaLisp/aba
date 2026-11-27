@@ -1,0 +1,35 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   struct Noisy { name: String }
+#   impl Drop for Noisy { fn drop(&mut self) { println!("drop {}", self.name); } }
+#   fn fill<'a>(kept: Vec<&mut Vec<&'a Noisy>>, s: &'a Noisy) { let mut all = kept; for o in all.iter_mut() { o.push(s); } }
+#   pub fn main() {
+#       let mut outs: Vec<Vec<&Noisy>> = vec![vec![]];
+#       {
+#           let t = Noisy { name: String::from("inner") };
+#           let mut kept: Vec<&mut Vec<&Noisy>> = vec![];
+#           for o in outs.iter_mut() { kept.push(o); }
+#           fill(kept, &t);
+#       }
+#       println!("inner is gone");
+#       for o in &outs { for n in o { println!("{}", n.name); } }
+#   }
+#
+#   rustc: error[E0597]: `t` does not live long enough
+
+(contract main [] nil "Runs.")
+(contract Noisy (struct [name:str]) "Says when it is dropped.")
+(impl Drop Noisy (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(contract fill<^a> [own Vector<Ref<mut Vector<Ref<^a Noisy>>>> Ref<^a Noisy>] nil "Pushes s to each.")
+(defn fill [kept s] (var all kept) (each! [o all] (push! o s)))
+(defn main []
+  (var outs:Vector<Vector<Ref<Noisy>>> [[]])
+  (do
+    (def t (Noisy :name "inner"))
+    (var kept:Vector<Ref<mut Vector<Ref<Noisy>>>> [])
+    (each! [o outs] (push! kept o))
+    (fill kept t))
+  (println "inner is gone")
+  (each [o outs] (each [n o] (println (get n :name)))))
+(main)

@@ -1,0 +1,22 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct Res { pub name: String }
+#   impl Drop for Res { fn drop(&mut self) { println!("{}", self.name); } }
+#   pub fn name_or_none(o: &Option<Res>) { match o { Some(r) => println!("{}", r.name), None => println!("none") } }
+#   pub fn main() {
+#       let o = Some(Res { name: String::from("o") });
+#       name_or_none(&o);
+#       println!("end");
+#   }
+
+(contract Res (struct [name:str]) "A resource.")
+(impl Drop Res (defn drop! [r] (println (get r :name)) nil))
+(contract name-or-none [Option<Res>] nil "Prints the name, if there is one.")
+(defn name-or-none [o] (match o (Some r) (println (get r :name)) None (println "none")))
+(contract main [] nil "Runs.")
+(defn main []
+  (def o (Some (Res :name "o")))
+  (name-or-none o)
+  (println "end"))
+(main)

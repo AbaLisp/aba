@@ -1,0 +1,8 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+(contract grow-and-size! [mut Vector<str> str] usize "Changes the vector while it reads an item of it.")
+(defn grow-and-size! [v s] (push! v "x") (len s))
+(contract main [] nil "Runs.")
+(defn main []
+  (var ws ["a" "bb"])
+  (println (show (grow-and-size! ws (get ws 1)))))
+(main)

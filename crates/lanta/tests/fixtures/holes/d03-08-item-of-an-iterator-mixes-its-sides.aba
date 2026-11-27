@@ -1,0 +1,20 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `p.left = p.right` under two lifetimes.
+
+(contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
+(contract mix! [mut Vector<Pairing<^a ^b>>] nil "Mixes the sides of each.")
+(defn mix! [v]
+  (var it (iter! v))
+  (loop (match (next! it)
+          (Some p) (put! p :left (get p :right))
+          None (break))))
+(contract main [] nil "Runs.")
+(defn main []
+  (def a "a")
+  (var v [])
+  (do
+    (def b "b")
+    (push! v (Pairing :left a :right b))
+    (mix! v))
+  (println "done"))
+(main)

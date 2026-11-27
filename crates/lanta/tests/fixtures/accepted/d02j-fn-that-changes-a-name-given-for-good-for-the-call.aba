@@ -1,0 +1,13 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust takes the same: `fn twice(mut f: impl FnMut() -> i64) -> i64 { f() + f() }`, with `|| { n += 1; n }`.
+
+(contract Op (alias (fn [] i64)) "A fn.")
+(contract Task (struct [name:str run:Op]) "A task.")
+(contract twice [own (fn mut [] i64)] i64 "Calls it twice.")
+(defn twice [f] (var g f) (+ (g) (g)))
+(contract main [] nil "Runs.")
+(defn main []
+  (var n 0)
+  (println (show (twice (fn [] (set! n (+ n 1)) n))))
+  (println (show n)))
+(main)

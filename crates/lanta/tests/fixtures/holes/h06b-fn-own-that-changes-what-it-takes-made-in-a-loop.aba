@@ -1,0 +1,19 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   pub fn main() {
+#       let mut v = vec![1, 2, 3];
+#       for _ in 0..2 {
+#           let mut f = move || { v.push(1); v.len() };
+#           // error[E0382]: use of moved value: `v`
+#           println!("{}", f());
+#       }
+#   }
+(contract Counter (alias (fn mut [] usize)) "A fn that owns what it changes.")
+(contract main [] nil "Runs.")
+(defn main []
+  (var v [1 2 3])
+  (each [i [0 1]]
+    (var f:Counter (fn own [] (push! v 1) (len v)))
+    (println (show (f)))))
+(main)

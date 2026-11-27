@@ -1,0 +1,28 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   pub fn main() {
+#       let mut a: Vec<&Vec<i64>> = vec![];
+#       let mut at = &mut a;
+#       let mut b: Vec<&Vec<i64>> = vec![];
+#       at = &mut b;
+#       let mut x = vec![1, 2];
+#       at.push(&x);
+#       x.push(3); // error[E0502]: cannot borrow `x` as mutable
+#       println!("{:?}", b);
+#       println!("{:?}", x);
+#   }
+(contract Rows (alias Vector<Ref<Vector<i64>>>) "Borrowed rows.")
+(contract main [] nil "Runs.")
+(defn main []
+  (var a:Rows [])
+  (var at:Ref<mut Rows> a)
+  (var b:Rows [])
+  (def rb:Ref<mut Rows> b)
+  (set! at rb)
+  (var x [1 2])
+  (push! at x)
+  (push! x 3)
+  (println (show b))
+  (println (show x)))
+(main)

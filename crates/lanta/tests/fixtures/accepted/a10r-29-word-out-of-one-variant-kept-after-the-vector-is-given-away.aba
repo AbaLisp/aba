@@ -1,0 +1,23 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   enum Tok<'a> { Word(&'a str), Num(i64), End }
+#   fn main() {
+#       let a = String::from("a");
+#       let toks = vec![Tok::Word(&a), Tok::Num(4), Tok::End];
+#       let w0 = match &toks[0] { Tok::Word(w) => Some(*w), _ => None };
+#       drop(toks);
+#       println!("{:?}", w0);
+#   }
+
+(contract Tok<^a> (variant (Word Ref<^a str>) (Num i64) End) "A token.")
+(contract eat<^a> [own Vector<Tok<^a>>] nil "Takes them.")
+(defn eat [v] nil)
+(contract main [] nil "Runs.")
+(defn main []
+  (def a "a")
+  (def toks [(Tok/Word a) (Tok/Num 4) Tok/End])
+  (def w0:Option<Ref<str>> (match (get toks 0) (Some t) (match t (Tok/Word w) (Some w) _ None) None None))
+  (eat toks)
+  (println (show w0)))
+(main)

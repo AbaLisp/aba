@@ -1,0 +1,27 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct Scanner<'s> { pub src: &'s Vec<String>, pub last: Option<&'s String>, pub pos: usize }
+#   pub fn scan<'s>(sc: &mut Scanner<'s>) -> Option<&'s String> {
+#       sc.last = sc.src.get(sc.pos);
+#       sc.pos += 1;
+#       match sc.last { Some(x) => Some(x), None => None }
+#   }
+#   pub fn main() {
+#       let ws = vec![String::from("a"), String::from("b")];
+#       let r = { let mut sc = Scanner { src: &ws, last: None, pos: 0 }; scan(&mut sc); scan(&mut sc) };
+#       println!("{:?}", r);
+#   }
+
+(contract Scanner<^s> (struct [src:Ref<^s Vector<str>> last:Option<Ref<^s str>> pos:usize]) "A scanner that keeps its last word.")
+(contract scan!<^s> [mut Scanner<^s>] Option<Ref<^s str>> "The next word, kept as the last.")
+(defn scan! [sc]
+  (put! sc :last (get (get sc :src) (get sc :pos)))
+  (put! sc :pos (+ 1 (get sc :pos)))
+  (match (get sc :last) (Some x) (Some x) None None))
+(contract main [] nil "Runs.")
+(defn main []
+  (def ws ["a" "b"])
+  (def r (do (var sc (Scanner :src ws :last None :pos 0)) (scan! sc) (scan! sc)))
+  (println (show r)))
+(main)

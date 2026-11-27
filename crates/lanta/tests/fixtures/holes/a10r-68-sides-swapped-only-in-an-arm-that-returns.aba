@@ -1,0 +1,12 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Moved from accepted/ on 2026-11-20: rustc refuses this as Aba writes it, as
+# a Rust lifetime does not change with the path an arm takes. The label was wrong.
+# Rust takes the same: the arm that swaps the sides of `p` returns a pairing made the right way round.
+
+(contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
+(contract f<^a ^b> [^a str ^b str i64] Pairing<^a ^b> "A pairing.")
+(defn f [a b k]
+  (var p (Pairing :left a :right b))
+  (match k 0 (do (set! p (Pairing :left b :right a)) (return (Pairing :left a :right b))) _ (set! p (Pairing :left a :right b)))
+  p)
+(println "ran")

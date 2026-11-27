@@ -1,0 +1,18 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `spans` is moved while `first`, a `&Span` into it, is used.
+
+(contract Span<^a> (struct [text:Ref<^a str> own:str at:i64]) "A span.")
+(contract eat<^a> [own Vector<Span<^a>>] nil "Takes them.")
+(defn eat [v] nil)
+(contract text-of<^a> [Span<^a>] Ref<^a str> "Its text.")
+(defn text-of [s] (get s :text))
+(contract own-of [Span] Ref<str> "Its own text.")
+(defn own-of [s] (get s :own))
+(contract main [] nil "Runs.")
+(defn main []
+  (def a "a")
+  (def spans [(Span :text a :own "o" :at 0)])
+  (def first:Option<Ref<Span>> (get spans 0))
+  (eat spans)
+  (match first (Some s) (println (get s :own)) None nil))
+(main)

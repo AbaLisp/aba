@@ -1,0 +1,10 @@
+[package]
+name = "aba2rs"
+version.workspace = true
+edition.workspace = true
+description = "Aba to Rust: the Rust a checked Aba program means, which rustc checks and builds"
+publish = false
+
+[dependencies]
+aba-core = { path = "../aba-core" }
+type-checker = { path = "../type-checker" }

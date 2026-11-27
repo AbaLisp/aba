@@ -1,0 +1,10 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# With `enum Tok<'s> { Word(&'s str), End }`, Rust refuses the same: the variant borrows a local of the function.
+
+(contract Tok<^s> (variant (Word Ref<^s str>) End) "A token.")
+(contract make [str] Tok "A token of a local.")
+(defn make [x] (def s (clone x)) (Tok/Word s))
+(contract main [] nil "Runs.")
+(defn main []
+  (println (show (make "a"))))
+(main)

@@ -1,0 +1,46 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   struct Tree { val: i64, left: Option<Box<Tree>>, right: Option<Box<Tree>> }
+#   fn insert(t: &mut Tree, x: i64) {
+#       let mut cur = t;
+#       loop {
+#           let next = if x < cur.val { &mut cur.left } else { &mut cur.right };
+#           match next {
+#               Some(n) => cur = n,
+#               None => { *next = Some(Box::new(Tree { val: x, left: None, right: None })); return; }
+#           }
+#       }
+#   }
+#   fn size(t: &Tree) -> i64 {
+#       1 + match &t.left { Some(l) => size(l), None => 0 } + match &t.right { Some(r) => size(r), None => 0 }
+#   }
+#   fn main() {
+#       let mut t = Tree { val: 5, left: None, right: None };
+#       insert(&mut t, 3);
+#       insert(&mut t, 8);
+#       insert(&mut t, 4);
+#       println!("{}", size(&t));
+#   }
+
+(contract Tree (struct [val:i64 left:Option<Tree> right:Option<Tree>]) "A tree.")
+(contract insert! [mut Tree i64] nil "Puts x in.")
+(defn insert! [t x]
+  (var cur:Ref<mut Tree> t)
+  (loop
+    (def next:Ref<mut Option<Tree>> (if (< x (get cur :val)) (get cur :left) (get cur :right)))
+    (match next
+      (Some n) (set! cur n)
+      None (do (set! next (Some (Tree :val x :left None :right None))) (return nil)))))
+(contract size [Tree] i64 "How many nodes.")
+(defn size [t]
+  (+ 1 (+ (match (get t :left) (Some l) (size l) None 0)
+          (match (get t :right) (Some r) (size r) None 0))))
+(contract main [] nil "Runs.")
+(defn main []
+  (var t (Tree :val 5 :left None :right None))
+  (insert! t 3)
+  (insert! t 8)
+  (insert! t 4)
+  (println (show (size t))))
+(main)

@@ -1,0 +1,14 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: the next round reads `v[i]` while `slot` may change it.
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var v [3 0 5 0])
+  (var slot:Option<Ref<mut i64>> None)
+  (var i 0)
+  (while (< i 4)
+    (when (== (get v i) 0) (set! slot (Some (get v i))) (set! i (+ i 1)) (continue))
+    (set! i (+ i 1)))
+  (match slot (Some s) (set! s 7) None nil)
+  (println (show v)))
+(main)

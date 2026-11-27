@@ -1,0 +1,161 @@
+# aba/collections/map: keys, each with a value, written in Aba on the Hash
+# trait. Each key goes in a bucket by its hash; the buckets double when
+# they hold three keys for every four buckets, so finding one is quick.
+
+(use aba/def)
+(use aba/flow)
+(use aba/compare)
+
+@export
+(contract Entry<K V> (struct [key:K value:V])
+  "A key and its value.")
+
+@export
+(contract Map<K V> (struct [buckets:Vector<Vector<Entry<K V>>> count:usize])
+  "Keys, each with one value. A key's type is Equal and Hash.")
+
+(contract empty-buckets<K V> [usize] Vector<Vector<Entry<K V>>>
+  "n empty buckets.")
+(defn empty-buckets [n]
+  (var buckets:Vector<Vector<Entry<K V>>> [])
+  (for [i 0 n] (push! buckets []))
+  buckets)
+
+(contract bucket-of<K:Hash> [K usize] usize
+  "Which of n buckets a key goes in.")
+(defn bucket-of [key n]
+  (match (u64 n)
+    (Ok size) (match (usize (% (hash key) size)) (Ok i) i (Err _) 0)
+    (Err _) 0))
+
+(contract place-of<K:Equal V> [Vector<Entry<K V>> K] Option<usize>
+  "Where a key is in a bucket, if it is in it.")
+(defn place-of [bucket key]
+  (for [i 0 (len bucket)]
+    (match (get bucket i)
+      (Some e) (when (== (get e :key) key) (return (Some i)))
+      None nil))
+  None)
+
+@export
+(contract new<K:Equal+Hash V> [] Map<K V>
+  "An empty map: (def m:Map<str i64> (new)).")
+(defn new [] (Map :buckets (empty-buckets 8) :count 0))
+
+(contract grow!<K:Equal+Hash V> [mut Map<K V>] nil
+  "Twice the buckets, each key moved to its new one.")
+(defn grow! [m]
+  (var old (replace! m :buckets []))
+  (var fresh:Vector<Vector<Entry<K V>>> (empty-buckets (* 2 (len old))))
+  (def n (len fresh))
+  # each entry is taken out of its old bucket and moved to its new one
+  (loop
+    (match (pop! old)
+      (Some bucket) (do
+        (var entries bucket)
+        (loop
+          (match (pop! entries)
+            (Some e) (do
+              (def i (bucket-of (get e :key) n))
+              (var b (replace! fresh i []))
+              (push! b e)
+              (put! fresh i b))
+            None (break))))
+      None (break)))
+  (put! m :buckets fresh))
+
+@export
+(contract insert!<K:Equal+Hash V> [mut Map<K V> own K own V] nil
+  "Give a key its value, in place of any it had.")
+(defn insert! [m key value]
+  (when (>= (* 4 (+ (get m :count) 1)) (* 3 (len (get m :buckets))))
+    (grow! m))
+  (def i (bucket-of key (len (get m :buckets))))
+  # taken out while changed, so the change is made in place, not copied
+  (var buckets (replace! m :buckets []))
+  (var bucket (replace! buckets i []))
+  (match (place-of bucket key)
+    (Some at) (put! bucket at (Entry :key key :value value))
+    None (do
+      (push! bucket (Entry :key key :value value))
+      (put! m :count (+ (get m :count) 1))))
+  (put! buckets i bucket)
+  (put! m :buckets buckets))
+
+(contract value-of<K V> [Entry<K V>] Ref<V>
+  "An entry's value, lent.")
+(defn value-of [e] (get e :value))
+
+@export
+(contract lookup<K:Equal+Hash V> [Map<K V> K] Option<Ref<V>>
+  "The value a key has, lent, if it has one.")
+(defn lookup [m key]
+  (match (get (get m :buckets) (bucket-of key (len (get m :buckets))))
+    (Some bucket) (match (place-of bucket key)
+      (Some at) (match (get bucket at)
+        (Some e) (Some (value-of e))
+        None None)
+      None None)
+    None None))
+
+@export
+(contract has?<K:Equal+Hash V> [Map<K V> K] bool
+  "Whether a key has a value.")
+(defn has? [m key]
+  (match (lookup m key) (Some _) true None false))
+
+@export
+(contract remove!<K:Equal+Hash V> [mut Map<K V> K] Option<V>
+  "Take a key out, giving the value it had.")
+(defn remove! [m key]
+  (def i (bucket-of key (len (get m :buckets))))
+  (var buckets (replace! m :buckets []))
+  (var bucket (replace! buckets i []))
+  # the last entry fills the gap, and the entry that was there comes out
+  (def gone:Option<Entry<K V>>
+    (match (place-of bucket key)
+      (Some at) (match (pop! bucket)
+        (Some last) (if (< at (len bucket))
+          (Some (replace! bucket at last))
+          (Some last))
+        None None)
+      None None))
+  (put! buckets i bucket)
+  (put! m :buckets buckets)
+  (match gone
+    (Some e) (do
+      (put! m :count (- (get m :count) 1))
+      (Some (match e (Entry :value v) v)))
+    None None))
+
+@export
+(contract size<K V> [Map<K V>] usize
+  "How many keys have values.")
+(defn size [m] (get m :count))
+
+@export
+(contract keys<K V> [Map<K V>] Vector<K>
+  "Every key, in no set order.")
+(defn keys [m]
+  (var out:Vector<K> [])
+  (each [bucket (get m :buckets)]
+    (each [e bucket] (push! out (clone (get e :key)))))
+  out)
+
+@export
+(contract values<K V> [Map<K V>] Vector<V>
+  "Every value, in the order of keys.")
+(defn values [m]
+  (var out:Vector<V> [])
+  (each [bucket (get m :buckets)]
+    (each [e bucket] (push! out (clone (get e :value)))))
+  out)
+
+@export
+(contract entries<K V> [Map<K V>] Vector<Entry<K V>>
+  "Every key with its value, in the order of keys.")
+(defn entries [m]
+  (var out:Vector<Entry<K V>> [])
+  (each [bucket (get m :buckets)]
+    (each [e bucket] (push! out (clone e))))
+  out)

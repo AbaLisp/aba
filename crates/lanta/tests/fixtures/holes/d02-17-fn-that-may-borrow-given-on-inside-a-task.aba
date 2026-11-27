@@ -1,0 +1,13 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# With `struct Task { name: String, run: Box<dyn Fn() -> i64> }`, Rust refuses the same: an `f` that is not `'static` put into a `Task`.
+
+(contract Op (alias (fn [] i64)) "A fn.")
+(contract Task (struct [name:str run:Op]) "A task.")
+(contract add! [mut Vector<Task> own Task] nil "Adds.")
+(defn add! [ts t] (push! ts t))
+(contract stash! [mut Vector<Task> own (fn [] i64)] nil "Keeps it through another function.")
+(defn stash! [v f] (add! v (Task :name "t" :run f)))
+(contract main [] nil "Runs.")
+(defn main []
+  (println "x"))
+(main)

@@ -1,0 +1,23 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   fn same<T: PartialEq>(a: T, b: T) -> bool { a == b }
+#   fn bigger<T: PartialOrd>(a: T, b: T) -> bool { a > b }
+#   fn main() {
+#       let v = vec![5, 2, 5];
+#       println!("{} {} {}", same(v[0], v[2]), bigger(v[0], v[1]), v[1] >= v[2]);
+#   }
+
+(contract same<T:Equal> [T T] bool "Whether they are equal.")
+(defn same [a b] (== a b))
+(contract bigger<T:Comp> [T T] bool "Whether a is more.")
+(defn bigger [a b] (< b a))
+(contract main [] nil "Runs.")
+(defn main []
+  (def v [5 2 5])
+  (print (show (same (get v 0) (get v 2))))
+  (print " ")
+  (print (show (bigger (get v 0) (get v 1))))
+  (print " ")
+  (println (show (>= (get v 1) (get v 2)))))
+(main)

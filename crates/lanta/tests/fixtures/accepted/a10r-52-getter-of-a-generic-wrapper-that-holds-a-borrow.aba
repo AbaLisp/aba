@@ -1,0 +1,25 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   struct Wrapper<T> { inner: T, tag: i64 }
+#   fn get<T>(w: &Wrapper<T>) -> &T { &w.inner }
+#   fn main() {
+#       let s = String::from("s");
+#       let w = Wrapper { inner: &s, tag: 1 };
+#       println!("{} {}", get(&w), w.tag);
+#       let o = Wrapper { inner: vec![1], tag: 2 };
+#       println!("{:?}", get(&o));
+#   }
+
+(contract Wrapper<T> (struct [inner:T tag:i64]) "A wrapper.")
+(contract get-inner<T> [Wrapper<T>] Ref<T> "What it holds.")
+(defn get-inner [w] (get w :inner))
+(contract main [] nil "Runs.")
+(defn main []
+  (def s "s")
+  (def w:Wrapper<Ref<str>> (Wrapper :inner s :tag 1))
+  (print (get-inner w)) (print " ")
+  (println (show (get w :tag)))
+  (def o (Wrapper :inner [1] :tag 2))
+  (println (show (get-inner o))))
+(main)

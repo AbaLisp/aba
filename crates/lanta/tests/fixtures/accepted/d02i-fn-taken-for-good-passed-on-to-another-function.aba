@@ -1,0 +1,16 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust takes the same: `fn pass(f: impl Fn() -> i64) -> i64 { call(f) }`, with an `f` that borrows `v`.
+
+(contract Op (alias (fn [] i64)) "A fn.")
+(contract Task (struct [name:str run:Op]) "A task.")
+(contract call [own (fn [] usize)] usize "Calls it.")
+(defn call [f] (f))
+(contract pass [own (fn [] usize)] usize "Passes it on.")
+(defn pass [f] (call f))
+(contract main [] nil "Runs.")
+(defn main []
+  (var v [1 2 3])
+  (println (show (pass (fn [] (len v)))))
+  (push! v 4)
+  (println (show v)))
+(main)

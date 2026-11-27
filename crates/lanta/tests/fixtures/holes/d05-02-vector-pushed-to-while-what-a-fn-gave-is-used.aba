@@ -1,0 +1,14 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `words.push(..)` while `w`, which `first()` gave, is used.
+
+(contract size [Ref<str>] usize "How long.")
+(defn size [s] (len s))
+(contract Tok (struct [text:str n:i64]) "A token.")
+(contract main [] nil "Runs.")
+(defn main []
+  (var words ["a" "b"])
+  (def first (fn [] (match (get words 0) (Some w) w None (panic "none"))))
+  (def w (first))
+  (push! words "c")
+  (println w))
+(main)

@@ -1,0 +1,29 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   use std::thread;
+#   struct Job<'a> { name: String, run: Box<dyn Fn() + Send + 'a> }
+#   fn start(g: impl Fn() + Send + 'static) { thread::spawn(g); }
+#   fn start_job<'a>(j: Job<'a>) { let Job { run, .. } = j; start(run) }
+#   pub fn main() {
+#       let mut v = vec![1, 2, 3];
+#       start_job(Job { name: String::from("j"), run: Box::new(|| println!("{}", v.len())) });
+#       v.push(4);
+#       println!("end");
+#   }
+#
+#   rustc: error[E0521]: borrowed data escapes outside of function
+
+(contract main [] nil "Runs.")
+(contract Run<^a> (alias (fn ^a [] nil)) "A fn that borrows.")
+(contract Job<^a> (struct [name:str run:Run<^a>]) "A job.")
+(contract start [own (fn ^static [] nil)] nil "Weaves it.")
+(defn start [g] (weave g) nil)
+(contract start-job<^a> [own Job<^a>] nil "Weaves a job.")
+(defn start-job [j] (match j (Job :run r) (start r)) nil)
+(defn main []
+  (var v [1 2 3])
+  (start-job (Job :name "j" :run (fn [] (println (show (len v))) nil)))
+  (push! v 4)
+  (println "end"))
+(main)

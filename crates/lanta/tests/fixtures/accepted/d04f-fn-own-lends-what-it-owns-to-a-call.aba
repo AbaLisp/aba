@@ -1,0 +1,12 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust takes the same: `move || { refs.pop(); refs.len() + size(&label) }`.
+
+(contract size [Ref<str>] usize "How long.")
+(defn size [s] (len s))
+(contract main [] nil "Runs.")
+(defn main []
+  (def a "a") (def label "label")
+  (var refs:Vector<Ref<str>> [a])
+  (var f (fn own [] (pop! refs) (+ (len refs) (size label))))
+  (println (show (f))))
+(main)

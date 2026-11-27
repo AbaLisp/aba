@@ -1,0 +1,23 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same function:
+#
+#   pub struct Tok<'s> { pub text: &'s Vec<i64> }
+#   pub fn pick<'a, 'b>(x: &'a Vec<i64>, y: &'b Vec<i64>) -> Tok<'a> { Tok { text: y } }
+#   // error: lifetime may not live long enough
+#
+# Here pick is accepted, so the caller believes the result borrows only
+# `a`, and `l` outlives `b`.
+(contract Res (struct [name:str]) "A resource that says when it is dropped.")
+(impl Drop Res (defn drop! [r] (println "dropped:") (println (get r :name)) nil))
+(contract Tok<^s> (struct [text:Ref<^s Res>]) "One borrow.")
+(contract pick<^a ^b> [Ref<^a Res> Ref<^b Res>] Tok<^a> "Says it holds x, holds y.")
+(defn pick [x y] (Tok :text y))
+(contract main [] nil "Runs.")
+(defn main []
+  (def a (Res :name "a"))
+  (def l:Tok
+    (do (def b (Res :name "b"))
+        (pick a b)))
+  (println "b is gone, and l still reads it:")
+  (println (get (get l :text) :name)))
+(main)

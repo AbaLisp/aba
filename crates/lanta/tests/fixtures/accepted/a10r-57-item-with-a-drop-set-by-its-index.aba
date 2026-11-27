@@ -1,0 +1,52 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   struct N { name: String }
+#   impl Drop for N { fn drop(&mut self) { println!("drop {}", self.name); } }
+#   fn mk(s: &str) -> N { N { name: s.to_string() } }
+#   fn find(v: &Vec<N>, k: &str) -> Option<usize> {
+#       for i in 0..v.len() { if v[i].name == k { return Some(i); } }
+#       None
+#   }
+#   fn early(v: &Vec<N>) -> i64 {
+#       let local = mk("local");
+#       if v.len() > 1 { return 1; }
+#       println!("not reached");
+#       0
+#   }
+#   fn main() {
+#       let mut v = vec![mk("a"), mk("b")];
+#       println!("{:?}", find(&v, "b"));
+#       println!("{}", early(&v));
+#       v.swap(0, 1);
+#       v[0] = mk("c");
+#       println!("set");
+#       v[1].name.push_str("!");
+#       println!("end");
+#   }
+
+(contract N (struct [name:str]) "Says when it is dropped.")
+(impl Drop N (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(contract mk [str] N "Makes one.")
+(defn mk [s] (N :name (clone s)))
+(contract find [Vector<N> str] Option<usize> "Where it is.")
+(defn find [v k]
+  (for [i 0 (len v)] (when (== (get (get v i) :name) k) (return (Some i))))
+  None)
+(contract early [Vector<N>] i64 "Leaves early.")
+(defn early [v]
+  (def local (mk "local"))
+  (when (> (len v) 1) (return 1))
+  (println "not reached")
+  0)
+(contract main [] nil "Runs.")
+(defn main []
+  (var v [(mk "a") (mk "b")])
+  (println (show (find v "b")))
+  (println (show (early v)))
+  (swap! v 0 1)
+  (put! v 0 (mk "c"))
+  (println "set")
+  (push! (get (get v 1) :name) "!")
+  (println "end"))
+(main)

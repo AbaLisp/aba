@@ -1,0 +1,33 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   struct Pairing<'a, 'b> { left: &'a String, right: &'b String }
+#   fn mix<'a, 'b>(o: Option<&mut Pairing<'a, 'b>>) { match o { Some(p) => p.left = p.right, None => {} } }
+#   fn some<T>(x: &mut T) -> Option<&mut T> { Some(x) }
+#   pub fn main() {
+#       let a = String::from("a");
+#       let mut out: Vec<&String> = vec![];
+#       { let b = String::from("b");
+#         let mut p = Pairing { left: &a, right: &b };
+#         mix(some(&mut p));
+#         out.push(p.left); }
+#       println!("{:?}", out);
+#   }
+#
+#   rustc: error: lifetime may not live long enough
+
+(contract main [] nil "Runs.")
+(contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two.")
+(contract mix<^a ^b> [own Option<Ref<mut Pairing<^a ^b>>>] nil "Puts the right on the left.")
+(defn mix [o] (match o (Some p) (put! p :left (get p :right)) None nil))
+(contract some!<T> [mut T] Option<Ref<mut T>> "A borrow of it, to change.")
+(defn some! [x] (Some x))
+(defn main []
+  (def a "a")
+  (var out:Vector<Ref<str>> [])
+  (do (def b "b")
+      (var p (Pairing :left a :right b))
+      (mix (some! p))
+      (push! out (get p :left)))
+  (println (show out)))
+(main)

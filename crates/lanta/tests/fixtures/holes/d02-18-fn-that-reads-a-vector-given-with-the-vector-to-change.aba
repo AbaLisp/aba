@@ -1,0 +1,12 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `call_with(|| v.len(), &mut v)`.
+
+(contract Op (alias (fn [] usize)) "A fn.")
+(contract Task (struct [name:str run:Op]) "A task.")
+(contract call-with! [own (fn [] usize) mut Vector<i64>] usize "Calls it, and pushes.")
+(defn call-with! [f v] (push! v 9) (f))
+(contract main [] nil "Runs.")
+(defn main []
+  (var v [1 2 3])
+  (println (show (call-with! (fn [] (len v)) v))))
+(main)

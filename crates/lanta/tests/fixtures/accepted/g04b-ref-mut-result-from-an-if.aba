@@ -1,0 +1,23 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct Item { pub name: String, pub qty: i64 }
+#   pub fn pick<'a>(a: &'a mut Item, b: &'a mut Item, first: bool) -> &'a mut Item { if first { a } else { b } }
+#   pub fn main() {
+#       let mut a = Item { name: String::from("a"), qty: 1 };
+#       let mut b = Item { name: String::from("b"), qty: 1 };
+#       pick(&mut a, &mut b, false).qty = 9;
+#       println!("{} {}", a.qty, b.qty);
+#   }
+
+(contract Item (struct [name:str qty:i64]) "A thing.")
+(contract pick! [mut Item mut Item bool] Ref<mut Item> "One of two, to change.")
+(defn pick! [a b first?] (if first? a b))
+(contract main [] nil "Runs.")
+(defn main []
+  (var a (Item :name "a" :qty 1))
+  (var b (Item :name "b" :qty 1))
+  (put! (pick! a b false) :qty 9)
+  (println (show a))
+  (println (show b)))
+(main)

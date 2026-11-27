@@ -1,0 +1,19 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub fn index_of(v: &Vec<i64>, n: i64) -> i64 {
+#       let mut i = 0;
+#       loop {
+#           if v[i as usize] == n { return i; }
+#           i += 1;
+#       }
+#   }
+#   pub fn main() { println!("{}", index_of(&vec![4, 5, 6], 5)); }
+
+(contract index-of [Vector<i64> i64] usize "Where n is; n is in v.")
+(defn index-of [v n]
+  (var i 0)
+  (loop
+    (when (== (match (get v i) (Some x) x None n) n) (return i))
+    (set! i (+ i 1))))
+(println (show (index-of [4 5 6] 5)))

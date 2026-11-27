@@ -1,0 +1,17 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub fn main() {
+#       let mut v = vec![String::from("a"), String::from("b")];
+#       let x: &str = &v[0];
+#       match x { "a" => v.push(String::from("c")), _ => {} }
+#       println!("{:?}", v);
+#   }
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var v ["a" "b"])
+  (def x:Ref<str> (get v 0))
+  (match x "a" (push! v "c") _ nil)
+  (println (show v)))
+(main)

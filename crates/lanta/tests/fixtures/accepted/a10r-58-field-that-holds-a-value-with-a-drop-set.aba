@@ -1,0 +1,38 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   struct N { name: String }
+#   impl Drop for N { fn drop(&mut self) { println!("drop {}", self.name); } }
+#   fn mk(s: &str) -> N { N { name: s.to_string() } }
+#   struct Holder { slot: Option<N>, items: Vec<N> }
+#   fn main() {
+#       let mut h = Holder { slot: Some(mk("slot")), items: vec![mk("i1")] };
+#       h.slot = Some(mk("new"));
+#       println!("put");
+#       h.items.push(mk("i2"));
+#       if let Some(n) = &h.slot { println!("has {}", n.name); }
+#       for it in h.items.iter_mut() { it.name.push_str("!"); }
+#       h.items = Vec::new();
+#       println!("cleared");
+#       h.slot = None;
+#       println!("end");
+#   }
+
+(contract N (struct [name:str]) "Says when it is dropped.")
+(impl Drop N (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(contract mk [str] N "Makes one.")
+(defn mk [s] (N :name (clone s)))
+(contract Holder (struct [slot:Option<N> items:Vector<N>]) "Holds some.")
+(contract main [] nil "Runs.")
+(defn main []
+  (var h (Holder :slot (Some (mk "slot")) :items [(mk "i1")]))
+  (put! h :slot (Some (mk "new")))
+  (println "put")
+  (push! (get h :items) (mk "i2"))
+  (match (get h :slot) (Some n) (do (print "has ") (println (get n :name))) None nil)
+  (each! [it (get h :items)] (push! (get it :name) "!"))
+  (put! h :items [])
+  (println "cleared")
+  (put! h :slot None)
+  (println "end"))
+(main)

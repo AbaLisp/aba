@@ -1,0 +1,12 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `a` does not live long enough for `words`.
+
+(contract feed [own (fn mut [Ref<str>] i64) Ref<str>] i64 "Calls f with s.")
+(defn feed [f s] (var g f) (g s))
+(contract main [] nil "Runs.")
+(defn main []
+  (var words:Vector<Ref<str>> [])
+  (def keep! (fn [s:Ref<str>] (push! words s) nil))
+  (do (def a "a") (keep! a) (println a))
+  (println (show words)))
+(main)

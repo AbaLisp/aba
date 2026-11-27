@@ -1,0 +1,17 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub fn main() {
+#       let mut grid = Vec::new();
+#       grid.push(Vec::new());
+#       grid[0].push(1);
+#       println!("{:?}", grid);
+#   }
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var grid [])
+  (push! grid [])
+  (push! (get grid 0) 1)
+  (println (show grid)))
+(main)

@@ -1,0 +1,13 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# With `struct Task { name: String, run: Box<dyn Fn() -> usize> }`, Rust refuses the same: `local` does not live long enough.
+
+(contract Op (alias (fn [] usize)) "A fn.")
+(contract Task (struct [name:str run:Op]) "A task.")
+(contract run [Task] usize "Runs it.")
+(defn run [t] ((get t :run)))
+(contract reg! [mut Vector<Task>] nil "Keeps a task that reads a local.")
+(defn reg! [ts] (def local [1 2]) (push! ts (Task :name "t" :run (fn [] (len local)))) (println (show local)))
+(contract main [] nil "Runs.")
+(defn main []
+  (println "x"))
+(main)

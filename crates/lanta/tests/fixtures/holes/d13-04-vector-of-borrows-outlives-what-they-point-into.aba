@@ -1,0 +1,11 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `rows` does not live long enough.
+
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var kept:Vector<Ref<mut Vector<i64>>> [])
+  (do (var rows [[1] [2]])
+      (each! [row rows] (push! kept row)))
+  (each! [r kept] (push! r 7)))
+(main)

@@ -1,0 +1,18 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub fn main() {
+#       let fallback = String::from("none");
+#       let r = { let pick = || &fallback; pick() };
+#       println!("{}", r);
+#       println!("{}", fallback);
+#   }
+
+(contract Pick (alias (fn [] Ref<str>)) "A fn that lends a text.")
+(contract main [] nil "Runs.")
+(defn main []
+  (def fallback "none")
+  (def r (do (def pick:Pick (fn [] fallback)) (pick)))
+  (println r)
+  (println fallback))
+(main)

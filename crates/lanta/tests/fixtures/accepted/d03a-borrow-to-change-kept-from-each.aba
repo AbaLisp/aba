@@ -1,0 +1,28 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   #[derive(Debug)]
+#   pub struct Item { pub name: String, pub qty: i64 }
+#   pub fn pick<'a>(v: &'a mut Vec<Item>, name: &str) -> Option<&'a mut Item> {
+#       let mut found: Option<&mut Item> = None;
+#       for it in v.iter_mut() { if it.name == name { found = Some(it); } }
+#       found
+#   }
+#   pub fn main() {
+#       let mut v = vec![Item { name: String::from("a"), qty: 1 }, Item { name: String::from("a"), qty: 2 }];
+#       match pick(&mut v, "a") { Some(it) => it.qty = 5, None => {} }
+#       println!("{:?}", v);
+#   }
+
+(contract Item (struct [name:str qty:i64]) "An item.")
+(contract pick! [mut Vector<Item> str] Option<Ref<mut Item>> "The last item with that name, to change.")
+(defn pick! [v name]
+  (var found:Option<Ref<mut Item>> None)
+  (each! [it v] (when (== (get it :name) name) (set! found (Some it))))
+  found)
+(contract main [] nil "Runs.")
+(defn main []
+  (var v [(Item :name "a" :qty 1) (Item :name "a" :qty 2)])
+  (match (pick! v "a") (Some it) (put! it :qty 5) None nil)
+  (println (show v)))
+(main)

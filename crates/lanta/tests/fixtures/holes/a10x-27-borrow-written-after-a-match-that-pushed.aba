@@ -1,0 +1,12 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `*r = 6` after an arm that may have pushed to `v`.
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var v [1 2])
+  (def r:Ref<mut i64> (get v 0))
+  (def k 0)
+  (match (== k 0) true (push! v 3) false (set! r 5))
+  (set! r 6)
+  (println (show v)))
+(main)

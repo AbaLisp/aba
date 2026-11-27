@@ -1,0 +1,14 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: a borrow of what an `FnMut` closure owns cannot leave its body.
+
+(contract size [Ref<str>] usize "How long.")
+(defn size [s] (len s))
+(contract Tok (struct [text:str n:i64]) "A token.")
+(contract main [] nil "Runs.")
+(defn main []
+  (var words ["a"])
+  (var grow (fn own [] (push! words "x") (match (get words 0) (Some w) w None (panic "none"))))
+  (def a (grow))
+  (def b (grow))
+  (println a))
+(main)

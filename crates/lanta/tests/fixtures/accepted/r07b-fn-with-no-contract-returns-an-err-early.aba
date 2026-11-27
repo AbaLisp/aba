@@ -1,0 +1,15 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub fn main() {
+#       let check = |x: i64| { if x < 0 { return Err(String::from("neg")); } Ok(x * 2) };
+#       println!("{:?}", check(4));
+#       println!("{:?}", check(-4));
+#   }
+
+(contract main [] nil "Runs.")
+(defn main []
+  (def check (fn [x:i64] (when (< x 0) (return (Err "neg"))) (Ok (* x 2))))
+  (println (show (check 4)))
+  (println (show (check -4))))
+(main)

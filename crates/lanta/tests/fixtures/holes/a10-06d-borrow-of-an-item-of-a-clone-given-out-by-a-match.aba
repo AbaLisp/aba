@@ -1,0 +1,22 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   #[derive(Clone)]
+#   struct View<'a> { text: &'a String, n: i64 }
+#   pub fn main() {
+#       let s = String::from("s");
+#       let views = vec![vec![View { text: &s, n: 1 }]];
+#       let r: &Vec<View> = match views.clone().get(0) { Some(v) => v, None => panic!("n") };
+#       println!("{}", r.len());
+#   }
+#
+#   rustc: error[E0716]: temporary value dropped while borrowed
+
+(contract main [] nil "Runs.")
+(contract View<^a> (struct [text:Ref<^a str> n:i64]) "A look at a text.")
+(defn main []
+  (def s "s")
+  (def views [[(View :text s :n 1)]])
+  (def r:Ref<Vector<View>> (match (get (clone views) 0) (Some v) v None (panic "n")))
+  (println (show (len r))))
+(main)

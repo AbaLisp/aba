@@ -1,0 +1,18 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub fn age_of(v: &Vec<i64>, i: usize) -> i64 { v[i] }
+#   pub fn main() {
+#       let v = vec![3, 9, 2];
+#       let x: i64 = v[1];
+#       println!("{}", x + age_of(&v, 0));
+#   }
+
+(contract age-of [Vector<i64> usize] i64 "Item i.")
+(defn age-of [v i] (get v i))
+(contract main [] nil "Runs.")
+(defn main []
+  (def v [3 9 2])
+  (def x:i64 (get v 1))
+  (println (show (+ x (age-of v 0)))))
+(main)

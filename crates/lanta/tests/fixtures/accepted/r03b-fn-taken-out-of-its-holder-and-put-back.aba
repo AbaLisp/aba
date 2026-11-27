@@ -1,0 +1,48 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct Button { pub label: String, pub on_click: Box<dyn Fn(i64) -> i64> }
+#   pub fn decorate(b: &mut Button) {
+#       let old = std::mem::replace(&mut b.on_click, Box::new(|x| x));
+#       b.on_click = Box::new(move |x| 1 + old(x));
+#   }
+#   pub fn swap_back(b: &mut Button) {
+#       let old = std::mem::replace(&mut b.on_click, Box::new(|x| x));
+#       b.on_click = old;
+#   }
+#   pub fn wrap_last(ops: &mut Vec<Box<dyn Fn(i64) -> i64>>) {
+#       match ops.pop() { Some(old) => ops.push(Box::new(move |x| 1 + old(x))), None => {} }
+#   }
+#   pub fn main() {
+#       let mut b = Button { label: String::from("abc"), on_click: Box::new(|x| x * 2) };
+#       decorate(&mut b);
+#       swap_back(&mut b);
+#       println!("{}", (b.on_click)(5));
+#       let mut ops: Vec<Box<dyn Fn(i64) -> i64>> = vec![Box::new(|x| x * 2)];
+#       wrap_last(&mut ops);
+#       println!("{}", ops[0](5));
+#   }
+
+(contract Op (alias (fn [i64] i64)) "An op.")
+(contract Button (struct [label:str on-click:Op]) "A button.")
+(contract decorate! [mut Button] nil "Wraps the handler in another.")
+(defn decorate! [b]
+  (def old (replace! b :on-click (fn [x:i64] x)))
+  (put! b :on-click (fn own [x:i64] (+ 1 (old x)))))
+(contract swap-back! [mut Button] nil "Takes the handler out and puts it back.")
+(defn swap-back! [b]
+  (def old (replace! b :on-click (fn [x:i64] x)))
+  (put! b :on-click old))
+(contract wrap-last! [mut Vector<Op>] nil "Wraps the last op.")
+(defn wrap-last! [ops]
+  (match (pop! ops) (Some old) (push! ops (fn own [x:i64] (+ 1 (old x)))) None nil))
+(contract main [] nil "Runs.")
+(defn main []
+  (var b (Button :label "abc" :on-click (fn [x:i64] (* x 2))))
+  (decorate! b)
+  (swap-back! b)
+  (println (show ((get b :on-click) 5)))
+  (var ops:Vector<Op> [(fn [x:i64] (* x 2))])
+  (wrap-last! ops)
+  (each [f ops] (println (show (f 5)))))
+(main)

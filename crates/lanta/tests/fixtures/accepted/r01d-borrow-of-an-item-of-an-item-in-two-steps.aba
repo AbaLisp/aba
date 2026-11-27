@@ -1,0 +1,30 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   #[derive(Debug)]
+#   pub struct Leaf { pub tag: String, pub n: i64 }
+#   #[derive(Debug)]
+#   pub struct Mid { pub label: String, pub leaves: Vec<Leaf> }
+#   pub fn set_n(l: &mut Leaf) { l.n = 7; }
+#   pub fn main() {
+#       let mut v = vec![
+#           Mid { label: String::from("m0"), leaves: vec![Leaf { tag: String::from("a"), n: 0 }, Leaf { tag: String::from("b"), n: 0 }] },
+#           Mid { label: String::from("m1"), leaves: vec![Leaf { tag: String::from("d"), n: 0 }, Leaf { tag: String::from("e"), n: 0 }] },
+#       ];
+#       let m: &mut Mid = &mut v[1];
+#       set_n(&mut m.leaves[1]);
+#       println!("{:?}", v);
+#   }
+
+(contract Leaf (struct [tag:str n:i64]) "A leaf.")
+(contract Mid (struct [label:str leaves:Vector<Leaf>]) "Holds leaves.")
+(contract set-n! [mut Leaf] nil "Sets n.")
+(defn set-n! [l] (put! l :n 7))
+(contract main [] nil "Runs.")
+(defn main []
+  (var v [(Mid :label "m0" :leaves [(Leaf :tag "a" :n 0) (Leaf :tag "b" :n 0)])
+          (Mid :label "m1" :leaves [(Leaf :tag "d" :n 0) (Leaf :tag "e" :n 0)])])
+  (def m:Ref<mut Mid> (get v 1))
+  (set-n! (get (get m :leaves) 1))
+  (println (show v)))
+(main)

@@ -1,0 +1,13 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust takes the same: `fn longest<'a>(refs: &mut Vec<&'a mut Vec<i64>>) -> Option<&'a mut Vec<i64>> { refs.pop() }`.
+
+(contract longest! [mut Vector<Ref<mut Vector<i64>>>] Option<Ref<mut Vector<i64>>> "The last, taken out.")
+(defn longest! [refs] (pop! refs))
+(contract main [] nil "Runs.")
+(defn main []
+  (var rows [[1] [2] [3]])
+  (var kept:Vector<Ref<mut Vector<i64>>> [])
+  (each! [row rows] (push! kept row))
+  (match (longest! kept) (Some r) (push! r 5) None nil)
+  (println (show rows)))
+(main)

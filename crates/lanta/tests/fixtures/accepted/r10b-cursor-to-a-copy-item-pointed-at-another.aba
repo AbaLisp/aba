@@ -1,0 +1,24 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub fn slot(v: &mut Vec<i64>, i: usize) -> &mut i64 { &mut v[i] }
+#   pub fn main() {
+#       let mut nums = vec![1, 2, 3];
+#       let mut cur: &mut i64 = slot(&mut nums, 0);
+#       *cur = 5;
+#       cur = slot(&mut nums, 2);
+#       *cur = 99;
+#       println!("{:?}", nums);
+#   }
+
+(contract slot! [mut Vector<i64> usize] Ref<mut i64> "Item i, lent to change.")
+(defn slot! [v i] (get v i))
+(contract main [] nil "Runs.")
+(defn main []
+  (var nums [1 2 3])
+  (var cur:Ref<mut i64> (slot! nums 0))
+  (set! cur 5)
+  (set! cur (slot! nums 2))
+  (set! cur 99)
+  (println (show nums)))
+(main)

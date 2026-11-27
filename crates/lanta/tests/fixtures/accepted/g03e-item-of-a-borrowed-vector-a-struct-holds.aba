@@ -1,0 +1,24 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct View<'v> { pub items: &'v Vec<String>, pub at: usize }
+#   pub fn current<'v>(v: &View<'v>) -> Option<&'v String> { v.items.get(v.at) }
+#   pub fn first_word<'s>(ws: &'s Vec<String>) -> Option<&'s String> {
+#       let v = View { items: ws, at: 0 };
+#       current(&v)
+#   }
+#   pub fn main() {
+#       let items = vec![String::from("x"), String::from("y")];
+#       println!("{:?}", first_word(&items));
+#   }
+
+(contract View<^v> (struct [items:Ref<^v Vector<str>> at:usize]) "A place in a borrowed vector.")
+(contract current<^v> [View<^v>] Option<Ref<^v str>> "The item at the view's place, lent from the vector.")
+(defn current [v] (get (get v :items) (get v :at)))
+(contract first-word [^s Vector<str>] Option<Ref<^s str>> "Through a view that ends here.")
+(defn first-word [ws] (def v (View :items ws :at 0)) (current v))
+(contract main [] nil "Runs.")
+(defn main []
+  (def items ["x" "y"])
+  (println (show (first-word items))))
+(main)

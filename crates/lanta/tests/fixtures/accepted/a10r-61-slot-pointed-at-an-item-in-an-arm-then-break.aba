@@ -1,0 +1,15 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust takes the same, with `match v[i] == 0 { true => { slot = Some(&mut v[i]); break; } false => {} }`,
+# and prints [3, 7, 5, 0].
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var v [3 0 5 0])
+  (var slot:Option<Ref<mut i64>> None)
+  (for [i 0 (len v)]
+    (match (== (get v i) 0)
+      true (do (set! slot (Some (get v i))) (break))
+      false nil))
+  (match slot (Some s) (set! s 7) None nil)
+  (println (show v)))
+(main)

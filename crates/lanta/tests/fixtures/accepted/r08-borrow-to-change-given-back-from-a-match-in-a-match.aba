@@ -1,0 +1,33 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   #[derive(Debug)]
+#   pub struct Node { pub name: String, pub kid: Option<Box<Node>> }
+#   pub fn kid(n: &mut Node) -> Option<&mut Node> { match &mut n.kid { Some(k) => Some(k), None => None } }
+#   pub fn grandkid(n: &mut Node) -> Option<&mut Node> {
+#       match kid(n) {
+#           Some(k) => match kid(k) { Some(g) => Some(g), None => None },
+#           None => None,
+#       }
+#   }
+#   pub fn main() {
+#       let mut root = Node { name: String::from("root"), kid: Some(Box::new(
+#           Node { name: String::from("a"), kid: Some(Box::new(Node { name: String::from("b"), kid: None })) })) };
+#       match grandkid(&mut root) { Some(g) => g.name = String::from("B"), None => {} }
+#       println!("{:?}", root);
+#   }
+
+(contract Node (struct [name:str kid:Option<Node>]) "A chain of names.")
+(contract kid! [mut Node] Option<Ref<mut Node>> "The kid, to change.")
+(defn kid! [n] (match (get n :kid) (Some k) (Some k) None None))
+(contract grandkid! [mut Node] Option<Ref<mut Node>> "The kid's kid, to change.")
+(defn grandkid! [n]
+  (match (kid! n)
+    (Some k) (match (kid! k) (Some g) (Some g) None None)
+    None None))
+(contract main [] nil "Runs.")
+(defn main []
+  (var root (Node :name "root" :kid (Some (Node :name "a" :kid (Some (Node :name "b" :kid None))))))
+  (match (grandkid! root) (Some g) (put! g :name "B") None nil)
+  (println (show root)))
+(main)

@@ -1,0 +1,12 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# `kept` is typed by the push, as a vector of borrows into `rows`,
+# which is then pushed to while `kept` is still read.
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var kept [])
+  (var rows [[1] [2]])
+  (push! kept (get rows 0))
+  (push! rows [3])
+  (println (show kept)))
+(main)

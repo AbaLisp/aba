@@ -1,0 +1,14 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+(contract Item (struct [name:str qty:i64]) "A thing in stock.")
+(contract first! [mut Vector<Item>] Option<Ref<mut Item>> "The first item, to change.")
+(defn first! [items] (if (> (len items) 0) (Some (get items 0)) None))
+(contract f [] nil "slot points into items from the end of round one; round two replaces items first.")
+(defn f []
+  (var items [(Item :name "a" :qty 1)])
+  (var slot:Option<Ref<mut Item>> None)
+  (for [i 0 2]
+    (set! items [(Item :name "b" :qty 2)])
+    (match slot (Some it) (put! it :qty 99) None nil)
+    (set! slot (first! items)))
+  (println (show items)))
+(f)

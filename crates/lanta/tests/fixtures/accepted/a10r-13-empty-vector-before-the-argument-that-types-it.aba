@@ -1,0 +1,29 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   fn count<T>(a: &Vec<T>, b: &Vec<T>) -> usize { a.len() + b.len() }
+#   fn both<T>(a: Option<T>, b: Option<T>) -> Vec<T> { let mut out: Vec<T> = Vec::new(); if let Some(x) = a { out.push(x); } if let Some(y) = b { out.push(y); } out }
+#   fn main() {
+#       let v = vec![1, 2];
+#       println!("{}", count(&v, &Vec::new()));
+#       println!("{}", count(&Vec::new(), &v));
+#       println!("{:?}", both(Some(1), None));
+#       println!("{:?}", both(None, Some(2)));
+#   }
+
+(contract count<T> [Vector<T> Vector<T>] usize "Both lengths.")
+(defn count [a b] (+ (len a) (len b)))
+(contract both<T> [own Option<T> own Option<T>] Vector<T> "What they hold.")
+(defn both [a b]
+  (var out:Vector<T> [])
+  (match a (Some x) (push! out x) None nil)
+  (match b (Some y) (push! out y) None nil)
+  out)
+(contract main [] nil "Runs.")
+(defn main []
+  (def v [1 2])
+  (println (show (count v [])))
+  (println (show (count [] v)))
+  (println (show (both (Some 1) None)))
+  (println (show (both None (Some 2)))))
+(main)

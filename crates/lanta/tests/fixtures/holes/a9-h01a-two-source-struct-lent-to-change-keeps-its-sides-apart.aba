@@ -1,0 +1,41 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   pub struct Res { pub name: String }
+#   impl Drop for Res { fn drop(&mut self) { println!("drop {}", self.name); } }
+#   pub fn make(n: &str) -> Res { println!("make {}", n); Res { name: n.to_string() } }
+#   pub struct Pairing<'a, 'b> { pub left: &'a Res, pub right: &'b Res }
+#   pub fn mix<'x>(p: &mut Pairing<'x, 'x>) { p.left = p.right; }
+#   pub fn main() {
+#       let a = make("long");
+#       let r: &Res = {
+#           let b = make("short");
+#           let mut p = Pairing { left: &a, right: &b };
+#           mix(&mut p);
+#           p.left
+#       };
+#       // error[E0597]: `b` does not live long enough
+#       println!("b is gone");
+#       println!("{}", r.name);
+#   }
+#
+# Here `p` still counts as holding only `a` under ^a after `mix!` changed
+# it, so `(get p :left)` leaves the block, and `b` is read after its drop.
+(contract Res (struct [name:str]) "A resource that says when it is dropped.")
+(impl Drop Res (defn drop! [r] (print "drop ") (println (get r :name)) nil))
+(contract make [str] Res "A new one.")
+(defn make [n] (print "make ") (println n) (Res :name (clone n)))
+(contract Pairing<^a ^b> (struct [left:Ref<^a Res> right:Ref<^b Res>]) "Two borrows.")
+(contract mix!<^x> [mut Pairing<^x ^x>] nil "Makes left the right.")
+(defn mix! [p] (put! p :left (get p :right)))
+(contract main [] nil "Runs.")
+(defn main []
+  (def a (make "long"))
+  (def r:Ref<Res>
+    (do (def b (make "short"))
+        (var p (Pairing :left a :right b))
+        (mix! p)
+        (get p :left)))
+  (println "b is gone")
+  (println (get r :name)))
+(main)

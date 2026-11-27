@@ -1,0 +1,13 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `v.push(..)` while the item `first(&mut v)` gave is used after.
+
+(contract first!<T> [mut Vector<T>] Option<Ref<mut T>> "The first item, to change.")
+(defn first! [v] (var it (iter! v)) (next! it))
+(contract main [] nil "Runs.")
+(defn main []
+  (var v [[1] [2]])
+  (def a (first! v))
+  (push! v [3])
+  (match a (Some x) (push! x 1) None nil)
+  (println (show v)))
+(main)

@@ -1,0 +1,15 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust takes the same: `fn counter(n: i64) -> impl Fn() -> i64 + 'static`,
+# and `fn spawn(k: impl Fn() -> i64 + 'static)`.
+
+(contract counter [usize] (fn ^static [] usize) "A fn that owns what it reads.")
+(defn counter [n] (fn [] (+ n 1)))
+(contract spawn [own (fn ^static [] usize)] usize "Calls a fn that borrows nothing.")
+(defn spawn [k] (k))
+(contract main [] nil "Runs.")
+(defn main []
+  (var v [1 2])
+  (def c (counter (len v)))
+  (push! v 3)
+  (println (show (spawn c))))
+(main)

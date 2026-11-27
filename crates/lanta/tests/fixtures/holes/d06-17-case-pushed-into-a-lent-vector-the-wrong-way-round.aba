@@ -1,0 +1,10 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# With `enum Two<'a, 'b> { Both(&'a str, &'b str), Left(&'a str), Neither }`, Rust refuses the same: `v.push(Two::Both(r, l))`.
+
+(contract Two<^a ^b> (variant (Both Ref<^a str> Ref<^b str>) (Left Ref<^a str>) Neither) "Two borrows.")
+(contract add!<^a ^b> [mut Vector<Two<^a ^b>> Ref<^a str> Ref<^b str>] nil "Adds, the wrong way round.")
+(defn add! [v l r] (push! v (Two/Both r l)))
+(contract main [] nil "Runs.")
+(defn main []
+  (println "x"))
+(main)

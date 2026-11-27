@@ -1,0 +1,30 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   pub struct Res { pub name: String }
+#   impl Drop for Res { fn drop(&mut self) { println!("drop {}", self.name); } }
+#   pub fn make(n: &str) -> Res { println!("make {}", n); Res { name: n.to_string() } }
+#   pub fn main() {
+#       let mut seen: Vec<&Res> = vec![];
+#       let mut f = |x: &Res| seen.push(x);
+#       // error[E0521]: borrowed data escapes outside of closure
+#       { let tmp = make("short"); f(&tmp); }
+#       println!("tmp is gone");
+#       for s in &seen { println!("{}", s.name); }
+#   }
+#
+# With `|x| seen.push(x)` Rust says E0597, `tmp` does not live long enough.
+# Here the fn puts a borrow of its argument into `seen`, which it captured
+# to change, and neither the fn nor the call tells `seen` what it holds.
+(contract Res (struct [name:str]) "A resource that says when it is dropped.")
+(impl Drop Res (defn drop! [r] (print "drop ") (println (get r :name)) nil))
+(contract make [str] Res "A new one.")
+(defn make [n] (print "make ") (println n) (Res :name (clone n)))
+(contract main [] nil "Runs.")
+(defn main []
+  (var seen:Vector<Ref<Res>> [])
+  (def f (fn [x:Res] (push! seen x)))
+  (do (def tmp (make "short")) (f tmp))
+  (println "tmp is gone")
+  (each [s seen] (println (get s :name))))
+(main)

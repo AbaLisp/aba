@@ -1,0 +1,31 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   struct Item { name: String, qty: i64 }
+#   fn beats(best: &Option<&mut Item>, q: i64) -> bool {
+#       match best { Some(b) => q > b.qty, None => true }
+#   }
+#   fn main() {
+#       let mut v = vec![Item { name: String::from("a"), qty: 1 }, Item { name: String::from("b"), qty: 5 }];
+#       let mut best: Option<&mut Item> = None;
+#       for it in v.iter_mut() {
+#           if beats(&best, it.qty) { best = Some(it); }
+#       }
+#       if let Some(b) = best { b.qty = 0; }
+#       println!("{} {}", v[0].qty, v[1].qty);
+#   }
+
+(contract Item (struct [name:str qty:i64]) "An item.")
+(contract beats [Option<Ref<mut Item>> i64] bool "Whether q is more.")
+(defn beats [best q] (match best (Some b) (> q (get b :qty)) None true))
+(contract main [] nil "Runs.")
+(defn main []
+  (var v [(Item :name "a" :qty 1) (Item :name "b" :qty 5)])
+  (var best:Option<Ref<mut Item>> None)
+  (each! [it v]
+    (when (beats best (get it :qty)) (set! best (Some it))))
+  (match best (Some b) (put! b :qty 0) None nil)
+  (print (show (get (get v 0) :qty)))
+  (print " ")
+  (println (show (get (get v 1) :qty))))
+(main)

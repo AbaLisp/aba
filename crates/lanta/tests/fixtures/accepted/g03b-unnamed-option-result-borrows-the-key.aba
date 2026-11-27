@@ -1,0 +1,33 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub fn find<'s>(words: &'s Vec<String>, key: &str) -> Option<&'s String> {
+#       for w in words { if w == key { return Some(w); } }
+#       None
+#   }
+#   pub fn main() {
+#       let words = vec![String::from("a"), String::from("b")];
+#       let found = find(&words, &String::from("a"));
+#       let mut key = String::from("b");
+#       let other = find(&words, &key);
+#       key.push('!');
+#       println!("{:?} {:?} {}", found, other, key);
+#   }
+
+# The Rust above names the lifetime of the words alone, so the source name
+# is written here too: with none, Aba ties the result to every argument.
+(contract find [^s Vector<str> str] Option<Ref<^s str>> "The word equal to the key, lent.")
+(defn find [words key]
+  (each [w words] (when (== w key) (return (Some w))))
+  None)
+(contract main [] nil "Runs.")
+(defn main []
+  (def words ["a" "b"])
+  (def found (find words (clone "a")))
+  (var key "b")
+  (def other (find words key))
+  (push! key "!")
+  (println (show found))
+  (println (show other))
+  (println key))
+(main)

@@ -1,0 +1,10 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+@(derive Copy) (contract Point (struct [x:i64 y:i64]) "A point.")
+(contract f [] nil "pt changes while a borrows its x.")
+(defn f []
+  (var pt (Point :x 1 :y 2))
+  (def a:Ref<i64> (get pt :x))
+  (put! pt :x 9)
+  (println (show a))
+  (println (show pt)))
+(f)

@@ -1,0 +1,23 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   fn twice<T: Copy>(x: T) -> Vec<T> {
+#       let mut out = Vec::new();
+#       out.push(x);
+#       out.push(x);
+#       out
+#   }
+#   pub fn main() {
+#       println!("{:?}", twice(4));
+#   }
+
+(contract twice<T:Copy> [T] Vector<T> "Two of it.")
+(defn twice [x]
+  (var out [])
+  (push! out x)
+  (push! out x)
+  out)
+(contract main [] nil "Runs.")
+(defn main []
+  (println (show (twice 4))))
+(main)

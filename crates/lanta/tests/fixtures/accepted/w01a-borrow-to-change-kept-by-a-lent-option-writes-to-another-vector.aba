@@ -1,0 +1,31 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles and prints [1, 2, 3, 4] then [7, 8, 9]:
+#
+#   pub fn aim<'a>(o: &mut Option<&'a mut Vec<i64>>, v: &'a mut Vec<i64>) { *o = Some(v); }
+#   pub fn use_it(o: Option<&mut Vec<i64>>, _other: &mut Vec<i64>) { match o { Some(c) => c.push(4), None => {} } }
+#   pub fn main() {
+#       let mut second = vec![1, 2, 3];
+#       let mut third = vec![7, 8, 9];
+#       let mut o: Option<&mut Vec<i64>> = None;
+#       aim(&mut o, &mut second);
+#       use_it(o, &mut third);
+#       println!("{:?}", second);
+#       println!("{:?}", third);
+#   }
+#
+# Here the 4 is pushed onto `third`: the borrow `aim!` put into `o` points
+# at the slot its parameter `v` was in, which is `other` while `use!` runs.
+(contract aim!<^a> [mut Option<Ref<^a mut Vector<i64>>> ^a mut Vector<i64>] nil "Points it at v.")
+(defn aim! [o v] (set! o (Some v)))
+(contract use! [own Option<Ref<mut Vector<i64>>> mut Vector<i64>] nil "Pushes through it.")
+(defn use! [o other] (match o (Some c) (push! c 4) None nil))
+(contract main [] nil "Runs.")
+(defn main []
+  (var second [1 2 3])
+  (var third [7 8 9])
+  (var o:Option<Ref<mut Vector<i64>>> None)
+  (aim! o second)
+  (use! o third)
+  (println (show second))
+  (println (show third)))
+(main)

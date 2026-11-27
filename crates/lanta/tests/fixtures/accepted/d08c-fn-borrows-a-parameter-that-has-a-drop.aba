@@ -1,0 +1,19 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# With a `Noisy` that has `impl Drop`, Rust takes the same for a parameter lent and for one taken.
+
+(contract Noisy (struct [name:str]) "Says when it is dropped.")
+(impl Drop Noisy (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(contract eat [own Noisy] nil "Takes a Noisy.")
+(defn eat [n] nil)
+(contract Len (alias (fn [] usize)) "A fn that gives a length.")
+(contract use-it [Noisy] usize "Reads one it was lent, through a fn.")
+(defn use-it [n] (def f (fn [] (len (get n :name)))) (f))
+(contract take-it [own Noisy] usize "Reads one it took, through a fn.")
+(defn take-it [n] (def f (fn [] (len (get n :name)))) (f))
+(contract main [] nil "Runs.")
+(defn main []
+  (def n (Noisy :name "n"))
+  (println (show (use-it n)))
+  (println (show (take-it n)))
+  (println "end"))
+(main)

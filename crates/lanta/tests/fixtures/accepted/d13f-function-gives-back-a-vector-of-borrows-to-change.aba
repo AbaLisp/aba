@@ -1,0 +1,12 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust takes the same: `fn all<T>(v: &mut Vec<T>) -> Vec<&mut T> { v.iter_mut().collect() }`.
+
+(contract all!<T> [mut Vector<T>] Vector<Ref<mut T>> "Each item, to change.")
+(defn all! [v] (var out []) (each! [x v] (push! out x)) out)
+(contract main [] nil "Runs.")
+(defn main []
+  (var rows [[1] [2] [3]])
+  (var kept (all! rows))
+  (each! [r kept] (push! r 3))
+  (println (show rows)))
+(main)

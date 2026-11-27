@@ -1,0 +1,41 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   pub struct Res { pub name: String }
+#   impl Drop for Res { fn drop(&mut self) { println!("drop {}", self.name); } }
+#   pub fn make(n: &str) -> Res { println!("make {}", n); Res { name: n.to_string() } }
+#   pub fn main() {
+#       let mut rows = vec![vec![make("a")], vec![make("b")]];
+#       let mut other = vec![vec![make("o")]];
+#       let mut cur: &mut Vec<Res> = &mut rows[1];
+#       let c = true;
+#       loop {
+#           cur = &mut other[{ rows.pop(); println!("popped"); if c { break; } 0 }];
+#           // error[E0499]: cannot borrow `rows` as mutable more than once at a time
+#           break;
+#       }
+#       println!("after loop");
+#       cur.push(make("late"));
+#       println!("{}", rows.len());
+#   }
+#
+# Here `cur` is let go of `rows` while its new target is worked out. That
+# work pops the row `cur` points at and then leaves the loop, so the set!
+# never runs and `cur` still points at the row that is gone.
+(contract Res (struct [name:str]) "A resource that says when it is dropped.")
+(impl Drop Res (defn drop! [r] (print "drop ") (println (get r :name)) nil))
+(contract make [str] Res "A new one.")
+(defn make [n] (print "make ") (println n) (Res :name (clone n)))
+(contract main [] nil "Runs.")
+(defn main []
+  (var rows [[(make "a")] [(make "b")]])
+  (var other [[(make "o")]])
+  (var cur:Ref<mut Vector<Res>> (get rows 1))
+  (def c true)
+  (loop
+    (set! cur (get other (do (match (pop! rows) (Some p) (println "popped") None nil) (if c (break) nil) 0)))
+    (break))
+  (println "after loop")
+  (push! cur (make "late"))
+  (println (show (len rows))))
+(main)

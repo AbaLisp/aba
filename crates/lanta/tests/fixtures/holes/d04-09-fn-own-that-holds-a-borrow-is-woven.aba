@@ -1,0 +1,15 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: a closure that owns a `Vec<&str>` is not `'static`.
+
+(contract Count (alias (fn mut [] i64)) "A fn that counts.")
+(contract Next (alias (fn mut [] Option<Ref<str>>)) "A fn that gives the next word.")
+(contract run [own (fn mut [] i64)] i64 "Calls it once.")
+(defn run [f] (var g f) (g))
+(contract spawn [own (fn ^static [] i64)] i64 "Takes a fn that borrows nothing.")
+(defn spawn [f] (f))
+(contract main [] nil "Runs.")
+(defn main []
+  (def a "a")
+  (var words:Vector<Ref<str>> [a])
+  (weave (fn own [] (pop! words) nil)))
+(main)

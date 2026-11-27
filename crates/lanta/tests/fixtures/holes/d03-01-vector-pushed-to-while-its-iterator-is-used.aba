@@ -1,0 +1,11 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `v.push(..)` while `it`, from `v.iter_mut()`, is used after.
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var v [[1] [2]])
+  (var it (iter! v))
+  (push! v [9])
+  (match (next! it) (Some x) (push! x 1) None nil)
+  (println (show v)))
+(main)

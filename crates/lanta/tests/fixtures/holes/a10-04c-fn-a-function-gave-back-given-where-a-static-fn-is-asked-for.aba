@@ -1,0 +1,26 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   use std::thread;
+#   fn start(g: impl Fn() + Send + 'static) { thread::spawn(g); }
+#   fn reader<'a>(v: &'a Vec<i64>) -> impl Fn() + Send + 'a { move || println!("{}", v.len()) }
+#   pub fn main() {
+#       let mut v = vec![1, 2, 3];
+#       start(reader(&v));
+#       v.push(4);
+#       println!("end");
+#   }
+#
+#   rustc: error[E0597]: `v` does not live long enough
+
+(contract main [] nil "Runs.")
+(contract start [own (fn ^static [] nil)] nil "Weaves it.")
+(defn start [g] (weave g) nil)
+(contract reader<^a> [Ref<^a Vector<i64>>] (fn ^a [] nil) "Reads.")
+(defn reader [v] (fn [] (println (show (len v))) nil))
+(defn main []
+  (var v [1 2 3])
+  (start (reader v))
+  (push! v 4)
+  (println "end"))
+(main)

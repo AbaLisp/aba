@@ -1,0 +1,14 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: the closure borrows `rows` while `r` borrows it to change.
+
+(contract Pick (alias (fn [] Ref<str>)) "A fn that lends a text.")
+(contract keep!<^a> [mut Vector<Ref<^a str>> Ref<^a str>] nil "Keeps the borrow.")
+(defn keep! [out s] (push! out s))
+(contract main [] nil "Runs.")
+(defn main []
+  (var rows [[1] [2]])
+  (def r:Ref<mut Vector<i64>> (get rows 0))
+  (def f (fn [] (len rows)))
+  (push! r 1)
+  (println (show (f))))
+(main)

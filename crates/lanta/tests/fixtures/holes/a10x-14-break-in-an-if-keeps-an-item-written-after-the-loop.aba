@@ -1,0 +1,13 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `v[1] = 4` after the loop while `slot` is used after.
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var v [3 0 5 0])
+  (var slot:Option<Ref<mut i64>> None)
+  (for [i 0 (len v)]
+    (if (== (get v i) 0) (do (set! slot (Some (get v i))) (break)) nil)
+    (when (== i 9) (continue)))
+  (put! v 1 4)
+  (match slot (Some s) (set! s 7) None nil))
+(main)

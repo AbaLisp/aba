@@ -1,0 +1,14 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: the closure owns `mine`, and ends with its block.
+
+(contract size [Ref<str>] usize "How long.")
+(defn size [s] (len s))
+(contract Pick (alias (fn [] Ref<str>)) "A fn that lends a text.")
+(contract Tok (struct [text:str n:i64]) "A token.")
+(contract maker [] Pick "A fn that lends what it owns.")
+(defn maker [] (def mine "owned") (fn [] mine))
+(contract main [] nil "Runs.")
+(defn main []
+  (def r (do (def pick (maker)) (pick)))
+  (println r))
+(main)

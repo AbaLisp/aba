@@ -1,0 +1,13 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# With `enum Tok<'s> { Word(&'s str), End }`, Rust refuses the same: `s = ..` while the word out of the vector is used.
+
+(contract Tok<^s> (variant (Word Ref<^s str>) End) "A token.")
+(contract first<^s> [Vector<Tok<^s>>] Ref<^s str> "The first word.")
+(defn first [ts] (match (get ts 0) (Some t) (match t (Tok/Word w) w Tok/End (panic "e")) None (panic "n")))
+(contract main [] nil "Runs.")
+(defn main []
+  (var s "abc")
+  (def w (first [(Tok/Word s)]))
+  (set! s "zzz")
+  (println w))
+(main)

@@ -1,0 +1,13 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust takes the same, and prints s 1.
+
+(contract Wrapper<T> (struct [inner:T tag:i64]) "A wrapper.")
+(contract get-inner<^a> [Wrapper<Ref<^a str>>] Ref<^a str> "What it holds.")
+(defn get-inner [w] (get w :inner))
+(contract main [] nil "Runs.")
+(defn main []
+  (def s "s")
+  (def w:Wrapper<Ref<str>> (Wrapper :inner s :tag 1))
+  (print (get-inner w)) (print " ")
+  (println (show (get w :tag))))
+(main)

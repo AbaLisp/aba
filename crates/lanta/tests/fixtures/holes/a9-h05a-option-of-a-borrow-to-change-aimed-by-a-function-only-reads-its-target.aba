@@ -1,0 +1,28 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   pub fn aim<'a>(o: &mut Option<&'a mut Vec<i64>>, v: &'a mut Vec<Vec<i64>>) { *o = Some(&mut v[0]); }
+#   pub fn main() {
+#       let mut rows = vec![vec![1, 2, 3], vec![4]];
+#       let mut o: Option<&mut Vec<i64>> = None;
+#       aim(&mut o, &mut rows);
+#       let r: &Vec<i64> = &rows[0];
+#       // error[E0502]: cannot borrow `rows` as immutable because it is also borrowed as mutable
+#       match o { Some(c) => c.push(4), None => {} }
+#       println!("{:?}", r);
+#   }
+#
+# Here `o` comes back from `aim!` holding a borrow of `rows` to read, not
+# to change, so `r` may read `rows` while `o` can still change it. The
+# run then stops in the evaluator for the cause in w01.
+(contract aim! [mut Option<Ref<mut Vector<i64>>> mut Vector<Vector<i64>>] nil "Points it at item 0 of v.")
+(defn aim! [o v] (set! o (Some (get v 0))))
+(contract main [] nil "Runs.")
+(defn main []
+  (var rows [[1 2 3] [4]])
+  (var o:Option<Ref<mut Vector<i64>>> None)
+  (aim! o rows)
+  (def r:Ref<Vector<i64>> (get rows 0))
+  (match o (Some c) (push! c 4) None nil)
+  (println (show r)))
+(main)

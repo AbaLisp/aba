@@ -1,0 +1,16 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# With `struct Job { name: String, go: Box<dyn Fn() + Send> }`, Rust takes the same: `fn start(j: Job) { thread::spawn(j.go); }`, and one that pops the job first.
+
+(contract Go (alias (fn [] nil)) "A fn to weave.")
+(contract Job (struct [name:str go:Go]) "A job.")
+(contract start [own Job] nil "Weaves a job it was given.")
+(defn start [j] (match j (Job :go g) (weave g)) nil)
+(contract start! [mut Vector<Job>] nil "Takes a job out and weaves it.")
+(defn start! [js] (match (pop! js) (Some j) (match j (Job :go g) (weave g)) None nil) nil)
+(contract main [] nil "Runs.")
+(defn main []
+  (start (Job :name "a" :go (fn [] (println "woven a") nil)))
+  (var js [(Job :name "b" :go (fn [] (println "woven b") nil))])
+  (start! js)
+  (println (show (len js))))
+(main)

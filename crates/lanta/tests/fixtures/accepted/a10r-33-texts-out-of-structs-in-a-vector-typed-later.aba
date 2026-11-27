@@ -1,0 +1,27 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   struct Span<'a> { text: &'a str, at: i64 }
+#   fn main() {
+#       let a = String::from("a");
+#       let b = String::from("b");
+#       let spans = vec![Span { text: &a, at: 0 }, Span { text: &b, at: 1 }];
+#       let mut ws = Vec::new();
+#       for s in &spans { ws.push(s.text); }
+#       drop(spans);
+#       println!("{:?}", ws);
+#   }
+
+(contract Span<^a> (struct [text:Ref<^a str> at:i64]) "A span.")
+(contract eat<^a> [own Vector<Span<^a>>] nil "Takes them.")
+(defn eat [v] nil)
+(contract main [] nil "Runs.")
+(defn main []
+  (def a "a")
+  (def b "b")
+  (def spans [(Span :text a :at 0) (Span :text b :at 1)])
+  (var ws [])
+  (each [s spans] (push! ws (get s :text)))
+  (eat spans)
+  (println (show ws)))
+(main)

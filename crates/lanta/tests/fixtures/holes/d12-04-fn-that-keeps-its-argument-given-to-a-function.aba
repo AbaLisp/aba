@@ -1,0 +1,11 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Aba refuses this: the function's contract does not say the fn keeps what it is given.
+
+(contract feed [own (fn mut [Ref<str>] usize) Ref<str>] usize "Calls f with s.")
+(defn feed [f s] (var g f) (g s))
+(contract main [] nil "Runs.")
+(defn main []
+  (def a "a")
+  (var words:Vector<Ref<str>> [])
+  (println (show (feed (fn own [s:Ref<str>] (push! words s) (len words)) a))))
+(main)

@@ -1,0 +1,18 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `v[0] = mk("b")` while `r`, a borrow of `v[0]`, is read after.
+
+(contract N (struct [name:str]) "Says when it is dropped.")
+(impl Drop N (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(contract mk [str] N "Makes one.")
+(defn mk [s] (N :name (clone s)))
+(contract Holder (struct [slot:Option<N> items:Vector<N>]) "Holds some.")
+(contract reset! [mut Holder] nil "Sets both.")
+(defn reset! [h] (put! h :slot (Some (mk "fresh"))) (put! h :items []))
+(contract main [] nil "Runs.")
+(defn main []
+  (var v [(mk "a")])
+  (def r:Option<Ref<N>> (get v 0))
+  (put! v 0 (mk "b"))
+  (match r (Some n) (println (get n :name)) None nil)
+  (println "end"))
+(main)

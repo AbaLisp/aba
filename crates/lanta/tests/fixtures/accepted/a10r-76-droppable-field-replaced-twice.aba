@@ -1,0 +1,18 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust takes the same, and prints: two, end, drop slot, drop i1.
+
+(contract N (struct [name:str]) "Says when it is dropped.")
+(impl Drop N (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(contract mk [str] N "Makes one.")
+(defn mk [s] (N :name (clone s)))
+(contract Holder (struct [slot:Option<N> items:Vector<N>]) "Holds some.")
+(contract reset! [mut Holder] nil "Sets both.")
+(defn reset! [h] (put! h :slot (Some (mk "fresh"))) (put! h :items []))
+(contract main [] nil "Runs.")
+(defn main []
+  (var h (Holder :slot (Some (mk "slot")) :items [(mk "i1")]))
+  (def taken (replace! h :slot None))
+  (def again (replace! h :slot None))
+  (println "two")
+  (println "end"))
+(main)

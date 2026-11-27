@@ -1,0 +1,25 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   pub struct Node<'s> { pub name: String, pub kids: Vec<&'s Node<'s>> }
+#   impl Drop for Node<'_> { fn drop(&mut self) { println!("  dropped: {}", self.name); } }
+#   pub fn main() {
+#       let mut n = Node { name: String::from("old"), kids: vec![] };
+#       n = Node { name: String::from("new"), kids: vec![&n] };
+#       // error[E0506]: cannot assign to `n` because it is borrowed
+#       println!("after the set!");
+#       for k in &n.kids { println!("{}", k.name); }
+#   }
+#
+# Here the old value is dropped by the set!, and read after through the
+# borrow the new value holds.
+(contract Node<^s> (struct [name:str kids:Vector<Ref<^s Node>>]) "A node that says when it is dropped.")
+(impl Drop Node (defn drop! [n] (println "  dropped:") (println (get n :name)) nil))
+(contract main [] nil "Runs.")
+(defn main []
+  (var n (Node :name "old" :kids []))
+  (set! n (Node :name "new" :kids [n]))
+  (println "after the set!")
+  (each [k (get n :kids)] (println (get k :name)))
+  (println "end"))
+(main)

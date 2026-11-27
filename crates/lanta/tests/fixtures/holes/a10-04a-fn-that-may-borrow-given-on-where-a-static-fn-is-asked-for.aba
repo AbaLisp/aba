@@ -1,0 +1,26 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   use std::thread;
+#   fn start(g: impl Fn() + Send + 'static) { thread::spawn(g); }
+#   fn launch(f: impl Fn() + Send) { start(f) }
+#   pub fn main() {
+#       let mut v = vec![1, 2, 3];
+#       launch(|| println!("{}", v.len()));
+#       v.push(4);
+#       println!("end");
+#   }
+#
+#   rustc: error[E0310]: the parameter type `impl Fn() + Send` may not live long enough
+
+(contract main [] nil "Runs.")
+(contract start [own (fn ^static [] nil)] nil "Weaves it.")
+(defn start [g] (weave g) nil)
+(contract launch [own (fn [] nil)] nil "Launches.")
+(defn launch [f] (start f))
+(defn main []
+  (var v [1 2 3])
+  (launch (fn [] (println (show (len v))) nil))
+  (push! v 4)
+  (println "end"))
+(main)

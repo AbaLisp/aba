@@ -1,0 +1,20 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `a.push_str(..)` while `ws` holds the `&a` read out of the spans.
+
+(contract Span<^a> (struct [text:Ref<^a str> own:str at:i64]) "A span.")
+(contract eat<^a> [own Vector<Span<^a>>] nil "Takes them.")
+(defn eat [v] nil)
+(contract text-of<^a> [Span<^a>] Ref<^a str> "Its text.")
+(defn text-of [s] (get s :text))
+(contract own-of [Span] Ref<str> "Its own text.")
+(defn own-of [s] (get s :own))
+(contract main [] nil "Runs.")
+(defn main []
+  (var a "a")
+  (def spans [(Span :text a :own "o" :at 0)])
+  (var ws:Vector<Ref<str>> [])
+  (each [s spans] (push! ws (get s :text)))
+  (eat spans)
+  (push! a "!")
+  (println (show ws)))
+(main)

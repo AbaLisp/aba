@@ -1,0 +1,30 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   enum Tok<'a> { Word(&'a str), Num(i64), End }
+#   fn main() {
+#       let a = String::from("a");
+#       let ws = {
+#           let toks = vec![Tok::Word(&a), Tok::Num(4), Tok::End];
+#           let mut out: Vec<&str> = Vec::new();
+#           for t in toks.iter() {
+#               match t { Tok::Word(w) => out.push(*w), Tok::Num(n) => {}, Tok::End => {} }
+#           }
+#           out
+#       };
+#       println!("{:?}", ws);
+#   }
+
+(contract Tok<^a> (variant (Word Ref<^a str>) (Num i64) End) "A token.")
+(contract main [] nil "Runs.")
+(defn main []
+  (def a "a")
+  (def ws:Vector<Ref<str>>
+    (do
+      (def toks [(Tok/Word a) (Tok/Num 4) Tok/End])
+      (var out:Vector<Ref<str>> [])
+      (each [t toks]
+        (match t (Tok/Word w) (push! out w) (Tok/Num n) nil Tok/End nil))
+      out))
+  (println (show ws)))
+(main)

@@ -1,0 +1,10 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# With `enum Two<'a, 'b> { Both(&'a str, &'b str), Left(&'a str), Neither }`, Rust refuses the same: a `Two<'b, 'a>` set into a `&mut Two<'a, 'b>`.
+
+(contract Two<^a ^b> (variant (Both Ref<^a str> Ref<^b str>) (Left Ref<^a str>) Neither) "Two borrows.")
+(contract mix!<^a ^b> [mut Two<^a ^b> own Two<^b ^a>] nil "Sets it to one with the names swapped.")
+(defn mix! [t other] (set! t other))
+(contract main [] nil "Runs.")
+(defn main []
+  (println "x"))
+(main)

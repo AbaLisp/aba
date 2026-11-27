@@ -1,0 +1,5 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+(contract Pairing<^a ^b> (struct [left:Ref<^a Vector<i64>> right:Ref<^b Vector<i64>>]) "Two borrows.")
+(contract wrong<^x ^y> [Pairing<^y ^x>] Ref<^x Vector<i64>> "The struct is written with the names swapped; left is under y.")
+(defn wrong [p] (get p :left))
+(println "ran")

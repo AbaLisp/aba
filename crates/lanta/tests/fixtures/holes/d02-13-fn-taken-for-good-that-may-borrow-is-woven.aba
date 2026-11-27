@@ -1,0 +1,11 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `thread::spawn(f)` with an `f: impl Fn()` that is not `'static`.
+
+(contract Op (alias (fn [] i64)) "A fn.")
+(contract Task (struct [name:str run:Op]) "A task.")
+(contract spawn [own (fn [] nil)] nil "Weaves it.")
+(defn spawn [f] (weave f))
+(contract main [] nil "Runs.")
+(defn main []
+  (println "x"))
+(main)

@@ -1,0 +1,11 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `s` does not live long enough for `r`.
+
+(contract Wrapper<T> (struct [inner:T tag:i64]) "A wrapper.")
+(contract get-inner<T> [Wrapper<T>] Ref<T> "What it holds.")
+(defn get-inner [w] (get w :inner))
+(contract main [] nil "Runs.")
+(defn main []
+  (def r:Ref<str> (do (def s "s") (def w:Wrapper<Ref<str>> (Wrapper :inner s :tag 1)) (get-inner w)))
+  (println r))
+(main)

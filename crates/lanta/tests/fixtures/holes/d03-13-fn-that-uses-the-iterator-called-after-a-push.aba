@@ -1,0 +1,13 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `v.push(..)` while a closure that holds `it` is called after.
+
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var v [[1] [2]])
+  (var it (iter! v))
+  (def f (fn [] (match (next! it) (Some x) (push! x 1) None nil)))
+  (push! v [3])
+  (f)
+  (println (show v)))
+(main)

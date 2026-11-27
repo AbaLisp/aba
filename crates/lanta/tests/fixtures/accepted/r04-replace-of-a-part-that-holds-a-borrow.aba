@@ -1,0 +1,41 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct Tok<'s> { pub text: &'s str, pub n: i64 }
+#   pub struct Look<'s> { pub cur: Tok<'s>, pub nxt: Tok<'s>, pub peeked: Option<&'s str>, pub words: Vec<&'s str> }
+#   pub fn advance<'s>(l: &mut Look<'s>, s: &'s str) {
+#       let old = std::mem::replace(&mut l.nxt, Tok { text: s, n: 3 });
+#       l.cur = old;
+#   }
+#   pub fn take_peeked<'s>(l: &mut Look<'s>) -> Option<&'s str> { std::mem::replace(&mut l.peeked, None) }
+#   pub fn take_words<'s>(l: &mut Look<'s>) -> Vec<&'s str> { std::mem::replace(&mut l.words, vec![]) }
+#   pub fn main() {
+#       let x = String::from("x"); let y = String::from("y");
+#       let mut l = Look { cur: Tok { text: &x, n: 1 }, nxt: Tok { text: &y, n: 2 }, peeked: Some(&y), words: vec![&x, &y] };
+#       advance(&mut l, &x);
+#       println!("{} {} {}", l.cur.text, l.nxt.text, l.cur.n + l.nxt.n);
+#       println!("{:?} {:?}", take_peeked(&mut l), take_peeked(&mut l));
+#       println!("{:?} {}", take_words(&mut l), l.words.len());
+#   }
+
+(contract Tok<^s> (struct [text:Ref<^s str> n:i64]) "A token.")
+(contract Look<^s> (struct [cur:Tok<^s> nxt:Tok<^s> peeked:Option<Ref<^s str>> words:Vector<Ref<^s str>>]) "A parser that looks one token ahead.")
+(contract advance!<^s> [mut Look<^s> ^s str] nil "The next token becomes the current one.")
+(defn advance! [l s]
+  (def old (replace! l :nxt (Tok :text s :n 3)))
+  (put! l :cur old))
+(contract take-peeked!<^s> [mut Look<^s>] Option<Ref<^s str>> "Takes the peeked word.")
+(defn take-peeked! [l] (replace! l :peeked None))
+(contract take-words!<^s> [mut Look<^s>] Vector<Ref<^s str>> "Takes every word.")
+(defn take-words! [l] (replace! l :words []))
+(contract main [] nil "Runs.")
+(defn main []
+  (def x "x") (def y "y")
+  (var l (Look :cur (Tok :text x :n 1) :nxt (Tok :text y :n 2) :peeked (Some y) :words [x y]))
+  (advance! l x)
+  (println (show [(clone (get (get l :cur) :text)) (clone (get (get l :nxt) :text))]))
+  (println (show (take-peeked! l)))
+  (println (show (take-peeked! l)))
+  (println (show (take-words! l)))
+  (println (show (len (get l :words)))))
+(main)

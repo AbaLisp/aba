@@ -1,0 +1,24 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   fn main() {
+#       let mut grid = vec![vec![1, 2], vec![3]];
+#       let mut heads: Vec<&mut i64> = Vec::new();
+#       for row in grid.iter_mut() {
+#           let c: &mut i64 = &mut row[0];
+#           heads.push(c);
+#       }
+#       for c in heads { *c = 0; }
+#       println!("{:?}", grid);
+#   }
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var grid [[1 2] [3]])
+  (var heads:Vector<Ref<mut i64>> [])
+  (each! [row grid]
+    (def c:Ref<mut i64> (get row 0))
+    (push! heads c))
+  (each! [c heads] (set! c 0))
+  (println (show grid)))
+(main)

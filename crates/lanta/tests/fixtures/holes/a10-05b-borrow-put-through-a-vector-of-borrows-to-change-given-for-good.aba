@@ -1,0 +1,24 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   fn fill<'a>(kept: Vec<&mut Vec<&'a String>>, s: &'a String) { let mut all = kept; for o in all.iter_mut() { o.push(s); } }
+#   pub fn main() {
+#       let mut outs: Vec<Vec<&String>> = vec![vec![]];
+#       let mut kept: Vec<&mut Vec<&String>> = vec![];
+#       for o in outs.iter_mut() { kept.push(o); }
+#       { let t = String::from("inner"); fill(kept, &t); }
+#       println!("{:?}", outs);
+#   }
+#
+#   rustc: error[E0597]: `t` does not live long enough
+
+(contract main [] nil "Runs.")
+(contract fill<^a> [own Vector<Ref<mut Vector<Ref<^a str>>>> Ref<^a str>] nil "Pushes s to each.")
+(defn fill [kept s] (var all kept) (each! [o all] (push! o s)))
+(defn main []
+  (var outs:Vector<Vector<Ref<str>>> [[]])
+  (var kept:Vector<Ref<mut Vector<Ref<str>>>> [])
+  (each! [o outs] (push! kept o))
+  (do (def t "inner") (fill kept t))
+  (println (show outs)))
+(main)

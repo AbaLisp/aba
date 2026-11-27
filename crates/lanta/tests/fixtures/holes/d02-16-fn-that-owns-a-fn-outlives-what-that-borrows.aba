@@ -1,0 +1,13 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `v` does not live long enough for the closure `later` gives back.
+
+(contract Op (alias (fn [] i64)) "A fn.")
+(contract Task (struct [name:str run:Op]) "A task.")
+(contract later [own (fn [] i64)] (fn [] i64) "A fn that calls it later.")
+(defn later [f] (fn own [] (f)))
+(contract main [] nil "Runs.")
+(defn main []
+  (var out (fn [] 0))
+  (do (var v [1 2 3]) (set! out (later (fn [] (len v)))) (println (show v)))
+  (println (show (out))))
+(main)

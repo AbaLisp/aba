@@ -1,0 +1,12 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust takes the same: `for r in kept.iter_mut() { **r *= 10 }` with `kept: Vec<&mut i64>`.
+
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var nums [1 2 3])
+  (var kept:Vector<Ref<mut i64>> [])
+  (each! [n nums] (push! kept n))
+  (each! [r kept] (set! r (* r 10)))
+  (println (show nums)))
+(main)

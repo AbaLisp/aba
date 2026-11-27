@@ -1,0 +1,27 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   pub fn main() {
+#       let mut words: Vec<&String> = vec![];
+#       let mut keep = |s| { words.push(s); match words.get(0) { Some(w) => *w, None => s } };
+#       let mut t = String::from("a");
+#       let z = String::from("z");
+#       keep(&t);
+#       let first: &String = keep(&z);
+#       t = String::from("b");
+#       println!("{}", first);
+#   }
+#
+#   rustc: error[E0506]: cannot assign to `t` because it is borrowed
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var words:Vector<Ref<str>> [])
+  (def keep! (fn [s:Ref<str>] (push! words s) (match (get words 0) (Some w) w None s)))
+  (var t "a")
+  (def z "z")
+  (keep! t)
+  (def first:Ref<str> (keep! z))
+  (set! t "b")
+  (println first))
+(main)

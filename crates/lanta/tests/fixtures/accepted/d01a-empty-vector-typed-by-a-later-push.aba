@@ -1,0 +1,17 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub fn main() {
+#       let mut out = Vec::new();
+#       out.push(1);
+#       out.push(2);
+#       println!("{:?}", out);
+#   }
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var out [])
+  (push! out 1)
+  (push! out 2)
+  (println (show out)))
+(main)

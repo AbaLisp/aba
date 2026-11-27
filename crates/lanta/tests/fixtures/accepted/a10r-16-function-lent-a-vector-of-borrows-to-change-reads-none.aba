@@ -1,0 +1,31 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   fn total(kept: &Vec<&mut Vec<i64>>) -> usize {
+#       let mut t = 0;
+#       for r in kept { t += r.len(); }
+#       t
+#   }
+#   fn main() {
+#       let mut rows = vec![vec![1], vec![2, 3]];
+#       let mut kept: Vec<&mut Vec<i64>> = Vec::new();
+#       for row in rows.iter_mut() { kept.push(row); }
+#       println!("{}", total(&kept));
+#       for r in kept.iter_mut() { r.push(0); }
+#       println!("{:?}", rows);
+#   }
+
+(contract total [Vector<Ref<mut Vector<i64>>>] usize "The lengths.")
+(defn total [kept]
+  (var t 0)
+  (each [r kept] (set! t (+ t (len r))))
+  t)
+(contract main [] nil "Runs.")
+(defn main []
+  (var rows [[1] [2 3]])
+  (var kept:Vector<Ref<mut Vector<i64>>> [])
+  (each! [row rows] (push! kept row))
+  (println (show (total kept)))
+  (each! [r kept] (push! r 0))
+  (println (show rows)))
+(main)

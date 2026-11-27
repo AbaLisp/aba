@@ -1,0 +1,18 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   #[derive(Debug)]
+#   pub struct Plain<'s> { pub name: String, pub kids: Vec<&'s Plain<'s>> }
+#   pub fn main() {
+#       let mut ns = vec![Plain { name: String::from("a"), kids: vec![] }];
+#       ns.push(Plain { name: String::from("b"), kids: vec![&ns[0]] });
+#       // error[E0502]: cannot borrow `ns` as mutable because it is also borrowed as immutable
+#       println!("{:?}", ns);
+#   }
+(contract Plain<^s> (struct [name:str kids:Vector<Ref<^s Plain>>]) "A node.")
+(contract main [] nil "Runs.")
+(defn main []
+  (var ns [(Plain :name "a" :kids [])])
+  (push! ns (Plain :name "b" :kids [(get ns 0)]))
+  (println (show ns)))
+(main)

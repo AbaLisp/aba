@@ -1,0 +1,30 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct Pairing<'a, 'b> { pub left: &'a str, pub right: &'b str }
+#   pub fn right_of<'a, 'b>(p: &Pairing<'a, 'b>) -> &'b str { p.right }
+#   pub fn make<'a, 'b>(a: &'a str, b: &'b str) -> Pairing<'a, 'b> { Pairing { left: a, right: b } }
+#   pub fn main() {
+#       let b = String::from("right");
+#       let r: &str = {
+#           let a = String::from("left");
+#           let p = make(&a, &b);
+#           right_of(&p)
+#       };
+#       println!("{}", r);
+#   }
+
+(contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
+(contract right-of<^a ^b> [Pairing<^a ^b>] Ref<^b str> "The right one.")
+(defn right-of [p] (match p (Pairing :right x) x))
+(contract make<^a ^b> [^a str ^b str] Pairing<^a ^b> "Makes one.")
+(defn make [a b] (Pairing :left a :right b))
+(contract main [] nil "Runs.")
+(defn main []
+  (def b "right")
+  (def r:Ref<str>
+    (do (def a "left")
+        (def p (make a b))
+        (right-of p)))
+  (println r))
+(main)

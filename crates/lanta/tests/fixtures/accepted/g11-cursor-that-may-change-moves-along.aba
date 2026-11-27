@@ -1,0 +1,35 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   #[derive(Debug)]
+#   pub enum List { Nil, Cons(i64, Box<List>) }
+#   pub fn push_back(l: &mut List, x: i64) {
+#       let mut at = l;
+#       loop {
+#           match at {
+#               List::Nil => break,
+#               List::Cons(_, rest) => at = rest,
+#           }
+#       }
+#       *at = List::Cons(x, Box::new(List::Nil));
+#   }
+#   pub fn main() {
+#       let mut l = List::Nil;
+#       push_back(&mut l, 1);
+#       push_back(&mut l, 2);
+#       println!("{:?}", l);
+#   }
+
+(contract List (variant Nil (Cons i64 List)) "A linked list.")
+(contract push-back! [mut List i64] nil "Adds at the end, with a cursor that moves along.")
+(defn push-back! [l x]
+  (var at:Ref<mut List> l)
+  (loop
+    (match at
+      List/Nil (break)
+      (List/Cons _ rest) (set! at rest)))
+  (set! at (List/Cons x List/Nil)))
+(var l List/Nil)
+(push-back! l 1)
+(push-back! l 2)
+(println (show l))

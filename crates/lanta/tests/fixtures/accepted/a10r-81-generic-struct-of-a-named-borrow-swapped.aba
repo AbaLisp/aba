@@ -1,0 +1,15 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust takes the same, and prints 7 s.
+
+(contract Pair<A B> (struct [left:A right:B]) "Two things.")
+(contract swap-pair<^a> [own Pair<Ref<^a str> i64>] Pair<i64 Ref<^a str>> "Swapped.")
+(defn swap-pair [p] (match p (Pair :left l :right r) (Pair :left r :right l)))
+(contract main [] nil "Runs.")
+(defn main []
+  (def s "s")
+  (def p:Pair<Ref<str> i64> (Pair :left s :right 7))
+  (def q (swap-pair p))
+  (print (show (get q :left)))
+  (print " ")
+  (println (get q :right)))
+(main)

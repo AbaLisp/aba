@@ -1,0 +1,28 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   pub fn main() {
+#       let mut rows = vec![vec![1], vec![2], vec![3]];
+#       let mut f = || { let last = rows.len() - 1; &mut rows[last] };
+#       // error: captured variable cannot escape `FnMut` closure body
+#       let r1 = f();
+#       let r2 = f();
+#       r1.push(10);
+#       r2.push(20);
+#       r1.push(30);
+#       println!("{:?}", rows);
+#   }
+#
+# Here `r1` and `r2` are two live borrows to change the same row.
+(contract GetMut (alias (fn [] Ref<mut Vector<i64>>)) "Gives a borrow to change.")
+(contract main [] nil "Runs.")
+(defn main []
+  (var rows [[1] [2] [3]])
+  (def f!:GetMut (fn [] (get rows (- (len rows) 1))))
+  (def r1:Ref<mut Vector<i64>> (f!))
+  (def r2:Ref<mut Vector<i64>> (f!))
+  (push! r1 10)
+  (push! r2 20)
+  (push! r1 30)
+  (println (show r1)))
+(main)

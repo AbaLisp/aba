@@ -1,0 +1,33 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct Inbox { pub last: Option<Vec<String>>, pub count: i64, pub log: Vec<String> }
+#   pub fn handle(inbox: &mut Inbox) {
+#       match &inbox.last {
+#           Some(ts) => {
+#               inbox.count += 1;
+#               for t in ts { inbox.log.push(t.clone()); }
+#           }
+#           None => {}
+#       }
+#   }
+#   pub fn main() {
+#       let mut inbox = Inbox { last: Some(vec![String::from("a")]), count: 0, log: vec![] };
+#       handle(&mut inbox);
+#       println!("{} {:?}", inbox.count, inbox.log);
+#   }
+
+(contract Inbox (struct [last:Option<Vector<str>> count:i64 log:Vector<str>]) "An inbox.")
+(contract handle! [mut Inbox] nil "Reads one field and changes two others.")
+(defn handle! [in]
+  (match (get in :last)
+    (Some ts) (do
+      (put! in :count (+ (get in :count) 1))
+      (each [t ts] (push! (get in :log) (clone t))))
+    None nil))
+(contract main [] nil "Runs.")
+(defn main []
+  (var in (Inbox :last (Some ["a"]) :count 0 :log []))
+  (handle! in)
+  (println (show in)))
+(main)

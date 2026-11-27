@@ -1,0 +1,32 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   struct N { name: String }
+#   impl Drop for N { fn drop(&mut self) { println!("drop {}", self.name); } }
+#   fn mk(s: &str) -> N { N { name: s.to_string() } }
+#   fn size(n: &N) -> usize { n.name.len() }
+#   fn total(v: &Vec<N>) -> usize { size(&v[0]) + size(&v[1]) }
+#   fn main() {
+#       let v = vec![mk("v1"), mk("v22")];
+#       println!("{}", total(&v));
+#       let mut i = 0;
+#       while i < v.len() { println!("{}", size(&v[i])); i += 1; }
+#       println!("end");
+#   }
+
+(contract N (struct [name:str]) "Says when it is dropped.")
+(impl Drop N (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(contract mk [str] N "Makes one.")
+(defn mk [s] (N :name (clone s)))
+(contract size [N] usize "The length of its name.")
+(defn size [n] (len (get n :name)))
+(contract total [Vector<N>] usize "Both lengths.")
+(defn total [v] (+ (size (get v 0)) (size (get v 1))))
+(contract main [] nil "Runs.")
+(defn main []
+  (def v [(mk "v1") (mk "v22")])
+  (println (show (total v)))
+  (var i 0)
+  (while (< i (len v)) (println (show (size (get v i)))) (set! i (+ i 1)))
+  (println "end"))
+(main)

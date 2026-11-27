@@ -1,0 +1,23 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   fn main() {
+#       let mut v = vec![5, 2, 4, 1];
+#       let n = v.len();
+#       for i in 0..n {
+#           for j in 0..n - 1 - i {
+#               if v[j] > v[j + 1] { v.swap(j, j + 1); }
+#           }
+#       }
+#       println!("{:?}", v);
+#   }
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var v [5 2 4 1])
+  (def n (len v))
+  (for [i 0 n]
+    (for [j 0 (- (- n 1) i)]
+      (when (> (get v j) (get v (+ j 1))) (swap! v j (+ j 1)))))
+  (println (show v)))
+(main)

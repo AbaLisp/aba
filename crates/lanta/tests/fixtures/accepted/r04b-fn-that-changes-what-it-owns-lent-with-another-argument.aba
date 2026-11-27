@@ -1,0 +1,26 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub fn for_each<T>(items: &Vec<T>, f: &mut impl FnMut(&T)) { for x in items { f(x); } }
+#   pub fn main() {
+#       let mut total = 0;
+#       let mut add = move |x: &i64| { total += *x; println!("{}", total); };
+#       for_each(&vec![1, 2, 3], &mut add);
+#       let mut v = vec![4, 5];
+#       for_each(&v, &mut add);
+#       v.push(6);
+#       for_each(&v, &mut add);
+#   }
+
+(contract for-each!<T> [Vector<T> mut (fn mut [T] nil)] nil "Calls f with each item.")
+(defn for-each! [items f] (each [x items] (f x)))
+(contract main [] nil "Runs.")
+(defn main []
+  (var total 0)
+  (var add (fn own [x:i64] (set! total (+ total x)) (println (show total)) nil))
+  (for-each! [1 2 3] add)
+  (var v [4 5])
+  (for-each! v add)
+  (push! v 6)
+  (for-each! v add))
+(main)

@@ -1,0 +1,14 @@
+# aba/def: shorthand for making names: (use aba/def). Each
+# macro is built from `def`, `do` and `fn`, so there is still one real way
+# underneath.
+
+(defmacro let
+  "Bind local names for a body: (let [n 2] (* n n))."
+  ([[] first & body] `(do ,first ,@body))
+  ([[name value & more] first & body]
+    `(do (def ,name ,value) (let [,@more] ,first ,@body))))
+
+(defmacro defn
+  "Define a function, the same as def with fn: (defn double [n] (* n 2))."
+  [name params first & body]
+  `(def ,name (fn ,params ,first ,@body)))

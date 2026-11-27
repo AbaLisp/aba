@@ -1,0 +1,16 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# With `struct Job<'a> { name: String, run: Box<dyn Fn() -> i64 + 'a> }`, Rust takes the same: `keep(&mut js, Job { .. run: Box::new(|| n + 1) })`.
+
+(contract Run<^a> (alias (fn ^a [] i64)) "A fn that borrows.")
+(contract Job<^a> (struct [name:str run:Run<^a>]) "A job.")
+(contract run-job<^a> [Job<^a>] i64 "Runs it.")
+(defn run-job [j] ((get j :run)))
+(contract keep!<^a> [mut Vector<Job<^a>> own Job<^a>] nil "Adds one.")
+(defn keep! [js j] (push! js j))
+(contract main [] nil "Runs.")
+(defn main []
+  (var n 5)
+  (var js:Vector<Job> [])
+  (keep! js (Job :name "a" :run (fn [] (+ n 1))))
+  (match (get js 0) (Some j) (println (show (run-job j))) None nil))
+(main)

@@ -1,0 +1,11 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+(contract main [] nil "Runs.")
+(defn main []
+  (var rows [[1] [2] [3]])
+  (var cur:Ref<mut Vector<i64>> (get rows 0))
+  (push! cur 5)
+  (def nxt:Ref<mut Vector<i64>> (get rows 2))
+  (push! rows [9])
+  (set! cur nxt)
+  (push! cur 99))
+(main)

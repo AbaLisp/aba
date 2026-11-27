@@ -1,0 +1,33 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct View<'a, T> { pub items: &'a Vec<T>, pub at: usize }
+#   pub fn view<'a, T>(v: &'a Vec<T>) -> View<'a, T> { View { items: v, at: 0 } }
+#   pub fn cur<'a, T>(w: &View<'a, T>) -> Option<&'a T> { w.items.get(w.at) }
+#   pub fn step<T>(w: &mut View<T>) { w.at += 1; }
+#   pub fn main() {
+#       let v = vec![String::from("a"), String::from("b"), String::from("c")];
+#       let r: Option<&String> = {
+#           let mut w = view(&v);
+#           step(&mut w);
+#           cur(&w)
+#       };
+#       println!("{:?}", r);
+#   }
+
+(contract View<^a T> (struct [items:Ref<^a Vector<T>> at:usize]) "A view of a vector.")
+(contract view<^a T> [^a Vector<T>] View<^a T> "A view at the start.")
+(defn view [v] (View :items v :at 0))
+(contract cur<^a T> [View<^a T>] Option<Ref<^a T>> "The item it is at.")
+(defn cur [w] (get (get w :items) (get w :at)))
+(contract step!<^a T> [mut View<^a T>] nil "Moves on.")
+(defn step! [w] (put! w :at (+ 1 (get w :at))))
+(contract main [] nil "Runs.")
+(defn main []
+  (def v ["a" "b" "c"])
+  (def r:Option<Ref<str>>
+    (do (var w (view v))
+        (step! w)
+        (cur w)))
+  (println (show r)))
+(main)

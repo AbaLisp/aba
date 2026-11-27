@@ -1,0 +1,10 @@
+drop t
+5
+3
+drop tmp
+4
+drop tmp2
+end
+drop v1
+drop v22
+drop held

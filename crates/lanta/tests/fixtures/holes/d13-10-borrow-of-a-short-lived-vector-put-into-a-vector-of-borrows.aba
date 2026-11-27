@@ -1,0 +1,15 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `short` does not live long enough.
+
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var rows [[1] [2] [3]])
+  (var kept:Vector<Ref<mut Vector<i64>>> [])
+  (each! [row rows] (push! kept row))
+  (var other [[8]])
+  (do (var short [[0]])
+      (def s:Ref<mut Vector<i64>> (get short 0))
+      (put! kept 0 s))
+  (each! [r kept] (push! r 7)))
+(main)

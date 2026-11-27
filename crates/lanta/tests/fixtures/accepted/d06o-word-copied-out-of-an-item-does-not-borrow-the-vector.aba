@@ -1,0 +1,15 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# With `enum Two<'a, 'b> { Both(&'a str, &'b str), Left(&'a str), Neither }`, Rust takes the same: the `&'a str` pushed to `out` does not borrow `v`, so `v.push(..)` after it is fine.
+
+(contract Two<^a ^b> (variant (Both Ref<^a str> Ref<^b str>) (Left Ref<^a str>) Neither) "Two borrows.")
+(contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
+
+(contract main [] nil "Runs.")
+(defn main []
+  (def a "a")
+  (var v [(Two/Left a)])
+  (var out:Vector<Ref<str>> [])
+  (each! [t v] (match t (Two/Left l) (push! out l) (Two/Both l r) nil Two/Neither nil))
+  (push! v Two/Neither)
+  (println (show out)))
+(main)

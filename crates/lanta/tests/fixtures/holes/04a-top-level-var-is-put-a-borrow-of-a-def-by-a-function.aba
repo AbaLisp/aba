@@ -1,0 +1,17 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `g` is a top-level def, a local of main, which a
+# function cannot name, as a Rust fn cannot name a `let` of main. Made
+# with @static it lasts as long as the program, and nothing dangles.
+(contract Noisy (struct [name:str]) "Says when dropped.")
+(impl Drop Noisy (defn drop! [n] (print "dropped ") (println (get n :name)) nil))
+(contract W<^s> (struct [who:Ref<^s Noisy>]) "Looks at a Noisy.")
+(def a (Noisy :name "a"))
+(def g (Noisy :name "g"))
+(contract set-g! [mut W] nil "Stores a borrow of the top-level g.")
+(defn set-g! [w] (put! w :who g))
+(var w (W :who a))
+(set-g! w)
+(clear set-g!)
+(clear g)
+(println "g is cleared")
+(println (get (get w :who) :name))

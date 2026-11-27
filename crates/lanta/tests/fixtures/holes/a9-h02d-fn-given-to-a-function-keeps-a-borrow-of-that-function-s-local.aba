@@ -1,0 +1,31 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   pub struct Res { pub name: String }
+#   impl Drop for Res { fn drop(&mut self) { println!("drop {}", self.name); } }
+#   pub fn make(n: &str) -> Res { println!("make {}", n); Res { name: n.to_string() } }
+#   pub fn call_with_temp(f: &mut dyn FnMut(&Res)) { let t = make("temp"); f(&t); }
+#   pub fn main() {
+#       let mut seen: Vec<&Res> = vec![];
+#       call_with_temp(&mut |x: &Res| seen.push(x));
+#       // error[E0521]: borrowed data escapes outside of closure
+#       println!("temp is gone");
+#       for s in &seen { println!("{}", s.name); }
+#   }
+#
+# `call-with-temp` is right to lend its local to a `(fn [Res] nil)`: the
+# fn is the one that must not keep the borrow.
+(contract Res (struct [name:str]) "A resource that says when it is dropped.")
+(impl Drop Res (defn drop! [r] (print "drop ") (println (get r :name)) nil))
+(contract make [str] Res "A new one.")
+(defn make [n] (print "make ") (println n) (Res :name (clone n)))
+(contract Visit (alias (fn [Res] nil)) "A visitor.")
+(contract call-with-temp [Visit] nil "Calls it with a value of its own.")
+(defn call-with-temp [f] (def t (make "temp")) (f t) nil)
+(contract main [] nil "Runs.")
+(defn main []
+  (var seen:Vector<Ref<Res>> [])
+  (call-with-temp (fn [x:Res] (push! seen x)))
+  (println "temp is gone")
+  (each [s seen] (println (get s :name))))
+(main)

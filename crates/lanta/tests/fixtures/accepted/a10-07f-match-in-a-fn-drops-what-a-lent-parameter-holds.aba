@@ -1,0 +1,39 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   struct Noisy { name: String }
+#   impl Drop for Noisy { fn drop(&mut self) { println!("drop {}", self.name); } }
+#   fn twice(o: &Option<Noisy>) -> usize {
+#       let f = || match o { Some(n) => n.name.len(), None => 0 };
+#       f() + f()
+#   }
+#   pub fn main() {
+#       let o = Some(Noisy { name: String::from("n") });
+#       println!("{}", twice(&o));
+#       println!("back");
+#       match &o { Some(n) => println!("{}", n.name), None => {} }
+#       println!("end");
+#   }
+#
+# and prints:
+#
+#   2
+#   back
+#   n
+#   end
+#   drop n
+
+(contract main [] nil "Runs.")
+(contract Noisy (struct [name:str]) "Says when it is dropped.")
+(impl Drop Noisy (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(contract twice [Option<Noisy>] usize "Twice.")
+(defn twice [o]
+  (def f (fn [] (match o (Some n) (len (get n :name)) None 0)))
+  (+ (f) (f)))
+(defn main []
+  (def o (Some (Noisy :name "n")))
+  (println (show (twice o)))
+  (println "back")
+  (match o (Some n) (println (get n :name)) None nil)
+  (println "end"))
+(main)

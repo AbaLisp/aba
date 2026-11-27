@@ -1,0 +1,19 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# With `enum Two<'a, 'b> { Both(&'a str, &'b str), Left(&'a str), Neither }`, Rust takes the same: `add(&mut v, &a, &b)`, then the lefts of `v` outlive `b`.
+
+(contract Two<^a ^b> (variant (Both Ref<^a str> Ref<^b str>) (Left Ref<^a str>) Neither) "Two borrows.")
+(contract add!<^a ^b> [mut Vector<Two<^a ^b>> Ref<^a str> Ref<^b str>] nil "Adds.")
+(defn add! [v l r] (push! v (Two/Both l r)))
+(contract lefts<^a ^b> [Vector<Two<^a ^b>>] Vector<Ref<^a str>> "The lefts.")
+(defn lefts [v] (var out:Vector<Ref<^a str>> []) (each [t v] (match t (Two/Both l r) (push! out l) (Two/Left l) (push! out l) Two/Neither nil)) out)
+(contract main [] nil "Runs.")
+(defn main []
+  (def a "a")
+  (var keep:Vector<Ref<str>> [])
+  (do
+    (def b "b")
+    (var v:Vector<Two> [])
+    (add! v a b)
+    (set! keep (lefts v)))
+  (println (show keep)))
+(main)

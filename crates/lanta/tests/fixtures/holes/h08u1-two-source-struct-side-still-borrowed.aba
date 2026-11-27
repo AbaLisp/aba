@@ -1,0 +1,12 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+(contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
+(contract right-of<^a ^b> [Pairing<^a ^b>] Ref<^b str> "The right one.")
+(defn right-of [p] (match p (Pairing :right x) x))
+(contract make<^a ^b> [^a str ^b str] Pairing<^a ^b> "Makes one.")
+(defn make [a b] (Pairing :left a :right b))
+(contract main [] nil "Runs.")
+(defn main []
+  (def a "left")
+  (def r:Ref<str> (do (def b "right") (def p (make a b)) (right-of p)))
+  (println r))
+(main)

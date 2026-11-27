@@ -1,0 +1,15 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# With `struct Job<'a> { name: String, run: Box<dyn Fn() -> usize + 'a> }`, Rust refuses the same: a job that borrows `&'b` pushed into a `Vec<Job<'a>>`.
+
+(contract Run<^a> (alias (fn ^a [] usize)) "A fn that borrows.")
+(contract Job<^a> (struct [name:str run:Run<^a>]) "A job.")
+(contract run-job<^a> [Job<^a>] usize "Runs it.")
+(defn run-job [j] ((get j :run)))
+(contract keep!<^a> [mut Vector<Job<^a>> own Job<^a>] nil "Adds one.")
+(defn keep! [js j] (push! js j))
+(contract stash!<^a ^b> [mut Vector<Job<^a>> Ref<^b Vector<i64>>] nil "Keeps a job under the wrong name.")
+(defn stash! [js w] (push! js (Job :name "m" :run (fn [] (len w)))))
+(contract main [] nil "Runs.")
+(defn main []
+  (println "x"))
+(main)

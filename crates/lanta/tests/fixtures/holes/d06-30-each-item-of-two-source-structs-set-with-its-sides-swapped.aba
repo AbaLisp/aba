@@ -1,0 +1,11 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `*p = Pairing { left: p.right, right: p.left }`.
+
+(contract Two<^a ^b> (variant (Both Ref<^a str> Ref<^b str>) (Left Ref<^a str>) Neither) "Two borrows.")
+(contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
+(contract mix!<^a ^b> [mut Vector<Pairing<^a ^b>>] nil "Swaps the sides of each.")
+(defn mix! [v] (each! [p v] (set! p (Pairing :left (get p :right) :right (get p :left)))))
+(contract main [] nil "Runs.")
+(defn main []
+  (println "x"))
+(main)

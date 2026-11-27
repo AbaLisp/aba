@@ -1,0 +1,42 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct Pairing<'a, 'b> { pub left: &'a str, pub right: &'b str }
+#   pub fn checked<'a, 'b>(a: &'a str, b: &'b str) -> Result<Pairing<'a, 'b>, String> {
+#       Ok(Pairing { left: a, right: b })
+#   }
+#   pub fn maybe<'a, 'b>(a: &'a str, b: &'b str) -> Option<Pairing<'a, 'b>> {
+#       if a == b { None } else { Some(Pairing { left: a, right: b }) }
+#   }
+#   pub fn zip<'a, 'b>(xs: &'a Vec<String>, ys: &'b Vec<String>) -> Vec<Pairing<'a, 'b>> {
+#       let mut out: Vec<Pairing<'a, 'b>> = vec![];
+#       for i in 0..xs.len() { out.push(Pairing { left: &xs[i], right: &ys[i] }); }
+#       out
+#   }
+#   pub fn main() {
+#       let a = vec![String::from("l1"), String::from("l2")];
+#       let b = vec![String::from("r1"), String::from("r2")];
+#       for p in zip(&a, &b) { println!("{} {}", p.left, p.right); }
+#       if let Ok(p) = checked(&a[0], &b[0]) { println!("{}", p.left); }
+#       if let Some(p) = maybe(&a[0], &b[0]) { println!("{}", p.right); }
+#   }
+
+(contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
+(contract checked<^a ^b> [^a str ^b str] Result<Pairing<^a ^b> str> "In an Ok.")
+(defn checked [a b] (Ok (Pairing :left a :right b)))
+(contract maybe<^a ^b> [^a str ^b str] Option<Pairing<^a ^b>> "In a Some, from an if.")
+(defn maybe [a b] (if (== a b) None (Some (Pairing :left a :right b))))
+(contract zip<^a ^b> [^a Vector<str> ^b Vector<str>] Vector<Pairing<^a ^b>> "Pairs them up.")
+(defn zip [xs ys]
+  (var out:Vector<Pairing<^a ^b>> [])
+  (for [i 0 (len xs)]
+    (push! out (Pairing :left (get xs i) :right (get ys i))))
+  out)
+(contract main [] nil "Runs.")
+(defn main []
+  (def a ["l1" "l2"]) (def b ["r1" "r2"])
+  (each [p (zip a b)] (println (show [(get p :left) (get p :right)])))
+  (def a0:Ref<str> (get a 0)) (def b0:Ref<str> (get b 0))
+  (match (checked a0 b0) (Ok p) (println (get p :left)) (Err e) (println e))
+  (match (maybe a0 b0) (Some p) (println (get p :right)) None nil))
+(main)

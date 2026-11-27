@@ -1,0 +1,23 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub fn find<'s>(words: &'s Vec<String>, key: &str) -> Option<&'s String> {
+#       for w in words { if w == key { return Some(w); } }
+#       None
+#   }
+#   pub fn main() {
+#       let words = vec![String::from("a"), String::from("b")];
+#       let found = find(&words, &1.to_string());
+#       println!("{:?}", found);
+#   }
+
+(contract find [^s Vector<str> str] Option<Ref<^s str>> "The word equal to the key, lent from the words.")
+(defn find [words key]
+  (each [w words] (when (== w key) (return (Some w))))
+  None)
+(contract main [] nil "Runs.")
+(defn main []
+  (def words ["a" "b"])
+  (def found (find words (show 1)))
+  (println (show found)))
+(main)

@@ -1,0 +1,14 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust takes the same: `let r = ws.get(0); let f = || ws.len();` borrows `ws` twice to read.
+
+(contract Pick (alias (fn [] Ref<str>)) "A fn that lends a text.")
+(contract keep!<^a> [mut Vector<Ref<^a str>> Ref<^a str>] nil "Keeps the borrow.")
+(defn keep! [out s] (push! out s))
+(contract main [] nil "Runs.")
+(defn main []
+  (def ws ["a" "bb"])
+  (def r (get ws 0))
+  (def f (fn [] (len ws)))
+  (println (show r))
+  (println (show (f))))
+(main)

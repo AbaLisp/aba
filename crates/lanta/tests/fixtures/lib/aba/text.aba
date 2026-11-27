@@ -1,0 +1,114 @@
+# aba/text: working with text, written in Aba on str, (str x),
+# (char n) and (i64 c), each unwrapped. Each function builds its text in a var, where a
+# str grows in place, and gives it back.
+
+(use aba/def)
+(use aba/flow)
+(use aba/compare)
+
+@export
+(contract chars [str] Vector<char>
+  "The chars of a text, in order.")
+(defn chars [text]
+  (var out:Vector<char> [])
+  (each [c text] (push! out c))
+  out)
+
+@export
+(contract concat [str str] str
+  "Two texts, one after the other.")
+(defn concat [a b]
+  (var out (unwrap (str a)))
+  (push! out b)
+  (unwrap (str out)))
+
+@export
+(contract repeat [str usize] str
+  "A text n times over.")
+(defn repeat [text n]
+  (var out "")
+  (for [i 0 n] (push! out text))
+  (unwrap (str out)))
+
+@export
+(contract join [Vector<str> str] str
+  "Texts with a separator between each one.")
+(defn join [parts between]
+  (var out "")
+  (var first true)
+  (each [part parts]
+    (unless first (push! out between))
+    (set! first false)
+    (push! out part))
+  (unwrap (str out)))
+
+@export
+(contract split [str char] Vector<str>
+  "The pieces of a text between each separator.")
+(defn split [text at]
+  (var parts:Vector<str> [])
+  (var piece "")
+  (each [c text]
+    (if (== c at)
+      (do
+        (push! parts (unwrap (str piece)))
+        (set! piece ""))
+      (push! piece c)))
+  (push! parts (unwrap (str piece)))
+  parts)
+
+@export
+(contract starts-with? [str str] bool
+  "Whether a text begins with another.")
+(defn starts-with? [text start]
+  (def have (chars text))
+  (def want (chars start))
+  (if (> (len want) (len have))
+    false
+    (do
+      (var same true)
+      (for [i 0 (len want)]
+        (when (!= (get have i) (get want i))
+          (set! same false)))
+      same)))
+
+@export
+(contract digit? [char] bool
+  "Whether a char is 0 to 9.")
+(defn digit? [c] (and (>= c '0') (<= c '9')))
+
+@export
+(contract letter? [char] bool
+  "Whether a char is a to z or A to Z.")
+(defn letter? [c]
+  (or (and (>= c 'a') (<= c 'z')) (and (>= c 'A') (<= c 'Z'))))
+
+@export
+(contract space? [char] bool
+  "Whether a char is a space, tab or new line.")
+(defn space? [c] (or (== c ' ') (== c '\t') (== c '\n')))
+
+(contract shift [char i64] char
+  "A char moved n code points along.")
+(defn shift [c n]
+  (match (char (+ (unwrap (i64 c)) n))
+    (Ok moved) moved
+    (Err _) c))
+
+@export
+(contract upper [str] str
+  "A text with a to z made A to Z.")
+(defn upper [text]
+  (var out "")
+  (each [c text]
+    (push! out (if (and (>= c 'a') (<= c 'z')) (shift c -32) c)))
+  (unwrap (str out)))
+
+@export
+(contract lower [str] str
+  "A text with A to Z made a to z.")
+(defn lower [text]
+  (var out "")
+  (each [c text]
+    (push! out (if (and (>= c 'A') (<= c 'Z')) (shift c 32) c)))
+  (unwrap (str out)))

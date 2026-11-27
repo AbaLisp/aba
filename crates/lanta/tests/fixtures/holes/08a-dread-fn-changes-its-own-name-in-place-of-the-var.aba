@@ -1,0 +1,8 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+(contract f [] nil "The dread's fn sets n, a var from around it: its own a changes, and n does not.")
+(defn f []
+  (var n 0)
+  (def d (dread (fn [] (def a 10) (def b 20) (set! n (+ n 5)) (println (show [a b])) nil)))
+  (resume d)
+  (println (show n)))
+(f)

@@ -1,0 +1,40 @@
+# aba/collections/set: items with no repeats, and set math. These are the
+# contracts; the bodies are yours to write, in set.aba beside this file.
+# Until every one has a defn, (import aba/collections/set) says which are
+# missing.
+
+(contract Set<T> (struct [items:Vector<T>])
+  "Items with no repeats, in the order each was first added.")
+
+(contract new<T:Equal> [] Set<T>
+  "An empty set: (def s:Set<i64> (new)).")
+
+(contract from<T:Equal> [Vector<T>] Set<T>
+  "A set of a vector's items, each once.")
+
+(contract insert!<T:Equal> [mut Set<T> T] bool
+  "Add an item; false when it was already there.")
+
+(contract remove!<T:Equal> [mut Set<T> T] bool
+  "Take an item out; false when it was not there.")
+
+(contract has?<T:Equal> [Set<T> T] bool
+  "Whether an item is in the set.")
+
+(contract size<T> [Set<T>] usize
+  "How many items it holds.")
+
+(contract items<T> [Set<T>] Vector<T>
+  "The items, in the order each was first added.")
+
+(contract union<T:Equal> [Set<T> Set<T>] Set<T>
+  "The items in either set.")
+
+(contract intersection<T:Equal> [Set<T> Set<T>] Set<T>
+  "The items in both sets.")
+
+(contract difference<T:Equal> [Set<T> Set<T>] Set<T>
+  "The items in the first set and not the second.")
+
+(contract subset?<T:Equal> [Set<T> Set<T>] bool
+  "Whether every item of the first set is in the second.")

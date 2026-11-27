@@ -1,0 +1,15 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `names.push(..)` while `refs` holds what the closure borrowed from it.
+
+(contract make-vec<^a> [usize own (fn [usize] Ref<^a str>)] Vector<Ref<^a str>> "n items, each from f.")
+(defn make-vec [n f]
+  (var out [])
+  (for [i 0 n] (push! out (f i)))
+  out)
+(contract main [] nil "Runs.")
+(defn main []
+  (var names ["a" "b"])
+  (def refs:Vector<Ref<str>> (make-vec 2 (fn [i:usize] (def s:Ref<str> (get names i)) s)))
+  (push! names "c")
+  (println (show refs)))
+(main)

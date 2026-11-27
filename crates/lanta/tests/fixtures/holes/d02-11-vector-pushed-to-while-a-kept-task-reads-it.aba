@@ -1,0 +1,15 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# With `struct Task { name: String, run: Box<dyn Fn() -> i64> }`, Rust refuses the same: a closure that borrows `v` is not `'static`.
+
+(contract Op (alias (fn [] i64)) "A fn.")
+(contract Task (struct [name:str run:Op]) "A task.")
+(contract stash! [mut Vector<Task> own (fn [] i64)] nil "Keeps it in a task.")
+(defn stash! [v f] (push! v (Task :name "t" :run f)))
+(contract main [] nil "Runs.")
+(defn main []
+  (var keep:Vector<Task> [])
+  (var v [1 2 3])
+  (stash! keep (fn [] (len v)))
+  (push! v 4)
+  (match (get keep 0) (Some t) (println (show ((get t :run)))) None nil))
+(main)

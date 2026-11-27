@@ -1,0 +1,11 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# With `enum Two<'a, 'b> { Both(&'a str, &'b str), Left(&'a str), Neither }`, Rust refuses the same: `*t = Two::Both(r, l)` in `for t in v.iter_mut()`.
+
+(contract Two<^a ^b> (variant (Both Ref<^a str> Ref<^b str>) (Left Ref<^a str>) Neither) "Two borrows.")
+(contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
+(contract mix!<^a ^b> [mut Vector<Two<^a ^b>>] nil "Swaps the sides of each.")
+(defn mix! [v] (each! [t v] (match t (Two/Both l r) (set! t (Two/Both r l)) (Two/Left l) nil Two/Neither nil)))
+(contract main [] nil "Runs.")
+(defn main []
+  (println "x"))
+(main)

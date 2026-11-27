@@ -1,0 +1,19 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub enum Animal { Dog(String), Cat(String, i64) }
+#   pub fn eat(s: String) -> usize { s.len() }
+#   pub fn f(a: Animal) -> usize {
+#       let n = match a { Animal::Dog(n) => n, Animal::Cat(n, _) => n };
+#       eat(n)
+#   }
+#   pub fn main() { println!("{}", f(Animal::Dog(String::from("rex")))); }
+
+(contract Animal (variant (Dog str) (Cat str i64)) "A pet.")
+(contract eat [own str] usize "Takes a text.")
+(defn eat [s] (len s))
+(contract f [own Animal] usize "Takes the name out, then gives it away.")
+(defn f [a]
+  (def n (match a (Animal/Dog n) n (Animal/Cat n _) n))
+  (eat n))
+(println (show (f (Animal/Dog "rex"))))

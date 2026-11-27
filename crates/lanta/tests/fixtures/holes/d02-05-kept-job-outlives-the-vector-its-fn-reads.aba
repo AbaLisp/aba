@@ -1,0 +1,15 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# With `struct Job<'a> { name: String, run: Box<dyn Fn() -> usize + 'a> }`, Rust refuses the same: `n` does not live long enough.
+
+(contract Run<^a> (alias (fn ^a [] usize)) "A fn that borrows.")
+(contract Job<^a> (struct [name:str run:Run<^a>]) "A job.")
+(contract run-job<^a> [Job<^a>] usize "Runs it.")
+(defn run-job [j] ((get j :run)))
+(contract keep!<^a> [mut Vector<Job<^a>> own Job<^a>] nil "Adds one.")
+(defn keep! [js j] (push! js j))
+(contract main [] nil "Runs.")
+(defn main []
+  (var js:Vector<Job> [])
+  (do (var n [5]) (keep! js (Job :name "a" :run (fn [] (len n)))) (println (show n)))
+  (match (get js 0) (Some j) (println (show (run-job j))) None nil))
+(main)

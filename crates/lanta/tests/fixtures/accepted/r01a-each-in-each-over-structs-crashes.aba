@@ -1,0 +1,24 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   #[derive(Debug)]
+#   pub struct Cell { pub n: i64 }
+#   #[derive(Debug)]
+#   pub struct Row { pub cells: Vec<Cell> }
+#   pub fn main() {
+#       let mut rows = vec![
+#           Row { cells: vec![Cell { n: 1 }, Cell { n: 2 }] },
+#           Row { cells: vec![Cell { n: 3 }, Cell { n: 4 }] },
+#       ];
+#       for row in rows.iter_mut() { for c in row.cells.iter_mut() { c.n = 0; } }
+#       println!("{:?}", rows);
+#   }
+
+(contract Cell (struct [n:i64]) "A cell.")
+(contract Row (struct [cells:Vector<Cell>]) "A row.")
+(contract main [] nil "Runs.")
+(defn main []
+  (var rows [(Row :cells [(Cell :n 1) (Cell :n 2)]) (Row :cells [(Cell :n 3) (Cell :n 4)])])
+  (each! [row rows] (each! [c (get row :cells)] (put! c :n 0)))
+  (println (show rows)))
+(main)

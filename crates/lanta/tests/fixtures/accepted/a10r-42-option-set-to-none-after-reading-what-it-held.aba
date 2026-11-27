@@ -1,0 +1,30 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   fn trim(o: &mut Option<Vec<i64>>) {
+#       match o {
+#           Some(v) => { v.push(1); if v.len() > 2 { *o = None; } }
+#           None => {}
+#       }
+#   }
+#   fn main() {
+#       let mut o = Some(vec![5]);
+#       trim(&mut o);
+#       println!("{:?}", o);
+#       trim(&mut o);
+#       println!("{:?}", o);
+#   }
+
+(contract trim! [mut Option<Vector<i64>>] nil "Grows it, then drops it when long.")
+(defn trim! [o]
+  (match o
+    (Some v) (do (push! v 1) (when (> (len v) 2) (set! o None)))
+    None nil))
+(contract main [] nil "Runs.")
+(defn main []
+  (var o (Some [5]))
+  (trim! o)
+  (println (show o))
+  (trim! o)
+  (println (show o)))
+(main)

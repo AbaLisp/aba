@@ -1,0 +1,16 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `ws` does not live long enough for the closure kept in `out`.
+
+(contract Pick (alias (fn [] Ref<str>)) "A fn that lends a text.")
+(contract Count (alias (fn [] usize)) "A fn that gives a length.")
+(contract keep!<^a> [mut Vector<Ref<^a str>> Ref<^a str>] nil "Keeps the borrow.")
+(defn keep! [out s] (push! out s))
+(contract main [] nil "Runs.")
+(defn main []
+  (var out:Count (fn [] 0))
+  (do (def ws [1 2])
+      (def r (get ws 0))
+      (set! out (fn [] (len ws)))
+      (println (show r)))
+  (println (show (out))))
+(main)

@@ -1,0 +1,24 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   struct Pair<A, B> { left: A, right: B }
+#   fn swap_pair<A, B>(p: Pair<A, B>) -> Pair<B, A> { Pair { left: p.right, right: p.left } }
+#   fn main() {
+#       let s = String::from("s");
+#       let p = Pair { left: &s, right: 7 };
+#       let q = swap_pair(p);
+#       println!("{} {}", q.left, q.right);
+#   }
+
+(contract Pair<A B> (struct [left:A right:B]) "Two things.")
+(contract swap-pair<A B> [own Pair<A B>] Pair<B A> "Swapped.")
+(defn swap-pair [p] (match p (Pair :left l :right r) (Pair :left r :right l)))
+(contract main [] nil "Runs.")
+(defn main []
+  (def s "s")
+  (def p:Pair<Ref<str> i64> (Pair :left s :right 7))
+  (def q (swap-pair p))
+  (print (show (get q :left)))
+  (print " ")
+  (println (get q :right)))
+(main)

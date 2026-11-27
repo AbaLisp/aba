@@ -1,0 +1,16 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: the second `if` reads `n` after the first set `*s`.
+
+(contract State (variant Idle (Run i64) Done) "A state.")
+(contract step! [mut State] nil "One step.")
+(defn step! [s]
+  (match s
+    (State/Run n) (do (if (> n 0) (set! s State/Done) nil) (if (> n 0) nil (set! n 1)))
+    _ nil))
+(contract main [] nil "Runs.")
+(defn main []
+  (var s (State/Run 1))
+  (step! s)
+  (step! s)
+  (println (match s State/Idle "idle" (State/Run n) (show n) State/Done "done")))
+(main)

@@ -1,0 +1,11 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `fallback.push_str(..)` while `r`, a `&fallback`, is used.
+
+(contract Pick (alias (fn [] Ref<str>)) "A fn that lends a text.")
+(contract main [] nil "Runs.")
+(defn main []
+  (var fallback "none")
+  (def r (do (def pick:Pick (fn [] fallback)) (pick)))
+  (push! fallback "!")
+  (println r))
+(main)

@@ -1,0 +1,66 @@
+# Baseline .gitignore from jachins-pillars-of-git.
+# Keep the sections that fit the project; add project rules at the bottom.
+
+# --- AI assistant state ---
+.ai/
+.claude/
+.codex/
+
+# --- Secrets: real env files hold secrets, never commit them ---
+.env
+.env.*
+# example files are the documentation, always commit them
+!.env.example
+!.env-example
+
+# --- Dependencies: reinstalled by make install ---
+node_modules/
+.venv/
+venv/
+env/
+
+# --- Build output: rebuilt by make build ---
+build/
+dist/
+target/
+out/
+coverage/
+*.o
+*.so
+*.elc
+
+# --- Python bytecode, tooling caches and test reports ---
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+.coverage
+htmlcov/
+
+# --- Runtime state and logs: make dev and make prod keep pids and logs in .run/ ---
+.run/
+logs/
+*.log
+
+# --- Editors ---
+# Emacs backups (file~), auto-saves (#file#) and lock files (.#file)
+*~
+\#*\#
+.#*
+# Vim swap files
+*.sw[op]
+# IDE folders hold per-person settings
+.idea/
+.vscode/
+
+# --- Operating systems ---
+.DS_Store
+Thumbs.db
+
+# Dependency lock files (package-lock.json, Cargo.lock, uv.lock, poetry.lock)
+# are NOT ignored: commit them so every install gets the same versions.
+
+# --- Project ---

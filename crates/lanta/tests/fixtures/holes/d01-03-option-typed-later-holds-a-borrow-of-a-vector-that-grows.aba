@@ -1,0 +1,12 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# `cur` is typed by the set!, as an Option of a borrow into `rows`,
+# which is then pushed to while `cur` is still read.
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var rows [[1] [2]])
+  (var cur None)
+  (set! cur (Some (get rows 0)))
+  (push! rows [9])
+  (println (show cur)))
+(main)

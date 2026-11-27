@@ -1,0 +1,28 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   struct Task { name: String, run: Box<dyn Fn() -> usize> }
+#   fn set_one(o: Option<&mut Task>, f: impl Fn() -> usize) { match o { Some(t) => t.run = Box::new(f), None => {} } }
+#   fn first<T>(v: &mut Vec<T>) -> Option<&mut T> { v.iter_mut().next() }
+#   pub fn main() {
+#       let mut tasks = vec![Task { name: String::from("t"), run: Box::new(|| 0) }];
+#       { let v = vec![1, 2, 3]; let w: &Vec<i64> = &v;
+#         set_one(first(&mut tasks), move || w.len()); }
+#       match tasks.get(0) { Some(t) => println!("{}", (t.run)()), None => {} }
+#   }
+#
+#   rustc: error[E0310]: the parameter type `impl Fn() -> usize` may not live long enough
+
+(contract main [] nil "Runs.")
+(contract Op (alias (fn [] i64)) "A fn.")
+(contract Task (struct [name:str run:Op]) "A task.")
+(contract set-one [own Option<Ref<mut Task>> own (fn [] i64)] nil "Puts f in.")
+(defn set-one [o f] (match o (Some t) (put! t :run f) None nil))
+(contract first!<T> [mut Vector<T>] Option<Ref<mut T>> "The first item, to change.")
+(defn first! [v] (var it (iter! v)) (next! it))
+(defn main []
+  (var tasks [(Task :name "t" :run (fn [] 0))])
+  (do (def v [1 2 3]) (def w:Ref<Vector<i64>> v)
+      (set-one (first! tasks) (fn [] (len w))))
+  (match (get tasks 0) (Some t) (println (show ((get t :run)))) None nil))
+(main)

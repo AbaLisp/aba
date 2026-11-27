@@ -1,0 +1,16 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust takes the same: `let pick = || &fallback;` and `let n = || size(&fallback);`.
+
+(contract size [Ref<str>] usize "How long.")
+(defn size [s] (len s))
+(contract Pick (alias (fn [] Ref<str>)) "A fn that lends a text.")
+(contract Tok (struct [text:str n:i64]) "A token.")
+(contract main [] nil "Runs.")
+(defn main []
+  (def fallback "none")
+  (def pick:Pick (fn [] fallback))
+  (println (pick))
+  (def n (fn [] (size fallback)))
+  (println (show (n)))
+  (println fallback))
+(main)

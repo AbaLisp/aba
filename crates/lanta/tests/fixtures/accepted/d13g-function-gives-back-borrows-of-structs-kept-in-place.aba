@@ -1,0 +1,13 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust takes the same: every other item of `pts.iter_mut()`, collected and changed.
+
+(contract evens!<T> [mut Vector<T>] Vector<Ref<mut T>> "Every other item, to change.")
+(defn evens! [v] (var out []) (var i 0) (each! [x v] (when (== (% i 2) 0) (push! out x)) (set! i (+ i 1))) out)
+(contract Pt (struct [x:i64 y:i64]) "A point.")
+(contract main [] nil "Runs.")
+(defn main []
+  (var pts [(Pt :x 1 :y 1) (Pt :x 2 :y 2) (Pt :x 3 :y 3)])
+  (var some (evens! pts))
+  (each! [p some] (put! p :x 0))
+  (println (show pts)))
+(main)

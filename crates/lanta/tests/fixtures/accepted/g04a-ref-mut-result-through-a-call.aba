@@ -1,0 +1,31 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct Item { pub name: String, pub qty: i64 }
+#   pub fn item(v: &mut Vec<Item>, i: usize) -> &mut Item { &mut v[i] }
+#   pub fn name(it: &mut Item) -> &mut String { &mut it.name }
+#   pub fn item2(v: &mut Vec<Item>, i: usize) -> &mut Item { item(v, i) }
+#   pub fn name_at(v: &mut Vec<Item>, i: usize) -> &mut String { name(item(v, i)) }
+#   pub fn main() {
+#       let mut v = vec![Item { name: String::from("a"), qty: 1 }];
+#       name_at(&mut v, 0).push('!');
+#       item2(&mut v, 0).qty = 5;
+#       println!("{} {}", v[0].name, v[0].qty);
+#   }
+
+(contract Item (struct [name:str qty:i64]) "A thing.")
+(contract item! [mut Vector<Item> usize] Ref<mut Item> "Item i, to change.")
+(defn item! [v i] (get v i))
+(contract name! [mut Item] Ref<mut str> "Its name, to change.")
+(defn name! [it] (get it :name))
+(contract item2! [mut Vector<Item> usize] Ref<mut Item> "What item! gives.")
+(defn item2! [v i] (item! v i))
+(contract name-at! [mut Vector<Item> usize] Ref<mut str> "The name of item i, to change.")
+(defn name-at! [v i] (name! (item! v i)))
+(contract main [] nil "Runs.")
+(defn main []
+  (var v [(Item :name "a" :qty 1)])
+  (push! (name-at! v 0) "!")
+  (put! (item2! v 0) :qty 5)
+  (println (show v)))
+(main)

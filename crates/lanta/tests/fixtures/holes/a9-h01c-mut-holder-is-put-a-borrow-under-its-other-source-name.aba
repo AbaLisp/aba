@@ -1,0 +1,29 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the function `mix` itself:
+#
+#   pub struct Res { pub name: String }
+#   pub struct Pairing<'a, 'b> { pub left: &'a Res, pub right: &'b Res }
+#   pub fn mix<'a, 'b>(p: &mut Pairing<'a, 'b>) { p.left = p.right; }
+#   // error: lifetime may not live long enough
+#   //   assignment requires that `'b` must outlive `'a`
+#
+# Here `mix!` is accepted: a borrow held under ^b goes into the field
+# written ^a. Its caller is not told, and reads `b` after its drop.
+(contract Res (struct [name:str]) "A resource that says when it is dropped.")
+(impl Drop Res (defn drop! [r] (print "drop ") (println (get r :name)) nil))
+(contract make [str] Res "A new one.")
+(defn make [n] (print "make ") (println n) (Res :name (clone n)))
+(contract Pairing<^a ^b> (struct [left:Ref<^a Res> right:Ref<^b Res>]) "Two borrows.")
+(contract mix!<^a ^b> [mut Pairing<^a ^b>] nil "Makes left the right.")
+(defn mix! [p] (put! p :left (get p :right)))
+(contract main [] nil "Runs.")
+(defn main []
+  (def a (make "long"))
+  (def r:Ref<Res>
+    (do (def b (make "short"))
+        (var p (Pairing :left a :right b))
+        (mix! p)
+        (get p :left)))
+  (println "b is gone")
+  (println (get r :name)))
+(main)

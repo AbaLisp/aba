@@ -1,0 +1,22 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   fn apply<T, U>(x: T, f: impl Fn(T) -> U) -> U { f(x) }
+#   fn main() {
+#       let s = String::from("hello");
+#       let n = apply(&s, |t: &String| t.len());
+#       println!("{} {}", n, s);
+#   }
+
+(contract apply<T U> [own T own (fn [own T] U)] U "Calls f with x.")
+(defn apply [x f] (f x))
+(contract Len (alias (fn [own Ref<str>] usize)) "The length of a text.")
+(contract main [] nil "Runs.")
+(defn main []
+  (def s "hello")
+  (def len-of:Len (fn [t] (len t)))
+  (def sr:Ref<str> s)
+  (def n (apply sr len-of))
+  (print (show n)) (print " ")
+  (println s))
+(main)

@@ -1,0 +1,29 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct Task { pub name: String, pub run: Box<dyn Fn(i64) -> i64> }
+#   pub struct Sched { pub pending: Vec<Task>, pub done: Vec<Task> }
+#   pub fn finish_one(s: &mut Sched) {
+#       match s.pending.pop() { Some(t) => s.done.push(t), None => {} }
+#   }
+#   pub fn main() {
+#       let mut s = Sched { pending: vec![Task { name: String::from("a"), run: Box::new(|x| x * 2) }], done: vec![] };
+#       finish_one(&mut s);
+#       // and with no function between
+#       match s.done.pop() { Some(t) => s.pending.push(t), None => {} }
+#       println!("{} {}", s.pending.len(), s.done.len());
+#   }
+
+(contract Op (alias (fn [i64] i64)) "An op.")
+(contract Task (struct [name:str run:Op]) "A task with what it runs.")
+(contract Sched (struct [pending:Vector<Task> done:Vector<Task>]) "A scheduler.")
+(contract finish-one! [mut Sched] nil "Moves one task to done.")
+(defn finish-one! [s]
+  (match (pop! (get s :pending)) (Some t) (push! (get s :done) t) None nil))
+(contract main [] nil "Runs.")
+(defn main []
+  (var s (Sched :pending [(Task :name "a" :run (fn [x:i64] (* x 2)))] :done []))
+  (finish-one! s)
+  (match (pop! (get s :done)) (Some t) (push! (get s :pending) t) None nil)
+  (println (show [(len (get s :pending)) (len (get s :done))])))
+(main)

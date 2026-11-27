@@ -1,0 +1,8 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+(contract Inner (struct [name:str]) "Says when dropped.")
+(impl Drop Inner (defn drop! [n] (print "dropped inner ") (println (get n :name)) nil))
+(contract Outer (struct [a:Vector<Inner> k:i64]) "Holds inners.")
+(impl Drop Outer (defn drop! [o] (println "dropping outer") (def x (pop! (get o :a))) nil))
+(contract f [] nil "The outer's drop! pops an inner: it is dropped there, and again with the fields.")
+(defn f [] (def o (Outer :a [(Inner :name "first") (Inner :name "second")] :k 1)) (println "end"))
+(f)

@@ -1,0 +1,56 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   enum Expr<'a> { Var(&'a str), Add(Box<Expr<'a>>, Box<Expr<'a>>), Num(i64) }
+#   fn vars<'a>(e: &Expr<'a>, out: &mut Vec<&'a str>) {
+#       match e {
+#           Expr::Var(n) => out.push(n),
+#           Expr::Num(_) => {}
+#           Expr::Add(l, r) => { vars(l, out); vars(r, out); }
+#       }
+#   }
+#   fn eval(e: &Expr, x: i64) -> i64 {
+#       match e {
+#           Expr::Var(_) => x,
+#           Expr::Num(n) => *n,
+#           Expr::Add(l, r) => eval(l, x) + eval(r, x),
+#       }
+#   }
+#   fn main() {
+#       let x = String::from("x");
+#       let y = String::from("y");
+#       let mut out = Vec::new();
+#       let v = {
+#           let e = Expr::Add(Box::new(Expr::Var(&x)), Box::new(Expr::Add(Box::new(Expr::Num(2)), Box::new(Expr::Var(&y)))));
+#           vars(&e, &mut out);
+#           eval(&e, 5)
+#       };
+#       println!("{} {:?}", v, out);
+#   }
+
+(contract Expr<^a> (variant (Var Ref<^a str>) (Add Expr<^a> Expr<^a>) (Num i64)) "An expression.")
+(contract vars!<^a> [Expr<^a> mut Vector<Ref<^a str>>] nil "Every variable.")
+(defn vars! [e out]
+  (match e
+    (Expr/Var n) (push! out n)
+    (Expr/Num _) nil
+    (Expr/Add l r) (do (vars! l out) (vars! r out))))
+(contract eval<^a> [Expr<^a> i64] i64 "Its value.")
+(defn eval [e x]
+  (match e
+    (Expr/Var _) x
+    (Expr/Num n) n
+    (Expr/Add l r) (+ (eval l x) (eval r x))))
+(contract main [] nil "Runs.")
+(defn main []
+  (def x "x")
+  (def y "y")
+  (var out [])
+  (def v:i64
+    (do (def e (Expr/Add (Expr/Var x) (Expr/Add (Expr/Num 2) (Expr/Var y))))
+        (vars! e out)
+        (eval e 5)))
+  (print (show v))
+  (print " ")
+  (println (show out)))
+(main)

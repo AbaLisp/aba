@@ -1,0 +1,18 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   fn fill(v: &mut Vec<String>) { v.push(String::from("x")); }
+#   fn main() {
+#       let mut v = Vec::new();
+#       fill(&mut v);
+#       println!("{:?}", v);
+#   }
+
+(contract fill! [mut Vector<str>] nil "Adds one.")
+(defn fill! [v] (push! v "x"))
+(contract main [] nil "Runs.")
+(defn main []
+  (var v [])
+  (fill! v)
+  (println (show v)))
+(main)

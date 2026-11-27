@@ -1,0 +1,13 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `v` does not live long enough for the fn kept in `keep`.
+
+(contract Op (alias (fn [] i64)) "A fn.")
+(contract Task (struct [name:str run:Op]) "A task.")
+(contract stash! [mut Vector<Op> own (fn [] i64)] nil "Keeps it.")
+(defn stash! [v f] (push! v f))
+(contract main [] nil "Runs.")
+(defn main []
+  (var keep:Vector<Op> [])
+  (do (var v [1 2 3]) (stash! keep (fn [] (len v))) (println (show v)))
+  (match (get keep 0) (Some f) (println (show (f))) None nil))
+(main)

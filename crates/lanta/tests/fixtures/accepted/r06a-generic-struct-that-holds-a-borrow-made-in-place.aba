@@ -1,0 +1,25 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct Wrap<'a, T> { pub item: &'a T }
+#   pub struct View<'a, T> { pub items: &'a Vec<T>, pub at: usize }
+#   pub fn main() {
+#       let x = String::from("a");
+#       let p = Wrap { item: &x };
+#       println!("{}", p.item);
+#       let v = vec![1, 2, 3];
+#       let w = View { items: &v, at: 0 };
+#       println!("{}", w.items[w.at]);
+#   }
+
+(contract Wrap<^a T> (struct [item:Ref<^a T>]) "Holds a borrow of any type.")
+(contract View<^a T> (struct [items:Ref<^a Vector<T>> at:usize]) "A view of a vector.")
+(contract main [] nil "Runs.")
+(defn main []
+  (def x "a")
+  (def p (Wrap :item x))
+  (println (get p :item))
+  (def v [1 2 3])
+  (def w (View :items v :at 0))
+  (println (show (get (get w :items) (get w :at)))))
+(main)

@@ -1,0 +1,23 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   fn pair<'a>(a: &'a mut i64, b: &'a mut i64) -> Vec<&'a mut i64> { vec![a, b] }
+#   fn main() {
+#       let mut x = 1;
+#       let mut y = 2;
+#       for r in pair(&mut x, &mut y) { *r += 10; }
+#       println!("{} {}", x, y);
+#   }
+
+(contract pair! [mut i64 mut i64] Vector<Ref<mut i64>> "Both, to change.")
+(defn pair! [a b] (var out []) (push! out a) (push! out b) out)
+(contract main [] nil "Runs.")
+(defn main []
+  (var x 1)
+  (var y 2)
+  (var ps (pair! x y))
+  (each! [r ps] (set! r (+ r 10)))
+  (print (show x))
+  (print " ")
+  (println (show y)))
+(main)

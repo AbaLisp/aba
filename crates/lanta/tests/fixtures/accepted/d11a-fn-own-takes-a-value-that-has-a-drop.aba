@@ -1,0 +1,15 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# With a `Noisy` that has `impl Drop`, Rust takes the same: `let f = move || n.name.len();`, and `n` is dropped once, with `f`.
+
+(contract Noisy (struct [name:str]) "Says when it is dropped.")
+(impl Drop Noisy (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(contract eat [own Noisy] nil "Takes a Noisy.")
+(defn eat [n] nil)
+(contract main [] nil "Runs.")
+(defn main []
+  (def n (Noisy :name "n"))
+  (def f (fn own [] (len (get n :name))))
+  (println (show (f)))
+  (println (show (f)))
+  (println "end"))
+(main)

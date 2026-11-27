@@ -1,0 +1,15 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `each_of(&v, |x| v.push(x))`.
+
+(contract Op (alias (fn [] i64)) "A fn.")
+(contract Task (struct [name:str run:Op]) "A task.")
+(contract each-of [Vector<i64> own (fn mut [i64] nil)] nil "Calls f with each.")
+(defn each-of [items f] (var g f) (each [x items] (g x)))
+(contract main [] nil "Runs.")
+(defn main []
+  (var seen [])
+  (each-of [1 2 3] (fn [x:i64] (push! seen x) nil))
+  (println (show seen))
+  (var v [1 2 3])
+  (each-of v (fn [x:i64] (push! v x) nil)))
+(main)

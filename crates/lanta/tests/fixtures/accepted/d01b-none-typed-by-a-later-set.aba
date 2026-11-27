@@ -1,0 +1,17 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub fn main() {
+#       let mut best = None;
+#       for x in [3, 9, 4] {
+#           best = Some(x);
+#       }
+#       println!("{:?}", best);
+#   }
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var best None)
+  (each [x [3 9 4]] (set! best (Some x)))
+  (println (show best)))
+(main)

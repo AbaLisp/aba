@@ -1,0 +1,18 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   fn pass(s: &String) -> &String { s }
+#   pub fn main() {
+#       let r: &String = pass(&5.to_string());
+#       println!("{}", r);
+#   }
+#
+#   rustc: error[E0716]: temporary value dropped while borrowed
+
+(contract main [] nil "Runs.")
+(contract pass [Ref<str>] Ref<str> "Passes.")
+(defn pass [s] s)
+(defn main []
+  (def r:Ref<str> (pass (show 5)))
+  (println r))
+(main)

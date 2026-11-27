@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# version - prints, bumps, releases and upgrades the project version for
+# `make version`, `make bump`, `make release` and `make upgrade`
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${SCRIPT_DIR}/utils-lib.sh"
+
+INVALID_ARGS=2
+INVALID_FILE=3
+NO_VERSION=4
+DIRTY_TREE=5
+TAG_EXISTS=6
+ALREADY_BUMPED=7
+NO_NOTES=8
+NO_SIGNING_KEY=9
+BAD_SIGNATURE=10
+NO_RELEASE=11
+MIGRATION_FAILED=12
+
+# release signs its tag and upgrade checks the signature, unless this is no
+SIGNED_TAGS="${SIGNED_TAGS:-yes}"
+
+source "${SCRIPT_DIR}/version-lib/read-lib.sh"
+source "${SCRIPT_DIR}/version-lib/bump-lib.sh"
+source "${SCRIPT_DIR}/version-lib/changelog-lib.sh"
+source "${SCRIPT_DIR}/version-lib/release-lib.sh"
+source "${SCRIPT_DIR}/version-lib/upgrade-lib.sh"
+
+# Usage
+# Prints help text for the tool
+# Can Return [SUCCESS]
+Usage() {
+    PrintUsage "version" "<command> [args]"
+    echo ""
+    echo "Commands:"
+    PrintCommand "get <file>"               "print the version stored in <file>"
+    PrintCommand "bump <part> <file>"       "raise the patch, minor or major version in <file>"
+    PrintCommand "check-release <files...>" "show the release, or say why it cannot be cut"
+    PrintCommand "release <files...>"       "commit <files> and CHANGELOG.md, tag v<version>"
+    PrintCommand "upgrade <file> [<version>] [dry-run]" "move this install to the newest or given release"
+    PrintCommand "migrate <from> <to>"      "run the migrations for the releases after <from> up to <to>"
+    PrintCommand "help"                     "show this message"
+    echo ""
+    echo "Examples:"
+    echo "  version bump minor package.json"
+    echo "  version release package.json package-lock.json"
+    echo "  version upgrade VERSION 1.5.0 dry-run"
+    echo ""
+    echo "Notes:"
+    echo "  <file>, the first of <files>, is package.json, pyproject.toml, Cargo.toml,"
+    echo "  a Claude Code plugin.json, or VERSION."
+    echo "  The rest of <files> are lock files that change with it."
+    echo "  Versions are MAJOR.MINOR.PATCH; pre-release suffixes are not supported."
+    echo "  Nothing is pushed: release prints the push command."
+    echo "  Tags are signed and checked unless SIGNED_TAGS=no is set."
+    return $SUCCESS
+}
+
+# Main <command> [args...]
+# Dispatches to the matching command
+# Can Return [SUCCESS, FAIL, INVALID_ARGS, INVALID_FILE, NO_VERSION, DIRTY_TREE,
+#             TAG_EXISTS, ALREADY_BUMPED, NO_NOTES, NO_SIGNING_KEY,
+#             BAD_SIGNATURE, NO_RELEASE, MIGRATION_FAILED]
+Main() {
+    local command="${1:-help}"
+    shift
+
+    case "${command}" in
+        get)
+            ReadVersion "$1"
+            return $?
+            ;;
+        bump)
+            BumpVersion "$1" "$2"
+            return $?
+            ;;
+        check-release)
+            CheckRelease "$@"
+            return $?
+            ;;
+        release)
+            CutRelease "$@"
+            return $?
+            ;;
+        upgrade)
+            UpgradeInstall "$@"
+            return $?
+            ;;
+        migrate)
+            RunMigrations "$1" "$2"
+            return $?
+            ;;
+        help|-h|--help)
+            Usage
+            return $?
+            ;;
+        *)
+            printError "unknown command: ${command}"
+            Usage
+            return $INVALID_ARGS
+            ;;
+    esac
+}
+
+# source guard: only run when executed, not when sourced
+if ! (return 2>/dev/null); then
+    Main "$@"
+    exit $?
+fi

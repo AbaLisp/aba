@@ -1,0 +1,36 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct Lexer<'s, 'f> { pub src: &'s Vec<String>, pub file: &'f str, pub pos: usize }
+#   pub struct Span<'s, 'f> { pub text: &'s str, pub file: &'f str, pub at: usize }
+#   pub fn next<'s, 'f>(lx: &mut Lexer<'s, 'f>) -> Option<Span<'s, 'f>> {
+#       let i = lx.pos;
+#       match lx.src.get(i) {
+#           Some(w) => { lx.pos = i + 1; Some(Span { text: w, file: lx.file, at: i }) }
+#           None => None,
+#       }
+#   }
+#   pub fn main() {
+#       let ws = vec![String::from("a"), String::from("b")];
+#       let f = String::from("file.txt");
+#       let mut lx = Lexer { src: &ws, file: &f, pos: 0 };
+#       loop { match next(&mut lx) { Some(s) => println!("{}:{} {}", s.file, s.at, s.text), None => break } }
+#   }
+
+(contract Lexer<^s ^f> (struct [src:Ref<^s Vector<str>> file:Ref<^f str> pos:usize]) "A lexer.")
+(contract Span<^s ^f> (struct [text:Ref<^s str> file:Ref<^f str> at:usize]) "A word and where it is.")
+(contract nxt!<^s ^f> [mut Lexer<^s ^f>] Option<Span<^s ^f>> "The next word.")
+(defn nxt! [lx]
+  (def i (get lx :pos))
+  (match (get (get lx :src) i)
+    (Some w) (do (put! lx :pos (+ i 1)) (Some (Span :text w :file (get lx :file) :at i)))
+    None None))
+(contract main [] nil "Runs.")
+(defn main []
+  (def ws ["a" "b"])
+  (def f "file.txt")
+  (var lx (Lexer :src ws :file f :pos 0))
+  (loop (match (nxt! lx)
+          (Some s) (println (show [(clone (get s :file)) (show (get s :at)) (clone (get s :text))]))
+          None (break))))
+(main)

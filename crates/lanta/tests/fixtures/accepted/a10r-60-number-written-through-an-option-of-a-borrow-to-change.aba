@@ -1,0 +1,25 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles, and prints 4:
+#
+#   fn main() {
+#       let mut a = 5;
+#       let best: Option<&mut i64> = Some(&mut a);
+#       let mut n = 0;
+#       while n < 3 { n += 2; }
+#       if let Some(b) = best { *b = n; }
+#       println!("{}", a);
+#   }
+#
+# Aba printed 5: with `n` a var, `(set! b n)` pointed the borrow at `n`
+# and wrote nothing.
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var a 5)
+  (var best:Option<Ref<mut i64>> (Some a))
+  (var n 0)
+  (while (< n 3)
+    (set! n (+ n 2)))
+  (match best (Some b) (set! b n) None nil)
+  (println (show a)))
+(main)

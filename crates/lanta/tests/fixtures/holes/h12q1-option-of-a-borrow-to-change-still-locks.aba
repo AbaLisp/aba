@@ -1,0 +1,11 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+(contract Item (struct [name:str qty:i64]) "An item.")
+(contract Shelf (variant Bare (Holding Item i64)) "A shelf.")
+(contract main [] nil "Runs.")
+(defn main []
+  (var s (Shelf/Holding (Item :name "a" :qty 1) 0))
+  (var found:Option<Ref<mut Item>> None)
+  (match s Shelf/Bare nil (Shelf/Holding it _) (set! found (Some it)))
+  (set! s Shelf/Bare)
+  (match found (Some it) (put! it :qty 5) None nil))
+(main)

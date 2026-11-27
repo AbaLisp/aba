@@ -1,0 +1,18 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# With `struct Job<'a> { name: String, run: Box<dyn Fn() -> i64 + 'a> }`, Rust takes the same: `fn stash<'a>(js: &mut Vec<Job<'a>>, w: &'a Vec<i64>)`.
+
+(contract Run<^a> (alias (fn ^a [] usize)) "A fn that borrows.")
+(contract Job<^a> (struct [name:str run:Run<^a>]) "A job.")
+(contract run-job<^a> [Job<^a>] usize "Runs it.")
+(defn run-job [j] ((get j :run)))
+(contract keep!<^a> [mut Vector<Job<^a>> own Job<^a>] nil "Adds one.")
+(defn keep! [js j] (push! js j))
+(contract stash!<^a> [mut Vector<Job<^a>> Ref<^a Vector<i64>>] nil "Keeps a job that reads it.")
+(defn stash! [js w] (push! js (Job :name "m" :run (fn [] (len w)))))
+(contract main [] nil "Runs.")
+(defn main []
+  (def n [1 2 3])
+  (var js:Vector<Job> [])
+  (stash! js n)
+  (match (get js 0) (Some j) (println (show (run-job j))) None nil))
+(main)

@@ -1,0 +1,13 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust takes the same: `fn use_all(mut refs: Vec<&mut Vec<i64>>) -> usize`.
+
+(contract use-all [own Vector<Ref<mut Vector<i64>>>] usize "Pushes to each, and says how many.")
+(defn use-all [refs] (var all refs) (each! [r all] (push! r 2)) (len all))
+(contract main [] nil "Runs.")
+(defn main []
+  (var rows [[1] [2] [3]])
+  (var kept:Vector<Ref<mut Vector<i64>>> [])
+  (each! [row rows] (push! kept row))
+  (println (show (use-all kept)))
+  (println (show rows)))
+(main)

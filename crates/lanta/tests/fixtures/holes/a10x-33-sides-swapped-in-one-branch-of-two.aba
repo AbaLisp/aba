@@ -1,0 +1,10 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: one branch gives `Pairing { left: b, right: a }` where `Pairing<'a, 'b>` is asked.
+
+(contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
+(contract f<^a ^b> [^a str ^b str i64] Pairing<^a ^b> "A pairing.")
+(defn f [a b k]
+  (var p (Pairing :left a :right b))
+  (if (== k 0) (set! p (Pairing :left b :right a)) (set! p (Pairing :left a :right b)))
+  p)
+(println "ran")

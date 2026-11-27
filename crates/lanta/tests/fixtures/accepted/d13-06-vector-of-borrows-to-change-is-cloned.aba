@@ -1,0 +1,14 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust takes the same: clone of what is lent gives the values, owned, as
+# `kept.iter().map(|r| (**r).clone()).collect()` does. Prints 3.
+
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var rows [[1] [2] [3]])
+  (var kept:Vector<Ref<mut Vector<i64>>> [])
+  (each! [row rows] (push! kept row))
+  (def twin (clone kept))
+  (each! [r kept] (push! r 7))
+  (println (show (len twin))))
+(main)

@@ -1,0 +1,12 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust takes the same, and prints 5.
+
+(contract apply<^a> [own Ref<^a str> own (fn [own Ref<^a str>] usize)] usize "Calls f with x.")
+(defn apply [x f] (f x))
+(contract main [] nil "Runs.")
+(defn main []
+  (def s "hello")
+  (def sr:Ref<str> s)
+  (def n (apply sr (fn [t:Ref<str>] (len t))))
+  (println (show n)))
+(main)

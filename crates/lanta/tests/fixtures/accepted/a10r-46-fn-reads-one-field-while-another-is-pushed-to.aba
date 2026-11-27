@@ -1,0 +1,21 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   struct P { a: Vec<i64>, b: Vec<i64> }
+#   fn main() {
+#       let mut p = P { a: vec![1], b: vec![] };
+#       let size_a = || p.a.len();
+#       p.b.push(2);
+#       println!("{} {:?}", size_a(), p.b);
+#   }
+
+(contract P (struct [a:Vector<i64> b:Vector<i64>]) "Two vectors.")
+(contract main [] nil "Runs.")
+(defn main []
+  (var p (P :a [1] :b []))
+  (def size-a (fn [] (len (get p :a))))
+  (push! (get p :b) 2)
+  (print (show (size-a)))
+  (print " ")
+  (println (show (get p :b))))
+(main)

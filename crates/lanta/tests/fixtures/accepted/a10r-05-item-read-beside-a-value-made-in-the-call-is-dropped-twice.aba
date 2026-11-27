@@ -1,0 +1,38 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   struct N { name: String }
+#   impl Drop for N { fn drop(&mut self) { println!("drop {}", self.name); } }
+#   fn mk(s: &str) -> N { N { name: s.to_string() } }
+#   struct H { n: N, k: i64 }
+#   fn size(n: &N) -> usize { n.name.len() }
+#   fn longer<'a>(a: &'a N, b: &'a N) -> usize { if a.name.len() > b.name.len() { a.name.len() } else { b.name.len() } }
+#   fn main() {
+#       let h = H { n: mk("held"), k: 1 };
+#       let n = size(&h.n) + size(&mk("t"));
+#       println!("{}", n);
+#       let v = vec![mk("v1"), mk("v22")];
+#       println!("{}", longer(&v[0], &mk("tmp")));
+#       println!("{}", longer(&mk("tmp2"), &v[1]));
+#       println!("end");
+#   }
+
+(contract N (struct [name:str]) "Says when it is dropped.")
+(impl Drop N (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(contract mk [str] N "Makes one.")
+(defn mk [s] (N :name (clone s)))
+(contract H (struct [n:N k:i64]) "Holds one.")
+(contract size [N] usize "The length of its name.")
+(defn size [n] (len (get n :name)))
+(contract longer [N N] usize "The longer name's length.")
+(defn longer [a b] (if (> (len (get a :name)) (len (get b :name))) (len (get a :name)) (len (get b :name))))
+(contract main [] nil "Runs.")
+(defn main []
+  (def h (H :n (mk "held") :k 1))
+  (def n (+ (size (get h :n)) (size (mk "t"))))
+  (println (show n))
+  (def v [(mk "v1") (mk "v22")])
+  (println (show (longer (get v 0) (mk "tmp"))))
+  (println (show (longer (mk "tmp2") (get v 1))))
+  (println "end"))
+(main)

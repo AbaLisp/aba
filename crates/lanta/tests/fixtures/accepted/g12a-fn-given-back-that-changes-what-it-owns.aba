@@ -1,0 +1,28 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub fn make_counter() -> impl FnMut() -> i64 { let mut n = 0; move || { n += 1; n } }
+#   pub fn make_acc() -> impl FnMut(i64) -> usize { let mut seen: Vec<i64> = vec![]; move |x| { seen.push(x); seen.len() } }
+#   pub fn main() {
+#       let mut c = make_counter();
+#       println!("{} {}", c(), c());
+#       let mut acc = make_acc();
+#       println!("{} {}", acc(5), acc(6));
+#   }
+
+# Each word of the Rust has one here: `move` is `own`, `FnMut` is the `mut`
+# of the fn's type, and `let mut c` is `(var c ..)`.
+
+(contract make-counter [] (fn mut [] i64) "A counter that owns its count.")
+(defn make-counter [] (var n 0) (fn own [] (set! n (+ n 1)) n))
+(contract make-acc [] (fn mut [i64] usize) "A fn that owns a vector and grows it.")
+(defn make-acc [] (var seen:Vector<i64> []) (fn own [x:i64] (push! seen x) (len seen)))
+(contract main [] nil "Runs.")
+(defn main []
+  (var c (make-counter))
+  (println (show (c)))
+  (println (show (c)))
+  (var acc (make-acc))
+  (println (show (acc 5)))
+  (println (show (acc 6))))
+(main)

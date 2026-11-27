@@ -1,0 +1,30 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   fn fib(n: usize, memo: &mut Vec<i64>) -> i64 {
+#       while memo.len() <= n {
+#           let k = memo.len();
+#           let x = if k < 2 { k as i64 } else { memo[k - 1] + memo[k - 2] };
+#           memo.push(x);
+#       }
+#       memo[n]
+#   }
+#   fn main() {
+#       let mut memo = Vec::new();
+#       println!("{}", fib(10, &mut memo));
+#       println!("{}", memo.len());
+#   }
+
+(contract fib! [usize mut Vector<i64>] i64 "Fib with a memo.")
+(defn fib! [n memo]
+  (while (<= (len memo) n)
+    (def k (len memo))
+    (def x:i64 (if (< k 2) (unwrap (i64 k)) (+ (get memo (- k 1)) (get memo (- k 2)))))
+    (push! memo x))
+  (get memo n))
+(contract main [] nil "Runs.")
+(defn main []
+  (var memo [])
+  (println (show (fib! 10 memo)))
+  (println (show (len memo))))
+(main)

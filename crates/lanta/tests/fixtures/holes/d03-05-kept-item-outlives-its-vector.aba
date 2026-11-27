@@ -1,0 +1,12 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `v` does not live as long as the item kept from it.
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var found:Option<Ref<mut Vector<i64>>> None)
+  (do
+    (var v [[1] [2]])
+    (var it (iter! v))
+    (set! found (next! it)))
+  (match found (Some x) (push! x 1) None nil))
+(main)

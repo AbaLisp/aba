@@ -1,0 +1,4 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+(contract say [str] nil "t is only lent, so it cannot be given to made.")
+(defn say [t] (println (do (def made t) made)))
+(say "p")

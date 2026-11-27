@@ -1,0 +1,12 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `v = ..` while an item of it is used after.
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var v [[1] [2]])
+  (var it (iter! v))
+  (def a (next! it))
+  (set! v [[5]])
+  (match a (Some x) (push! x 1) None nil)
+  (println (show v)))
+(main)

@@ -1,0 +1,16 @@
+drop a
+in
+--
+drop c
+drop d
+1
+--
+drop a1
+drop a2
+in
+--
+drop L
+body
+drop L
+body
+end

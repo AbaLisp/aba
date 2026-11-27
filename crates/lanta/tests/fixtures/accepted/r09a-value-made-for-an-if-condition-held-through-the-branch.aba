@@ -1,0 +1,26 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct View<'a> { pub items: &'a Vec<i64> }
+#   impl<'a> Drop for View<'a> { fn drop(&mut self) { println!("drop view {}", self.items.len()); } }
+#   pub fn view<'a>(v: &'a Vec<i64>) -> View<'a> { View { items: v } }
+#   pub fn is_empty(v: &View) -> bool { v.items.len() == 0 }
+#   pub fn main() {
+#       let mut v: Vec<i64> = vec![];
+#       if is_empty(&view(&v)) { v.push(1); }
+#       println!("{:?}", v);
+#   }
+
+(contract View<^a> (struct [items:Ref<^a Vector<i64>>]) "A view that says when it goes.")
+(impl Drop View
+  (defn drop! [v] (do (print "drop view ") (println (show (len (get v :items)))))))
+(contract view<^a> [^a Vector<i64>] View<^a> "A view.")
+(defn view [v] (View :items v))
+(contract empty? [View] bool "Whether it has no items.")
+(defn empty? [v] (== (len (get v :items)) 0))
+(contract main [] nil "Runs.")
+(defn main []
+  (var v:Vector<i64> [])
+  (if (empty? (view v)) (push! v 1) nil)
+  (println (show v)))
+(main)

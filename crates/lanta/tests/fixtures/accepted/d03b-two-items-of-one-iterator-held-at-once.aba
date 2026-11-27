@@ -1,0 +1,24 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub fn main() {
+#       let mut v = vec![1, 2, 3, 4];
+#       let mut it = v.iter_mut();
+#       let a = it.next();
+#       let b = it.next();
+#       if let (Some(x), Some(y)) = (a, b) { std::mem::swap(x, y); }
+#       println!("{:?}", v);
+#   }
+
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var v [1 2 3 4])
+  (var it (iter! v))
+  (def a (next! it))
+  (def b (next! it))
+  (match a
+    (Some x) (match b (Some y) (do (def t (+ x 0)) (set! x (+ y 0)) (set! y t)) None nil)
+    None nil)
+  (println (show v)))
+(main)

@@ -1,0 +1,26 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   pub struct Res { pub name: String }
+#   impl Drop for Res { fn drop(&mut self) { println!("drop {}", self.name); } }
+#   pub fn make(n: &str) -> Res { println!("make {}", n); Res { name: n.to_string() } }
+#   pub fn main() {
+#       let mut cur: Option<&Res> = None;
+#       let mut f = |x: &Res| cur = Some(x);
+#       // error[E0521]: borrowed data escapes outside of closure
+#       { let tmp = make("short"); f(&tmp); }
+#       println!("tmp is gone");
+#       if let Some(c) = cur { println!("{}", c.name); }
+#   }
+(contract Res (struct [name:str]) "A resource that says when it is dropped.")
+(impl Drop Res (defn drop! [r] (print "drop ") (println (get r :name)) nil))
+(contract make [str] Res "A new one.")
+(defn make [n] (print "make ") (println n) (Res :name (clone n)))
+(contract main [] nil "Runs.")
+(defn main []
+  (var cur:Option<Ref<Res>> None)
+  (def f (fn [x:Res] (set! cur (Some x))))
+  (do (def tmp (make "short")) (f tmp))
+  (println "tmp is gone")
+  (match cur (Some c) (println (get c :name)) None nil))
+(main)

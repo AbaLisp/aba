@@ -1,0 +1,13 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust takes the same: `let mut kept: Vec<&mut Vec<i64>> = rows.iter_mut().collect();`, then
+# `while let Some(r) = kept.pop() { r.push(9) }`.
+
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var rows [[1] [2] [3]])
+  (var kept:Vector<Ref<mut Vector<i64>>> [])
+  (each! [row rows] (push! kept row))
+  (loop (match (pop! kept) (Some r) (push! r 9) None (break)))
+  (println (show rows)))
+(main)

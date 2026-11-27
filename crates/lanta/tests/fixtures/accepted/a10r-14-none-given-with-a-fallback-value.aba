@@ -1,0 +1,18 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   fn or_else<T>(o: Option<T>, d: T) -> T { match o { Some(x) => x, None => d } }
+#   fn main() {
+#       println!("{}", or_else(None, 5));
+#       println!("{}", or_else(Some(String::from("s")), String::from("d")));
+#       println!("{}", or_else(None, String::from("d")));
+#   }
+
+(contract or-else<T> [own Option<T> own T] T "What it holds, or d.")
+(defn or-else [o d] (match o (Some x) x None d))
+(contract main [] nil "Runs.")
+(defn main []
+  (println (show (or-else None 5)))
+  (println (or-else (Some "s") "d"))
+  (println (or-else None "d")))
+(main)

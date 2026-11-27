@@ -1,0 +1,26 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   pub fn main() {
+#       let mut rows = vec![vec![1], vec![2], vec![3]];
+#       let mut f = || { if rows.len() > 1 { rows.pop(); } let last = rows.len() - 1; &mut rows[last] };
+#       // error: captured variable cannot escape `FnMut` closure body
+#       let r1 = f();
+#       let r2 = f();
+#       r1.push(10);
+#       r2.push(20);
+#   }
+#
+# Here the second call pops the row `r1` points at, and the evaluator
+# stops with "this borrow points at a value that is gone".
+(contract GetMut (alias (fn [] Ref<mut Vector<i64>>)) "Gives a borrow to change.")
+(contract main [] nil "Runs.")
+(defn main []
+  (var rows [[1] [2] [3]])
+  (def f!:GetMut (fn [] (when (> (len rows) 1) (match (pop! rows) (Some p) nil None nil)) (get rows (- (len rows) 1))))
+  (def r1:Ref<mut Vector<i64>> (f!))
+  (def r2:Ref<mut Vector<i64>> (f!))
+  (push! r1 10)
+  (push! r2 20)
+  (println "end"))
+(main)

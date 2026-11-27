@@ -1,0 +1,30 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct Tok<'s> { pub text: &'s str, pub n: i64 }
+#   pub struct Parser<'s> { pub input: Vec<Tok<'s>>, pub stack: Vec<Tok<'s>>, pub output: Vec<Tok<'s>> }
+#   pub fn shift<'s>(p: &mut Parser<'s>) {
+#       match p.input.pop() { Some(t) => p.stack.push(t), None => {} }
+#   }
+#   pub fn main() {
+#       let x = String::from("x");
+#       let mut p = Parser { input: vec![Tok { text: &x, n: 1 }], stack: vec![], output: vec![] };
+#       shift(&mut p);
+#       // and with no function between
+#       match p.stack.pop() { Some(t) => p.output.push(t), None => {} }
+#       println!("{} {} {}", p.input.len(), p.stack.len(), p.output.len());
+#   }
+
+(contract Tok<^s> (struct [text:Ref<^s str> n:i64]) "A token.")
+(contract Parser<^s> (struct [input:Vector<Tok<^s>> stack:Vector<Tok<^s>> output:Vector<Tok<^s>>]) "A parser.")
+(contract shift!<^s> [mut Parser<^s>] nil "Moves one token to the stack.")
+(defn shift! [p]
+  (match (pop! (get p :input)) (Some t) (push! (get p :stack) t) None nil))
+(contract main [] nil "Runs.")
+(defn main []
+  (def x "x")
+  (var p (Parser :input [(Tok :text x :n 1)] :stack [] :output []))
+  (shift! p)
+  (match (pop! (get p :stack)) (Some t) (push! (get p :output) t) None nil)
+  (println (show [(len (get p :input)) (len (get p :stack)) (len (get p :output))])))
+(main)

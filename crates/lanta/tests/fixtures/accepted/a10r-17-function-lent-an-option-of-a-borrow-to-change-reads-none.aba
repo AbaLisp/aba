@@ -1,0 +1,23 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   fn main() {
+#       let mut a = vec![1, 2];
+#       let mut o: Option<&mut Vec<i64>> = Some(&mut a);
+#       let n = match &o { Some(v) => v.len(), None => 0 };
+#       println!("{}", n);
+#       if let Some(v) = o { v.push(4); }
+#       println!("{:?}", a);
+#   }
+
+(contract size [Option<Ref<mut Vector<i64>>>] usize "The length of what it points at.")
+(defn size [o] (match o (Some v) (len v) None 0))
+(contract main [] nil "Runs.")
+(defn main []
+  (var a [1 2])
+  (var o:Option<Ref<mut Vector<i64>>> (Some a))
+  (def n (size o))
+  (println (show n))
+  (match o (Some v) (push! v 4) None nil)
+  (println (show a)))
+(main)

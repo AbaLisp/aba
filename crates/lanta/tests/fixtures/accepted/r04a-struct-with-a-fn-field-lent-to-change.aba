@@ -1,0 +1,29 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct Button { pub label: String, pub on_click: Box<dyn Fn(i64) -> i64> }
+#   pub fn rename(b: &mut Button, s: &str) { b.label = s.to_string(); }
+#   pub fn main() {
+#       let mut b = Button { label: String::from("a"), on_click: Box::new(|x| x + 1) };
+#       rename(&mut b, &12.to_string());
+#       let mut name = String::from("n");
+#       rename(&mut b, &name);
+#       name.push('!');
+#       println!("{} {} {}", b.label, name, (b.on_click)(1));
+#   }
+
+(contract Click (alias (fn [i64] i64)) "A handler.")
+(contract Button (struct [label:str on-click:Click]) "A button.")
+(contract rename! [mut Button str] nil "Renames.")
+(defn rename! [b s] (put! b :label (clone s)))
+(contract main [] nil "Runs.")
+(defn main []
+  (var b (Button :label "a" :on-click (fn [x:i64] (+ x 1))))
+  (rename! b (show 12))
+  (var name "n")
+  (rename! b name)
+  (push! name "!")
+  (println (get b :label))
+  (println name)
+  (println (show ((get b :on-click) 1))))
+(main)

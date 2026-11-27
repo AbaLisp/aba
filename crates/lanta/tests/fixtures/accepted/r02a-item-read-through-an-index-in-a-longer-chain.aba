@@ -1,0 +1,29 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct Person { pub name: String, pub age: i64, pub tags: Vec<String> }
+#   pub fn older(people: &Vec<Person>, a: usize, b: usize) -> bool { people[a].age > people[b].age }
+#   pub fn main() {
+#       let people = vec![
+#           Person { name: String::from("a"), age: 30, tags: vec![String::from("x")] },
+#           Person { name: String::from("b"), age: 20, tags: vec![] },
+#       ];
+#       println!("{}", older(&people, 0, 1));
+#       let n: &str = &people[1].name;
+#       println!("{}", n);
+#       println!("{}", people[0].tags.len());
+#       for t in &people[0].tags { println!("{}", t); }
+#   }
+
+(contract Person (struct [name:str age:i64 tags:Vector<str>]) "A person.")
+(contract older? [Vector<Person> usize usize] bool "Whether person a is older than person b.")
+(defn older? [people a b] (> (get (get people a) :age) (get (get people b) :age)))
+(contract main [] nil "Runs.")
+(defn main []
+  (def people [(Person :name "a" :age 30 :tags ["x"]) (Person :name "b" :age 20 :tags [])])
+  (println (show (older? people 0 1)))
+  (def n:Ref<str> (get (get people 1) :name))
+  (println n)
+  (println (show (len (get (get people 0) :tags))))
+  (each [t (get (get people 0) :tags)] (println t)))
+(main)

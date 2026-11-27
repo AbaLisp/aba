@@ -1,0 +1,18 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `p.a.len()` while the closure holds `p.a` to change.
+
+(contract P (struct [a:Vector<i64> b:Vector<i64>]) "Two vectors.")
+(contract eat [own P] nil "Takes it.")
+(defn eat [p] nil)
+(contract size [P] usize "Its size.")
+(defn size [p] (len (get p :a)))
+(contract apart! [mut P] nil "Pushes to a through a fn, and to b here.")
+(defn apart! [p] (def f (fn [] (push! (get p :a) 1) nil)) (push! (get p :b) 2) (f))
+(contract main [] nil "Runs.")
+(defn main []
+  (var p (P :a [1] :b []))
+  (def f (fn [] (push! (get p :a) 1) nil))
+  (println (show (len (get p :a))))
+  (f)
+  (println (show (get p :b))))
+(main)

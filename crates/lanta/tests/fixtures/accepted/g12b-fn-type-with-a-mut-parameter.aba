@@ -1,0 +1,18 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub fn for_each_mut<T>(items: &mut Vec<T>, f: impl Fn(&mut T)) { for x in items.iter_mut() { f(x); } }
+#   pub fn main() {
+#       let mut nums = vec![1, 2, 3];
+#       for_each_mut(&mut nums, |n| *n *= 2);
+#       println!("{:?}", nums);
+#   }
+
+(contract for-each!<T> [mut Vector<T> (fn [mut T] nil)] nil "Calls f with each item, lent to change.")
+(defn for-each! [items f] (each! [x items] (f x)))
+(contract main [] nil "Runs.")
+(defn main []
+  (var nums [1 2 3])
+  (for-each! nums (fn [n:i64] (set! n (* n 2)) nil))
+  (println (show nums)))
+(main)

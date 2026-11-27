@@ -1,0 +1,11 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust takes the same: `fn adder<'a>(v: &'a Vec<i64>) -> impl Fn(i64) -> i64 + 'a`.
+
+(contract adder<^a> [Ref<^a Vector<i64>>] (fn ^a [usize] usize) "Adds the length.")
+(defn adder [v] (fn [x:usize] (+ x (len v))))
+(contract main [] nil "Runs.")
+(defn main []
+  (def v [1 2])
+  (def add (adder v))
+  (println (show (add 5))))
+(main)

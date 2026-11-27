@@ -1,0 +1,12 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+(contract Tok<^s> (struct [text:Ref<^s str> n:i64]) "A word and a count.")
+(contract f [] nil "w is read through n while r may change it.")
+(defn f []
+  (def a "a")
+  (var w (Tok :text a :n 1))
+  (def r:Ref<mut Tok> w)
+  (def n:Ref<i64> (get w :n))
+  (put! r :n 5)
+  (println (show n))
+  (println (show (get w :n))))
+(f)

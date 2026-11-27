@@ -1,0 +1,27 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   pub fn main() {
+#       let mut rows = vec![vec![1], vec![2], vec![3]];
+#       let mut kept: Vec<&mut Vec<i64>> = vec![];
+#       for row in rows.iter_mut() { kept.push(row); }
+#       let mut far: Option<&mut Vec<i64>> = None;
+#       for r in kept.iter_mut() { far = Some(r); }
+#       kept = vec![];
+#       match far { Some(p) => p.push(5), None => {} }
+#       println!("{:?}", rows);
+#   }
+#
+#   rustc: error[E0506]: cannot assign to `kept` because it is borrowed
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var rows [[1] [2] [3]])
+  (var kept:Vector<Ref<mut Vector<i64>>> [])
+  (each! [row rows] (push! kept row))
+  (var far:Option<Ref<mut Vector<i64>>> None)
+  (each! [r kept] (set! far (Some r)))
+  (set! kept [])
+  (match far (Some p) (push! p 5) None nil)
+  (println (show rows)))
+(main)

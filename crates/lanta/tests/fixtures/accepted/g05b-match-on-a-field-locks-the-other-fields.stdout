@@ -1,0 +1,1 @@
+(Inbox :last (Some ["a"]) :count 1 :log ["a"])

@@ -1,0 +1,84 @@
+# aba/flow: shorthand for control flow: (use aba/flow). Each
+# macro is built from `if`, `do` and `loop`, so there is still one real
+# way underneath.
+
+(defmacro when
+  "Run forms when a condition is true; gives nil."
+  [cond & body]
+  `(if ,cond (do ,@body nil) nil))
+
+(defmacro unless
+  "Run forms when a condition is false; gives nil."
+  [cond & body]
+  `(if ,cond nil (do ,@body nil)))
+
+(defmacro and
+  "True when every part is; stops at the first false."
+  ([] true)
+  ([x] x)
+  ([x & rest] `(if ,x (and ,@rest) false)))
+
+(defmacro or
+  "True when any part is; stops at the first true."
+  ([] false)
+  ([x] x)
+  ([x & rest] `(if ,x true (or ,@rest))))
+
+(defmacro while
+  "Repeat forms while a condition holds: (while (< i 3) ...)."
+  [test & body]
+  `(loop (if ,test nil (break)) ,@body))
+
+(defmacro for
+  "Count from start up to, not including, end: (for [i 0 10] (println (show i)))."
+  [[name start end] & body]
+  # the count goes up at the top of each round after the first, so
+  # continue, which starts the next round, still counts
+  `(do (def stop ,end)
+       (var ,name ,start)
+       (var first true)
+       (loop (if first (set! first false) (set! ,name (+ ,name 1)))
+             (if (< ,name stop) nil (break))
+             ,@body)))
+
+(defmacro each
+  "Run forms once per item of a Vector, str, Bytes, channel or Iter: (each [x xs] ...)."
+  [[name items] & body]
+  `(do (var it (iter ,items))
+       (loop (match (next! it)
+               (Some ,name) (do ,@body nil)
+               None (break)))))
+
+@export
+(contract item!<T> [mut Vector<T> usize] Ref<mut T>
+  "Item i of a vector, lent to change; panics when there is none.")
+(def item! (fn [items i] (get items i)))
+
+@export
+(contract whole!<T> [mut Vector<T>] Ref<mut Vector<T>>
+  "A vector, lent to change.")
+(def whole! (fn [items] items))
+
+# The vector is borrowed to change for the whole loop, as Rust's
+# `for row in rows.iter_mut()` borrows it: nothing else touches it till
+# the loop ends, or for as long as an item kept from it is used.
+(defmacro each!
+  "Run forms once per item of a Vector, each lent to change: (each! [row rows] (push! row 0))."
+  [[name items] & body]
+  `(do (var it (iter! ,items))
+       (loop (match (next! it)
+               (Some ,name) (do ,@body nil)
+               None (break)))))
+
+# A conversion gives a Result; these take the value out of one, as Rust's
+# unwrap and expect do, and panic on an Err.
+
+@export
+(contract unwrap<T> [own Result<T str>] T
+  "What an Ok holds; an Err panics with its message.")
+(def unwrap (fn [r] (match r (Ok v) v (Err e) (panic e))))
+
+@export
+(contract expect<T> [own Result<T str> str] T
+  "What an Ok holds; an Err panics with why, then its message.")
+(def expect (fn [r why] (match r (Ok v) v (Err e) (panic (show [(clone why) e])))))

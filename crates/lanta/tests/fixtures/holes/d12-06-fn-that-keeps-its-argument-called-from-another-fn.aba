@@ -1,0 +1,13 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Aba refuses this: a call from inside another fn could not be followed.
+
+(contract feed [own (fn mut [Ref<str>] i64) Ref<str>] i64 "Calls f with s.")
+(defn feed [f s] (var g f) (g s))
+(contract main [] nil "Runs.")
+(defn main []
+  (var words:Vector<Ref<str>> [])
+  (def keep! (fn [s:Ref<str>] (push! words s) nil))
+  (def twice! (fn [s:Ref<str>] (keep! s) (keep! s)))
+  (do (def a "a") (twice! a) (println a))
+  (println (show words)))
+(main)

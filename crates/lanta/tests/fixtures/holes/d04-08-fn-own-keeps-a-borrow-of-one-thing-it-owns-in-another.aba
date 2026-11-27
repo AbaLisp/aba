@@ -1,0 +1,16 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `refs.push(&names[0])` inside a `move` closure that owns both.
+
+(contract Count (alias (fn mut [] i64)) "A fn that counts.")
+(contract Next (alias (fn mut [] Option<Ref<str>>)) "A fn that gives the next word.")
+(contract run [own (fn mut [] i64)] i64 "Calls it once.")
+(defn run [f] (var g f) (g))
+(contract spawn [own (fn ^static [] i64)] i64 "Takes a fn that borrows nothing.")
+(defn spawn [f] (f))
+(contract main [] nil "Runs.")
+(defn main []
+  (var names:Vector<str> ["n"])
+  (var refs:Vector<Ref<str>> [])
+  (var f (fn own [] (match (get names 0) (Some n) (push! refs n) None nil) (push! names "x") (len refs)))
+  (println "x"))
+(main)

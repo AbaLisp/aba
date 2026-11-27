@@ -1,0 +1,37 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   pub struct Res { pub name: String }
+#   impl Drop for Res { fn drop(&mut self) { println!("drop {}", self.name); } }
+#   pub fn make(n: &str) -> Res { println!("make {}", n); Res { name: n.to_string() } }
+#   pub fn smuggle(out: &mut Vec<Box<dyn Fn() -> i64>>, x: &Res) {
+#       let mut f = |y: &Res| out.push(Box::new(move || { println!("reads {}", y.name); 1 }));
+#       // error[E0521]: borrowed data escapes outside of closure
+#       f(x);
+#   }
+#   pub fn main() {
+#       let mut out: Vec<Box<dyn Fn() -> i64>> = vec![];
+#       { let tmp = make("short"); smuggle(&mut out, &tmp); }
+#       println!("tmp is gone");
+#       for g in &out { println!("{}", g()); }
+#   }
+#
+# The rule is that a value with no Ref in its type keeps no borrow of
+# another argument. Here `out`, a vector of fns, comes back holding a fn
+# that reads `tmp`.
+(contract Res (struct [name:str]) "A resource that says when it is dropped.")
+(impl Drop Res (defn drop! [r] (print "drop ") (println (get r :name)) nil))
+(contract make [str] Res "A new one.")
+(defn make [n] (print "make ") (println n) (Res :name (clone n)))
+(contract Get (alias (fn [] i64)) "A getter.")
+(contract smuggle! [mut Vector<Get> Res] nil "A vector of fns keeps no borrow.")
+(defn smuggle! [out x]
+  (def f (fn [y:Ref<Res>] (push! out (fn [] (print "reads ") (println (get y :name)) 1)) nil))
+  (f x))
+(contract main [] nil "Runs.")
+(defn main []
+  (var out:Vector<Get> [])
+  (do (def tmp (make "short")) (smuggle! out tmp))
+  (println "tmp is gone")
+  (each [g out] (println (show (g)))))
+(main)

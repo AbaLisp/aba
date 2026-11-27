@@ -1,0 +1,38 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct Pairing<'a, 'b> { pub left: &'a str, pub right: &'b str }
+#   pub fn pick<'a, 'b>(a1: &'a str, a2: &'a str, b: &'b str, first: bool) -> Pairing<'a, 'b> {
+#       if first { Pairing { left: a1, right: b } } else { Pairing { left: a2, right: b } }
+#   }
+#   pub fn by_match<'a, 'b>(a: &'a str, b: &'b str, o: Option<i64>) -> Pairing<'a, 'b> {
+#       match o { Some(_) => Pairing { left: a, right: b }, None => Pairing { left: a, right: b } }
+#   }
+#   pub fn logged<'a, 'b>(a: &'a str, b: &'b str) -> Pairing<'a, 'b> {
+#       { println!("making"); Pairing { left: a, right: b } }
+#   }
+#   pub fn main() {
+#       let a = String::from("l"); let a2 = String::from("l2"); let b = String::from("r");
+#       let p = pick(&a, &a2, &b, false);
+#       let q = by_match(&a, &b, None);
+#       let r = logged(&a, &b);
+#       println!("{} {} {}", p.left, q.right, r.left);
+#   }
+
+(contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
+(contract pick<^a ^b> [^a str ^a str ^b str bool] Pairing<^a ^b> "One of two lefts.")
+(defn pick [a1 a2 b first]
+  (if first (Pairing :left a1 :right b) (Pairing :left a2 :right b)))
+(contract by-match<^a ^b> [^a str ^b str Option<i64>] Pairing<^a ^b> "From a match.")
+(defn by-match [a b o]
+  (match o (Some _) (Pairing :left a :right b) None (Pairing :left a :right b)))
+(contract logged<^a ^b> [^a str ^b str] Pairing<^a ^b> "Says it makes one.")
+(defn logged [a b] (do (println "making") (Pairing :left a :right b)))
+(contract main [] nil "Runs.")
+(defn main []
+  (def a "l") (def a2 "l2") (def b "r")
+  (def p (pick a a2 b false))
+  (def q (by-match a b None))
+  (def r (logged a b))
+  (println (show [(get p :left) (get q :right) (get r :left)])))
+(main)

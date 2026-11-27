@@ -1,0 +1,39 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct Pairing<'a, 'b> { pub left: &'a str, pub right: &'b str }
+#   pub fn with_left<'a, 'b>(p: Pairing<'a, 'b>, s: &'a str) -> Pairing<'a, 'b> {
+#       let mut q = p;
+#       q.left = s;
+#       q
+#   }
+#   pub fn either<'a, 'b>(p: Pairing<'a, 'b>, q: Pairing<'a, 'b>, first: bool) -> Pairing<'a, 'b> {
+#       if first { p } else { q }
+#   }
+#   pub fn last<'a, 'b>(ps: Vec<Pairing<'a, 'b>>) -> Option<Pairing<'a, 'b>> {
+#       let mut v = ps;
+#       v.pop()
+#   }
+#   pub fn main() {
+#       let a = String::from("l"); let a2 = String::from("l2"); let b = String::from("r");
+#       let p = with_left(Pairing { left: &a, right: &b }, &a2);
+#       let q = either(p, Pairing { left: &a, right: &b }, true);
+#       println!("{}", q.left);
+#       if let Some(x) = last(vec![q]) { println!("{}", x.right); }
+#   }
+
+(contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
+(contract with-left<^a ^b> [own Pairing<^a ^b> ^a str] Pairing<^a ^b> "With another left.")
+(defn with-left [p s] (var q p) (put! q :left s) q)
+(contract either<^a ^b> [own Pairing<^a ^b> own Pairing<^a ^b> bool] Pairing<^a ^b> "One of two.")
+(defn either [p q first] (if first p q))
+(contract last<^a ^b> [own Vector<Pairing<^a ^b>>] Option<Pairing<^a ^b>> "The last one.")
+(defn last [ps] (var v ps) (pop! v))
+(contract main [] nil "Runs.")
+(defn main []
+  (def a "l") (def a2 "l2") (def b "r")
+  (def p (with-left (Pairing :left a :right b) a2))
+  (def q (either p (Pairing :left a :right b) true))
+  (println (get q :left))
+  (match (last [q]) (Some x) (println (get x :right)) None nil))
+(main)

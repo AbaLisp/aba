@@ -1,0 +1,36 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct Pairing<'a, 'b> { pub left: &'a str, pub right: &'b str }
+#   pub struct Three<'a, 'b> { pub p: Pairing<'a, 'b>, pub n: i64 }
+#   pub fn make<'a, 'b>(a: &'a str, b: &'b str) -> Three<'a, 'b> { Three { p: Pairing { left: a, right: b }, n: 1 } }
+#   pub fn wrap<'a, 'b>(p: Pairing<'a, 'b>) -> Three<'a, 'b> { Three { p, n: 1 } }
+#   pub fn main() {
+#       let a = String::from("l");
+#       let r: &str = {
+#           let b = String::from("r");
+#           let t = make(&a, &b);
+#           let u = wrap(Pairing { left: &a, right: &b });
+#           println!("{} {}", t.n, u.p.right);
+#           t.p.left
+#       };
+#       println!("{}", r);
+#   }
+
+(contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
+(contract Three<^a ^b> (struct [p:Pairing<^a ^b> n:i64]) "Holds a Pairing.")
+(contract make<^a ^b> [^a str ^b str] Three<^a ^b> "Makes one.")
+(defn make [a b] (Three :p (Pairing :left a :right b) :n 1))
+(contract wrap<^a ^b> [own Pairing<^a ^b>] Three<^a ^b> "Wraps one.")
+(defn wrap [p] (Three :p p :n 1))
+(contract main [] nil "Runs.")
+(defn main []
+  (def a "l")
+  (def r:Ref<str>
+    (do (def b "r")
+        (def t (make a b))
+        (def u (wrap (Pairing :left a :right b)))
+        (println (show [(show (get t :n)) (clone (get (get u :p) :right))]))
+        (get (get t :p) :left)))
+  (println r))
+(main)

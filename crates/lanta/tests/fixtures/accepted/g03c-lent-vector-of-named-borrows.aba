@@ -1,0 +1,33 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub fn add<'a>(v: &mut Vec<&'a String>, s: &'a String) { v.push(s); }
+#   pub fn count_pop(v: &mut Vec<&String>, key: &String) -> usize {
+#       let n = v.iter().filter(|x| **x == key).count();
+#       v.pop();
+#       n
+#   }
+#   pub fn main() {
+#       let a = String::from("one");
+#       let mut v: Vec<&String> = vec![];
+#       add(&mut v, &a);
+#       { let tmp = String::from("one"); println!("{}", count_pop(&mut v, &tmp)); }
+#       println!("{:?}", v);
+#   }
+
+(contract add! [mut Vector<Ref<^a str>> ^a str] nil "Keeps a borrow of s.")
+(defn add! [v s] (push! v s))
+(contract count-pop!<^a> [mut Vector<Ref<^a str>> str] i64 "Counts the ones equal to key, and drops the last.")
+(defn count-pop! [v key]
+  (var n 0)
+  (each [x v] (when (== x key) (set! n (+ n 1))))
+  (pop! v)
+  n)
+(contract main [] nil "Runs.")
+(defn main []
+  (def a "one")
+  (var v:Vector<Ref<str>> [])
+  (add! v a)
+  (do (def tmp "one") (println (show (count-pop! v tmp))))
+  (println (show v)))
+(main)

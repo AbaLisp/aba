@@ -1,0 +1,13 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `rows = ..` while `got`, a `&mut` item of it, is used.
+
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var rows [[1] [2] [3]])
+  (var kept:Vector<Ref<mut Vector<i64>>> [])
+  (each! [row rows] (push! kept row))
+  (def got (pop! kept))
+  (set! rows [[9]])
+  (match got (Some r) (push! r 1) None nil))
+(main)

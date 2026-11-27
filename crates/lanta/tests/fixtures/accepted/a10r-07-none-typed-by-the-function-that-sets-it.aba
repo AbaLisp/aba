@@ -1,0 +1,18 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   fn set_it(o: &mut Option<i64>) { *o = Some(7); }
+#   fn main() {
+#       let mut o = None;
+#       set_it(&mut o);
+#       println!("{:?}", o);
+#   }
+
+(contract set-it! [mut Option<i64>] nil "Sets it.")
+(defn set-it! [o] (set! o (Some 7)))
+(contract main [] nil "Runs.")
+(defn main []
+  (var o None)
+  (set-it! o)
+  (println (show o)))
+(main)

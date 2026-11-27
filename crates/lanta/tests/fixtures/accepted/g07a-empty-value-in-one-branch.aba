@@ -1,0 +1,20 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub fn f(c: bool) -> usize {
+#       let x = if c { Some(1) } else { None };
+#       let v = if c { vec![1] } else { vec![] };
+#       let r = if c { Ok(1) } else { Err(String::from("bad")) };
+#       let w = match x { None => vec![], Some(n) => vec![n] };
+#       v.len() + w.len() + match r { Ok(n) => n as usize, Err(e) => e.len() }
+#   }
+#   pub fn main() { println!("{}", f(true)); }
+
+(contract f [bool] usize "Makes values whose type one branch says.")
+(defn f [c]
+  (def x (if c (Some 1) None))
+  (def v (if c [1] []))
+  (def r:Result<usize str> (if c (Ok 1) (Err "bad")))
+  (def w (match x None [] (Some n) [n]))
+  (+ (+ (len v) (len w)) (match r (Ok n) n (Err e) (len e))))
+(println (show (f true)))

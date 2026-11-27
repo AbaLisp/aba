@@ -1,0 +1,14 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same: `word.push_str(..)` while `out` holds the `&word` the closure pushed.
+
+(contract Keeper! (alias (fn [mut Vector<Ref<str>>] nil)) "A fn that puts a borrow into what it is lent.")
+(contract main [] nil "Runs.")
+(defn main []
+  (var word "inner")
+  (var out:Vector<Ref<str>> [])
+  (def r:Ref<str> word)
+  (def f!:Keeper! (fn [o] (push! o r)))
+  (f! out)
+  (push! word "x")
+  (println (show out)))
+(main)

@@ -1,0 +1,32 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub fn get_or<'a>(v: &'a Vec<String>, i: usize, other: &'a String) -> &'a String {
+#       if i < v.len() { &v[i] } else { other }
+#   }
+#   pub fn last(v: &Vec<String>) -> &String {
+#       let n = v.len();
+#       &v[n - 1]
+#   }
+#   pub fn main() {
+#       let v = vec![String::from("a"), String::from("b")];
+#       let other = String::from("other");
+#       let x: &String = &v[1];
+#       println!("{} {} {}", get_or(&v, 7, &other), last(&v), x);
+#   }
+
+(contract get-or [Vector<str> usize str] Ref<str> "Item i, or the other text.")
+(defn get-or [v i other] (if (< i (len v)) (get v i) other))
+(contract last [Vector<str>] Ref<str> "The last item.")
+(defn last [v]
+  (def n (len v))
+  (get v (- n 1)))
+(contract main [] nil "Runs.")
+(defn main []
+  (def v ["a" "b"])
+  (def other "other")
+  (def x:Ref<str> (get v 1))
+  (println (get-or v 7 other))
+  (println (last v))
+  (println x))
+(main)

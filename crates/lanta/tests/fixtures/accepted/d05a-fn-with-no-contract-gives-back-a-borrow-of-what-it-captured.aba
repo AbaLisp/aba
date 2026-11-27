@@ -1,0 +1,21 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub fn main() {
+#       let ws = vec![String::from("a"), String::from("bb")];
+#       let fallback = String::from("none");
+#       let find = |n: usize| { for w in &ws { if w.len() == n { return Some(w); } } None };
+#       let pick = |n: usize| { for w in &ws { if w.len() == n { return w; } } &fallback };
+#       println!("{:?}", find(2));
+#       println!("{}", pick(1));
+#   }
+
+(contract main [] nil "Runs.")
+(defn main []
+  (def ws ["a" "bb"])
+  (def fallback "none")
+  (def find (fn [n:usize] (each [w ws] (when (== (len w) n) (return (Some w)))) None))
+  (def pick (fn [n:usize] (each [w ws] (when (== (len w) n) (return w))) fallback))
+  (println (show (find 2)))
+  (println (pick 1)))
+(main)

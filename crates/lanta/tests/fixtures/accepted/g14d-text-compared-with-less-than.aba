@@ -1,0 +1,23 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub fn largest<T: PartialOrd>(items: &Vec<T>) -> Option<&T> {
+#       let mut best: Option<&T> = None;
+#       for x in items { match best { Some(b) => if b < x { best = Some(x) }, None => best = Some(x) } }
+#       best
+#   }
+#   pub fn main() {
+#       println!("{}", "a" < "b");
+#       println!("{:?}", largest(&vec![String::from("b"), String::from("c")]));
+#   }
+
+(contract largest<T:Comp> [Vector<T>] Option<Ref<T>> "The largest, lent.")
+(defn largest [items]
+  (var best:Option<Ref<T>> None)
+  (each [x items]
+    (match best
+      (Some b) (when (< b x) (set! best (Some x)))
+      None (set! best (Some x))))
+  best)
+(println (show (< "a" "b")))
+(println (show (largest ["b" "c"])))

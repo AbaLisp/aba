@@ -1,0 +1,49 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct Noisy { pub name: String }
+#   impl Drop for Noisy { fn drop(&mut self) { println!("drop {}", self.name); } }
+#   pub fn mk(s: &str) -> Noisy { Noisy { name: s.to_string() } }
+#   pub fn size(n: &Noisy) -> i64 { n.name.len() as i64 }
+#   pub fn is_long(n: &Noisy) -> bool { n.name.len() > 0 }
+#   pub fn main() {
+#       if is_long(&mk("a")) { println!("in"); } else { println!("else"); }
+#       println!("--");
+#       let x = if is_long(&mk("c")) { size(&mk("d")) } else { 0 };
+#       println!("{}", x);
+#       println!("--");
+#       if is_long(&mk("a1")) && is_long(&mk("a2")) { println!("in"); }
+#       println!("--");
+#       let mut i = 0;
+#       loop { if is_long(&mk("L")) { println!("body"); i += 1; if i > 1 { break; } } else { break; } }
+#       println!("end");
+#   }
+
+# Rust prints: drop a, in, --, drop c, drop d, 1, --, drop a1, drop a2, in, --,
+#              drop L, body, drop L, body, end
+# Aba prints:  in, drop a, --, drop d, drop c, 1, --, drop a2, in, drop a1, --,
+#              body, drop L, body, drop L, end
+(contract Noisy (struct [name:str]) "Says when it goes.")
+(impl Drop Noisy
+  (defn drop! [n] (do (print "drop ") (println (get n :name)))))
+(contract mk [str] Noisy "Makes one.")
+(defn mk [s] (Noisy :name (clone s)))
+(contract size [Noisy] usize "How long its name is.")
+(defn size [n] (len (get n :name)))
+(contract long? [Noisy] bool "Whether it has a name.")
+(defn long? [n] (> (len (get n :name)) 0))
+(contract main [] nil "Runs.")
+(defn main []
+  (if (long? (mk "a")) (println "in") (println "else"))
+  (println "--")
+  (def x (if (long? (mk "c")) (size (mk "d")) 0))
+  (println (show x))
+  (println "--")
+  (if (and (long? (mk "a1")) (long? (mk "a2"))) (println "in") nil)
+  (println "--")
+  (var i 0)
+  (loop (if (long? (mk "L"))
+          (do (println "body") (set! i (+ i 1)) (when (> i 1) (break)))
+          (break)))
+  (println "end"))
+(main)

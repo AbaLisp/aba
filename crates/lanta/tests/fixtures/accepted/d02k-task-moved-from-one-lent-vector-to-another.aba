@@ -1,0 +1,16 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# With `struct Task { name: String, run: Box<dyn Fn() -> i64> }`, Rust takes the same: `if let Some(t) = from.pop() { to.push(t) }`.
+
+(contract Op (alias (fn [] i64)) "A fn.")
+(contract Task (struct [name:str run:Op]) "A task.")
+(contract run [Task] i64 "Runs it.")
+(defn run [t] ((get t :run)))
+(contract move-one! [mut Vector<Task> mut Vector<Task>] nil "Moves one over.")
+(defn move-one! [from to] (match (pop! from) (Some t) (push! to t) None nil))
+(contract main [] nil "Runs.")
+(defn main []
+  (var keep:Vector<Task> [])
+  (var a [(Task :name "a" :run (fn [] 5))])
+  (move-one! a keep)
+  (match (get keep 0) (Some t) (println (show (run t))) None nil))
+(main)

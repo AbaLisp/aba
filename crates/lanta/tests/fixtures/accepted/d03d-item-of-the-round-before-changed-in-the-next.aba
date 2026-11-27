@@ -1,0 +1,23 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub fn main() {
+#       let mut v = vec![vec![1], vec![2], vec![3]];
+#       let mut last: Option<&mut Vec<i64>> = None;
+#       for row in v.iter_mut() {
+#           if let Some(prev) = last { prev.push(row.len() as i64); }
+#           last = Some(row);
+#       }
+#       println!("{:?}", v);
+#   }
+
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var v:Vector<Vector<usize>> [[1] [2] [3]])
+  (var last:Option<Ref<mut Vector<usize>>> None)
+  (each! [row v]
+    (match last (Some prev) (push! prev (len row)) None nil)
+    (set! last (Some row)))
+  (println (show v)))
+(main)

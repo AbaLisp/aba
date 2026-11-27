@@ -1,0 +1,35 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   fn flatten<T: Clone>(vv: &Vec<Vec<T>>) -> Vec<T> {
+#       let mut out = Vec::new();
+#       for v in vv { for x in v { out.push(x.clone()); } }
+#       out
+#   }
+#   fn main() {
+#       let a = String::from("a");
+#       let b = String::from("b");
+#       let vv: Vec<Vec<&String>> = vec![vec![&a], vec![&b, &a]];
+#       let flat = flatten(&vv);
+#       drop(vv);
+#       println!("{:?}", flat);
+#       println!("{:?}", flatten(&vec![vec![1], vec![2, 3]]));
+#   }
+
+(contract flatten<T> [Vector<Vector<T>>] Vector<T> "All of them in one.")
+(defn flatten [vv]
+  (var out [])
+  (each [v vv] (each [x v] (push! out (clone x))))
+  out)
+(contract eat [own Vector<Vector<Ref<str>>>] nil "Takes it.")
+(defn eat [v] nil)
+(contract main [] nil "Runs.")
+(defn main []
+  (def a "a")
+  (def b "b")
+  (def vv:Vector<Vector<Ref<str>>> [[a] [b a]])
+  (def flat (flatten vv))
+  (eat vv)
+  (println (show flat))
+  (println (show (flatten [[1] [2 3]]))))
+(main)

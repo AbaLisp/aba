@@ -1,0 +1,11 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# With `enum Two<'a, 'b> { Both(&'a str, &'b str), Left(&'a str), Neither }`, Rust takes the same: `fn flip<'x, 'y>(t: Two<'x, 'y>) -> Two<'y, 'x>`.
+
+(contract Two<^a ^b> (variant (Both Ref<^a str> Ref<^b str>) (Left Ref<^a str>) Neither) "Two borrows.")
+(contract flip<^x ^y> [Two<^x ^y>] Two<^y ^x> "Flipped.")
+(defn flip [t] (match t (Two/Both l r) (Two/Both r l) (Two/Left l) Two/Neither Two/Neither Two/Neither))
+(contract main [] nil "Runs.")
+(defn main []
+  (def a "a") (def b "b")
+  (println (show (flip (Two/Both a b)))))
+(main)

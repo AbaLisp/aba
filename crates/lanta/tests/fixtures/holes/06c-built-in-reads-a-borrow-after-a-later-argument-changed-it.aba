@@ -1,0 +1,12 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+(contract row! [mut Vector<Vector<i64>> usize] Ref<mut Vector<i64>> "Row i, to change.")
+(defn row! [v i] (get v i))
+(contract first-row [Vector<Vector<i64>>] Ref<Vector<i64>> "Row 0, lent.")
+(defn first-row [v] (get v 0))
+(contract f [] nil "The second argument replaces rows while the first borrows it.")
+(defn f []
+  (var rows [[1] [2 3]])
+  (println (show (get (row! rows 1) (do (set! rows [[7 8]]) 1))))
+  (println (show (== (first-row rows) (do (set! rows [[5]]) [7 8]))))
+  (println (show rows)))
+(f)

@@ -1,0 +1,13 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# With `enum Tok<'s> { Word(&'s str), End }`, Rust refuses the same: `s.push_str(..)` while `w`, out of the variant, is used.
+
+(contract Tok<^s> (variant (Word Ref<^s str>) End) "A token.")
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var s "abc")
+  (def t (Tok/Word s))
+  (match t
+    (Tok/Word w) (do (push! s "d") (println w))
+    Tok/End nil))
+(main)

@@ -1,0 +1,22 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub fn main() {
+#       let mut a = Vec::new();
+#       let mut i = 0;
+#       while i < 3 {
+#           println!("{:?}", a);
+#           a.push(i);
+#           i += 1;
+#       }
+#   }
+
+(contract main [] nil "Runs.")
+(defn main []
+  (var a [])
+  (var i 0)
+  (while (< i 3)
+    (println (show a))
+    (push! a i)
+    (set! i (+ i 1))))
+(main)

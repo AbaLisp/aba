@@ -1,0 +1,20 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct Span<'s> { pub src: &'s str, pub start: i64 }
+#   pub fn source_of<'s>(s: &Span<'s>) -> &'s str { s.src }
+#   pub fn main() {
+#       let text = String::from("ab cde");
+#       let sp = Span { src: &text, start: 0 };
+#       println!("{}", source_of(&sp));
+#   }
+
+(contract Span<^s> (struct [src:Ref<^s str> start:i64]) "A span of a source.")
+(contract source-of<^s> [Span<^s>] Ref<^s str> "The source the span points into.")
+(defn source-of [s] (get s :src))
+(contract main [] nil "Runs.")
+(defn main []
+  (def text "ab cde")
+  (def sp (Span :src text :start 0))
+  (println (source-of sp)))
+(main)

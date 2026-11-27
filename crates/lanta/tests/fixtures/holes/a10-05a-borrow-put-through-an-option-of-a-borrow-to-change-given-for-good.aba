@@ -1,0 +1,23 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# Rust refuses the same program:
+#
+#   fn set_it<'a>(o: Option<&mut Vec<&'a String>>, s: &'a String) { match o { Some(v) => v.push(s), None => {} } }
+#   fn first<T>(v: &mut Vec<T>) -> Option<&mut T> { v.iter_mut().next() }
+#   pub fn main() {
+#       let mut outs: Vec<Vec<&String>> = vec![vec![]];
+#       { let t = String::from("inner"); set_it(first(&mut outs), &t); }
+#       println!("{:?}", outs);
+#   }
+#
+#   rustc: error[E0597]: `t` does not live long enough
+
+(contract main [] nil "Runs.")
+(contract set-it<^a> [own Option<Ref<mut Vector<Ref<^a str>>>> Ref<^a str>] nil "Pushes s.")
+(defn set-it [o s] (match o (Some v) (push! v s) None nil))
+(contract first!<T> [mut Vector<T>] Option<Ref<mut T>> "The first item, to change.")
+(defn first! [v] (var it (iter! v)) (next! it))
+(defn main []
+  (var outs:Vector<Vector<Ref<str>>> [[]])
+  (do (def t "inner") (set-it (first! outs) t))
+  (println (show outs)))
+(main)

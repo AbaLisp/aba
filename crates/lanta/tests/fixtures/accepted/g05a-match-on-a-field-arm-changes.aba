@@ -1,0 +1,28 @@
+(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
+# The same program in Rust, which compiles:
+#
+#   pub struct Crate { pub items: Option<Vec<i64>>, pub n: i64 }
+#   pub fn add(b: &mut Crate, x: i64) {
+#       match &mut b.items {
+#           Some(v) => v.push(x),
+#           None => {}
+#       }
+#   }
+#   pub fn main() {
+#       let mut b = Crate { items: Some(vec![1]), n: 0 };
+#       add(&mut b, 2);
+#       println!("{:?}", b.items);
+#   }
+
+(contract Crate (struct [items:Option<Vector<i64>> n:i64]) "Maybe items.")
+(contract add! [mut Crate i64] nil "Adds when there are items.")
+(defn add! [b x]
+  (match (get b :items)
+    (Some v) (push! v x)
+    None nil))
+(contract main [] nil "Runs.")
+(defn main []
+  (var b (Crate :items (Some [1]) :n 0))
+  (add! b 2)
+  (println (show b)))
+(main)
