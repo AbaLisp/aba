@@ -15,15 +15,13 @@ PREFIX ?= $(if $(filter system,$(ARG)),/usr/local,$(HOME)/.local)
 
 # The library the tests use: a frozen copy of the modules they call, so
 # they never depend on a library being written beside them.
-TEST_LIBRARY := $(CURDIR)/crates/lanta/tests/fixtures/lib
-
-dev_start = cargo run --quiet
+TEST_LIBRARY := $(CURDIR)/crates/aba-driver/tests/fixtures/lib
 
 include tools/make/commands.mk
 include tools/make/common.mk
 
 # A test argument is a word (`unit`) or a file
-# (`crates/lanta/tests/unit/session.rs`), which runs only that file's module
+# (`crates/aba-driver/tests/unit/session.rs`), which runs only that file's module
 # inside its kind's test binary. The kind is the folder the file is in.
 test_args = $(if $(filter $(TEST_WORDS),$1),--test $1,--test $(notdir $(patsubst %/,%,$(dir $1))) $(basename $(notdir $1))::)
 

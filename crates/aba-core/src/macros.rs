@@ -352,10 +352,6 @@ impl Macros {
         self.table.contains_key(key)
     }
 
-    pub fn keys(&self) -> impl Iterator<Item = &str> {
-        self.table.keys().map(String::as_str)
-    }
-
     fn lookup(&self, head: &str, resolve: Resolve) -> Result<Option<(String, &Macro)>, Ambiguous> {
         let key = match head.strip_prefix(PINNED) {
             Some(key) => key.to_string(),

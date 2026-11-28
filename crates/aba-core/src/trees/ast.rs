@@ -145,8 +145,6 @@ pub struct ExternExpr {
     /// `:blocking`: the call runs on a thread of its own, and only the
     /// abaism that made it waits.
     pub blocking: bool,
-    /// Number of named parameters before C varargs.
-    pub variadic: Option<usize>,
     /// `:size 16`, on a C struct: the bytes its layout must come to.
     pub size: Option<(u64, Span)>,
     /// Alignment and field offsets from the C header, in bytes.

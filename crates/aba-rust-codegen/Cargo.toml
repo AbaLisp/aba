@@ -1,0 +1,10 @@
+[package]
+name = "aba-rust-codegen"
+version.workspace = true
+edition.workspace = true
+description = "Rust generation and source mapping for checked Aba programs"
+publish = false
+
+[dependencies]
+aba-core = { path = "../aba-core" }
+type-checker = { path = "../type-checker" }

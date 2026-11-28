@@ -228,7 +228,7 @@ Fixed:
     (set! count 1)"
             }
             Code::AlreadyDefined => {
-                "A name can be defined only once. In the REPL, (clear name) frees it
+                "A name can be defined only once. (clear name) frees it
 so it can be defined again.
 
 Wrong:

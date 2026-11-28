@@ -139,13 +139,6 @@ pub fn lower(form: &Form) -> Result<Expr, Diagnostic> {
 fn lower_annotated(names: &[Form], inner: &Form, span: Span) -> Result<Expr, Diagnostic> {
     let mut lowered = lower(inner)?;
     for name in names {
-        if crate::cfg::is_cfg(name) {
-            return Err(bad_form(
-                name.span,
-                "`@(cfg ...)` goes on a top-level form",
-                "put it on the whole definition: @(cfg :os \"linux\") (defn ...)",
-            ));
-        }
         if let FormKind::List(items) = &name.kind
             && is_derive(items)
         {
@@ -171,7 +164,16 @@ fn lower_annotated(names: &[Form], inner: &Form, span: Span) -> Result<Expr, Dia
         if let FormKind::List(items) = &name.kind {
             let link = extern_expr(items, name.span)?;
             match &mut lowered.kind {
-                ExprKind::Contract(contract) => contract.link = Some(Box::new(link)),
+                ExprKind::Contract(contract) => {
+                    if contract.link.is_some() {
+                        return Err(bad_form(
+                            name.span,
+                            "duplicate extern annotation",
+                            "write one extern annotation per contract",
+                        ));
+                    }
+                    contract.link = Some(Box::new(link));
+                }
                 _ => {
                     return Err(bad_form(
                         span,
@@ -322,13 +324,19 @@ fn derive(items: &[Form], lowered: &mut Expr, span: Span) -> Result<(), Diagnost
 fn extern_expr(items: &[Form], span: Span) -> Result<ExternExpr, Diagnostic> {
     let help = "write @(extern \"C\" \"libm\") or @(extern \"Rust\" \"rt\" \"rt::println\")";
     let mut blocking = false;
-    let mut variadic = None;
     let mut callback_context = None;
     let Some((head, rest)) = items.split_first() else {
         return Err(not_yet(span, "this annotation"));
     };
     match &head.kind {
         FormKind::Symbol(word) if word == "extern" => {}
+        FormKind::Symbol(word) => {
+            return Err(bad_form(
+                head.span,
+                format!("unknown annotation `{word}`"),
+                "parameterized annotations include extern, derive, and export",
+            ));
+        }
         _ => return Err(not_yet(span, "this annotation")),
     }
     let mut texts = Vec::with_capacity(rest.len());
@@ -360,26 +368,6 @@ fn extern_expr(items: &[Form], span: Span) -> Result<ExternExpr, Diagnostic> {
                     ));
                 }
             }
-            FormKind::Keyword(option) if option == "variadic" => {
-                let count = items.next().and_then(|n| match n.kind {
-                    FormKind::Int(n) => usize::try_from(n).ok().filter(|n| *n > 0),
-                    _ => None,
-                });
-                let Some(count) = count else {
-                    return Err(bad_form(
-                        item.span,
-                        ":variadic needs a positive fixed argument count",
-                        "write @(extern \"C\" :variadic 2)",
-                    ));
-                };
-                if variadic.replace(count).is_some() {
-                    return Err(bad_form(
-                        item.span,
-                        ":variadic was given twice",
-                        "give one fixed argument count",
-                    ));
-                }
-            }
             FormKind::Keyword(option) if option == "size" => {
                 let bytes = items.next().and_then(|n| match n.kind {
                     FormKind::Int(n) => u64::try_from(n).ok(),
@@ -398,7 +386,7 @@ fn extern_expr(items: &[Form], span: Span) -> Result<ExternExpr, Diagnostic> {
                 return Err(bad_form(
                     item.span,
                     format!("unknown extern option `:{option}`"),
-                    "C function options are :blocking, :variadic, and :callback-context. A C struct can use :size",
+                    "C function options are :blocking and :callback-context. A C struct can use :size",
                 ));
             }
             _ => return Err(bad_form(item.span, "extern takes text", help)),
@@ -412,7 +400,6 @@ fn extern_expr(items: &[Form], span: Span) -> Result<ExternExpr, Diagnostic> {
         args: args.to_vec(),
         named_dependency,
         blocking,
-        variadic,
         size,
         c_layout: None,
         header_library: false,

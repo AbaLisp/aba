@@ -1,0 +1,39 @@
+# aba/io: the terminal. Writing text to standard output and standard
+# error, and reading lines from standard input. Each takes or gives one
+# str: to write values, make the text first with aba/fmt's format,
+#   (println (format "{} of {} done" [n total]))
+# Files are aba/fs.
+#
+# The names are Rust's. Nothing here gives a Result: a write or read that
+# fails panics, as Rust's print! does. Each is a native the host gives,
+# so the driver and programs that embed Aba see what is printed.
+
+
+## WRITING
+@(extern "Rust" "rt" "rt::print")
+(contract print [str] nil
+  "Writes a text to standard output, with no newline added. It shows at
+  once, so a prompt is there before read-line waits.")
+
+@(extern "Rust" "rt" "rt::println")
+(contract println [str] nil
+  "Writes a text to standard output, then a newline.")
+
+@(extern "Rust" "rt" "rt::eprint")
+(contract eprint [str] nil
+  "Writes a text to standard error, with no newline added.")
+
+@(extern "Rust" "rt" "rt::eprintln")
+(contract eprintln [str] nil
+  "Writes a text to standard error, then a newline.")
+
+
+## READING
+@(extern "Rust" "rt" "rt::read_line")
+(contract read-line [] Option<str>
+  "The next line of standard input, without its line ending. None at the
+  end of the input.")
+
+@(extern "Rust" "rt" "rt::read_to_string")
+(contract read-to-string [] str
+  "Everything left on standard input.")

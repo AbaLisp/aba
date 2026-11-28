@@ -254,8 +254,6 @@ pub enum Link {
         ret: CType,
         /// `:blocking`: called on a thread of its own.
         blocking: bool,
-        /// Number of named parameters before C varargs.
-        variadic: Option<usize>,
     },
     /// A Rust function: one Aba's runtime gives, by name, or one from a
     /// crates.io crate, by its path, with crate and version: `strsim 0.11`.

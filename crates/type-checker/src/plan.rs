@@ -69,7 +69,7 @@ pub type Instances = Vec<(Slot, Rc<FnNode>)>;
 #[derive(Debug)]
 pub enum Plan {
     Contract(String, ContractInfo, Option<NewType>),
-    /// A trait, the head the REPL prints for it, and its default bodies.
+    /// A trait, its displayable contract, and its default bodies.
     Trait(Rc<TraitDef>, String, Vec<(String, Rc<FnExpr>, Span)>),
     Impl(ImplPlan),
     GenericImpl(GenericImpl),
@@ -96,7 +96,7 @@ pub enum Plan {
         node: Node,
         frame: u32,
         locals: Vec<Bound>,
-        /// How the REPL shows the result.
+        /// How batch evaluation displays the result.
         repr: Rc<Hook>,
         /// The top-level names it uses, which a dread it makes may still
         /// use after it ends.

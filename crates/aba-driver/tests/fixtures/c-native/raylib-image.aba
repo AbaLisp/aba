@@ -1,0 +1,62 @@
+(use aba/def)
+(use aba/compare)
+(use aba/io)
+(import aba/ffi :as memory)
+
+(depends-on raylib {:path RAYLIB_INSTALLATION
+                    :c-library "libraylib.so"
+                    :header "raylib.h"})
+
+@(extern "C" raylib "Color")
+(contract Color (c-type))
+@(extern "C" raylib "Image")
+(contract NativeImage (c-type))
+
+@[unsafe (extern "C" raylib "GenImageColor")]
+(contract raw-image (c-function))
+@[unsafe (extern "C" raylib "IsImageValid")]
+(contract raw-valid (c-function))
+@[unsafe (extern "C" raylib "UnloadImage")]
+(contract raw-unload (c-function))
+
+(contract Image (struct [native:NativeImage]))
+(impl Drop Image
+  (defn drop! [image]
+    (unsafe (raw-unload (get image :native)))
+    (println "released image")
+    nil))
+
+@export
+(contract open [] Result<Image str>)
+(defn open []
+  (def native (unsafe (raw-image 2 2 (Color :r 23 :g 47 :b 89 :a 255))))
+  (if (unsafe (raw-valid native))
+    (Ok (Image :native native))
+    (Err "raylib did not allocate the image")))
+
+(contract Pixels<^owner> (struct [data:Ref<^owner Ptr> len:usize]))
+
+@export
+(contract pixels [^owner Image] Pixels<^owner>)
+(defn pixels [image]
+  # GenImageColor above creates a 2 by 2 image in 8-bit RGBA format.
+  (def data:Ref<Ptr> (get (get image :native) :data))
+  (Pixels :data data :len 4))
+
+@export
+(contract pixel-at [Pixels usize] Result<Color str>)
+(defn pixel-at [view index]
+  (if (< index (get view :len))
+    (do
+      (def offset (* index 4))
+      (def data:Ptr (get view :data))
+      (def bytes (unsafe (memory/read-ptr data (+ offset 4))))
+      (Ok (Color :r (try (memory/read-u8 bytes offset))
+                 :g (try (memory/read-u8 bytes (+ offset 1)))
+                 :b (try (memory/read-u8 bytes (+ offset 2)))
+                 :a (try (memory/read-u8 bytes (+ offset 3))))))
+    (Err "pixel is out of bounds")))
+
+@export
+(contract unload [own Image] nil)
+(defn unload [image] nil)

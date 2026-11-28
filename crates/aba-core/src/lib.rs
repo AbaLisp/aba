@@ -6,7 +6,6 @@
 // them by value costs nothing on the normal path
 #![allow(clippy::result_large_err)]
 
-pub mod cfg;
 pub mod errors;
 pub mod lower;
 pub mod macros;

@@ -199,7 +199,7 @@ impl Checker {
         if !link.args.is_empty() {
             return Err(bad(link.span, "a C struct binds to no library", help));
         }
-        if link.variadic.is_some() || link.callback_context.is_some() {
+        if link.callback_context.is_some() {
             return Err(bad(
                 link.span,
                 "function options are for a C function",
@@ -289,15 +289,6 @@ impl Checker {
                 at,
                 "`:size` is for a C struct",
                 "put @(extern \"C\" :size N) on a struct's contract",
-            ));
-        }
-        if let Some(count) = link.variadic
-            && (link.abi != "C" || count > params.len())
-        {
-            return Err(bad(
-                link.span,
-                "invalid variadic C signature",
-                "use :variadic N on a C function with at least N parameters",
             ));
         }
         if link.blocking && link.abi != "C" {
@@ -406,7 +397,6 @@ impl Checker {
             params: c_params,
             ret: c_ret,
             blocking: link.blocking,
-            variadic: link.variadic,
         };
         Ok((function, link))
     }

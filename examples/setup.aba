@@ -1,5 +1,8 @@
-(use aba/io)
-(use aba/utf8)
+@(extern "Rust" "rt" "rt::println")
+(contract println [str] nil)
+
+@(extern "Rust" "rt" "rt::text_view")
+(contract text-view [String] Ref<str>)
 
 (depends-on distance {:crate "strsim" :version "0.11"})
 

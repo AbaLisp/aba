@@ -1,5 +1,5 @@
 //! Traits: checking `trait` and `impl`, finding the impl a trait call
-//! goes to, and the hooks `==`, `show` and the REPL use when a type has a
+//! goes to, and the hooks `==`, `show` and batch evaluation uses when a type has a
 //! user's impl inside it.
 
 use std::collections::BTreeSet;
@@ -182,12 +182,12 @@ pub(super) fn builtin_traits(order: &Type) -> Vec<TraitDef> {
         ),
         one(
             "Repr",
-            "Things the REPL shows its own way, like Python's __repr__.",
+            "Things with their own display representation, like Python's __repr__.",
             method(
                 "repr",
                 vec![self_of("Repr")],
                 Type::Str,
-                "The text the REPL shows.",
+                "The text batch evaluation shows.",
             ),
         ),
     ]
@@ -1017,7 +1017,7 @@ impl Checker {
         result
     }
 
-    /// How the REPL shows a type: generated, with a user's `repr` wherever
+    /// How batch evaluation displays a type: generated, with a user's `repr` wherever
     /// one is. Only a type of its own takes one: a struct, variant or enum.
     pub(super) fn repr_hook(&self, ty: &Type) -> Hook {
         match self.text_slot("Repr", ty, "repr") {
@@ -1027,7 +1027,7 @@ impl Checker {
         }
     }
 
-    /// How the REPL shows a value of `ty` with no `repr` of its own: by
+    /// How batch evaluation displays a value of `ty` with no `repr` of its own: by
     /// its parts, each shown its own way.
     fn repr_inside(&self, ty: &Type) -> Hook {
         let all =
@@ -1072,7 +1072,7 @@ impl Checker {
         }
     }
 
-    /// How `show` gives a type: its `show`, else as the REPL shows it.
+    /// How `show` gives a type: its `show`, else the default representation.
     pub(super) fn show_hook(&self, ty: &Type) -> Hook {
         match self.text_slot("Show", ty, "show") {
             Some((slot, true)) => Hook::Call(slot),

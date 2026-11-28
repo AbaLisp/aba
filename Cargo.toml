@@ -1,13 +1,11 @@
-# The Aba workspace: the language (aba-core), its type checker
-# (type-checker), the crate that writes a program as Rust for rustc to check
-# and build (aba2rs), and the driver and REPL (lanta).
+# Aba language forms, type checking, Rust generation, and the driver that builds aba.
 [workspace]
 resolver = "3"
 members = [
     "crates/aba-core",
     "crates/type-checker",
-    "crates/lanta",
-    "crates/aba2rs",
+    "crates/aba-driver",
+    "crates/aba-rust-codegen",
 ]
 
 # One version for the language and its interpreter; `make bump` raises it

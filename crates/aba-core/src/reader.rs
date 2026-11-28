@@ -115,7 +115,7 @@ fn is_delimiter(c: char) -> bool {
 
 /// Where a name or number starting at `rest` ends. Spaces inside `< >`
 /// after a name stay in the token, so `Result<i64 str>` is one token.
-pub fn token_length(rest: &str) -> usize {
+fn token_length(rest: &str) -> usize {
     let mut depth = 0usize;
     let mut previous: Option<char> = None;
     for (index, c) in rest.char_indices() {
@@ -352,6 +352,12 @@ impl Reader<'_> {
     fn prefixed_form(&mut self, start: usize, mark: char) -> Result<Form, Diagnostic> {
         self.skip_blank();
         match self.peek() {
+            Some('@') if mark == '@' => Err(Diagnostic::error(
+                Code::BadForm,
+                "annotation prefixes cannot be stacked",
+            )
+            .at(self.span(self.pos, self.pos + 1))
+            .help("combine the annotations in one group, as @[unsafe (extern ...)]")),
             Some(c) if Shape::close(c).is_none() => self.form(),
             _ => Err(
                 Diagnostic::error(Code::BadForm, format!("nothing after `{mark}`"))
@@ -510,41 +516,4 @@ impl Reader<'_> {
             span: self.span(start, self.pos),
         })
     }
-}
-
-/// Whether `source` has no open bracket and no open string, so the REPL
-/// can stop reading lines.
-pub fn is_complete(source: &str) -> bool {
-    let mut depth: i64 = 0;
-    let mut chars = source.chars();
-    while let Some(c) = chars.next() {
-        match c {
-            '#' => {
-                if !chars.by_ref().any(|c| c == '\n') {
-                    break;
-                }
-            }
-            '"' => loop {
-                match chars.next() {
-                    None => return false,
-                    Some('"') => break,
-                    Some('\\') => {
-                        chars.next();
-                    }
-                    Some(_) => {}
-                }
-            },
-            // a char such as '(' must not count as a bracket
-            '\'' => {
-                if chars.next() == Some('\\') {
-                    chars.next();
-                }
-                chars.next();
-            }
-            '(' | '[' | '{' => depth += 1,
-            ')' | ']' | '}' => depth -= 1,
-            _ => {}
-        }
-    }
-    depth <= 0
 }

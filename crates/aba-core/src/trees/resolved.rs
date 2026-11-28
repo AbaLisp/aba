@@ -400,7 +400,7 @@ pub enum NodeKind {
         span: Span,
     },
     /// `(show x)` or `(repr x)` on a type with no impl of its own: the
-    /// text `print` writes, or with `repr` the text the REPL shows.
+    /// text `print` writes, or with `repr` the display representation.
     Text {
         hook: Rc<Hook>,
         value: Box<Node>,

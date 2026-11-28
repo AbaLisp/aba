@@ -1,7 +1,7 @@
 use aba_core::errors::codes::Code;
 use aba_core::errors::diagnostic::Kind;
 use aba_core::errors::span::Span;
-use aba_core::reader::{is_complete, read};
+use aba_core::reader::read;
 use aba_core::trees::form::{Form, FormKind};
 
 /// A form as text, so a table row can say what was read in one string.
@@ -92,6 +92,11 @@ fn every_form_knows_where_it_came_from() {
 #[test]
 fn bad_input_is_an_error_at_the_problem() {
     let cases = [
+        ("@unsafe @export x", Code::BadForm, 8..9),
+        ("@[unsafe] @export x", Code::BadForm, 10..11),
+        ("@unsafe @[export] x", Code::BadForm, 8..9),
+        ("@[unsafe] @[export] x", Code::BadForm, 10..11),
+        ("@@unsafe x", Code::BadForm, 1..2),
         (")", Code::UnexpectedClose, 0..1),
         ("(+ 1 2))", Code::UnexpectedClose, 7..8),
         ("(1 ]", Code::UnexpectedClose, 3..4),
@@ -113,24 +118,6 @@ fn bad_input_is_an_error_at_the_problem() {
             Some(Span::new(0, range.start, range.end)),
             "source: {source:?}"
         );
-    }
-}
-
-#[test]
-fn input_is_complete_once_every_bracket_and_string_closes() {
-    let cases = [
-        ("", true),
-        ("(+ 1 2)", true),
-        ("(+ 1", false),
-        ("[1 {", false),
-        (r#""abc"#, false),
-        (r#""(""#, true),
-        ("# (\n", true),
-        ("(+ 1 2))", true),
-        ("(f \"a\" (g", false),
-    ];
-    for (source, expected) in cases {
-        assert_eq!(is_complete(source), expected, "source: {source:?}");
     }
 }
 

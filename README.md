@@ -32,10 +32,11 @@ update, pull each repo and run `make deploy` again.
 ## Run the setup example
 
 From a checkout, build the driver with Cargo and run the example in a
-temporary directory.
+temporary directory. The example declares its runtime functions inline, so
+it can run before `alib` is installed.
 
 ```bash
-cargo build -p lanta
+cargo build -p aba-driver
 aba_bin="$PWD/target/debug/aba"
 scratch="$(mktemp -d)"
 cp examples/setup.aba "$scratch/"
@@ -67,16 +68,15 @@ absence. Quoted UTF-8 text is read-only. Import `aba/utf8` for
 
 | Command | Does |
 |---|---|
-| `aba` | starts the REPL: type a form and see its value and type |
+| `aba --eval FORMS` | evaluates forms once and prints their values and types |
 | `aba FILE` | builds and runs a program |
 | `aba check FILE` | checks a program without running it |
 | `aba build FILE` | writes the program beside its file, to run without Aba |
 | `aba deps update FILE` | refreshes the saved resolution without executing the script |
 | `aba test FILE` | runs each function the file marks `@test` |
 
-At the REPL, `(doc NAME)` explains any built-in, form or type, with
-examples and the Rust it stands for. `(explain E0001)` explains an error
-code.
+Run `aba --eval '(doc NAME)'` for built-in, form, and type documentation.
+Run `aba --eval '(explain E0001)'` for an error code explanation.
 
 ## The library
 
@@ -91,7 +91,15 @@ code.
 | `aba/shell` | `args`: the program's file, then its arguments |
 
 `aba` looks for modules first in the folders listed in `ABA_PATH`, then in
-`lib/aba` beside its own `bin` folder, where `make deploy` puts them.
+`lib/aba` beside its own `bin` folder, where the `alib` install puts them.
+A script can call a runtime function without importing a library module by
+declaring its contract inline.
+
+```lisp
+@(extern "Rust" "rt" "rt::println")
+(contract println [str] nil)
+(println "hello")
+```
 
 ## Rust dependencies
 
@@ -120,17 +128,20 @@ lockfile to save.
 
 V1 targets host-native system scripts and safe Rust interop.
 C interop remains available for existing scripts. Use Rust interop for new
-scripts. Concurrency forms and the interactive session are prototype
-features. Run Aba scripts, including any Rust dependencies they build,
+scripts. Concurrency forms are prototype features. Run Aba scripts, including any Rust dependencies they build,
 with the same trust you would give shell scripts.
 
 ## Working on Aba
 
 ```bash
-make dev start      # the REPL, built from this checkout
 make test           # every test
 make lint           # formatting and clippy
 make help           # every command
 ```
+
+The `aba-driver` crate builds the `aba` command. The CLI handles arguments
+and terminal output. Driver modules gather source, invoke the host toolchain,
+and run compiled programs. `aba-core` defines language forms and types,
+`type-checker` checks them, and `aba-rust-codegen` writes Rust from checked Aba.
 
 The V1 decisions and rationale are recorded under [docs/adr](docs/adr).
