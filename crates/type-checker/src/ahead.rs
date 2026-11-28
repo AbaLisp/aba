@@ -109,9 +109,7 @@ impl Checker {
         let (fallback, in_vector) = numbers_written(value, &self.default_integer)?;
         let open = self.open_number(&fallback)?;
         Some(match &value.kind {
-            ExprKind::Vector(items) if self.v1_at(value.span) => {
-                Type::Array(Box::new(open), items.len())
-            }
+            ExprKind::Vector(items) if self.v1_scripts => Type::Array(Box::new(open), items.len()),
             _ if in_vector => Type::Vector(Box::new(open)),
             _ => open,
         })

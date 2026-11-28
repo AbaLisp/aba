@@ -31,7 +31,7 @@ impl Checker {
         ret: &Type,
         span: Span,
     ) -> Result<(), Diagnostic> {
-        if !self.v1_at(span) || !ret.has_unnamed_borrow() {
+        if !self.v1_scripts || !ret.has_unnamed_borrow() {
             return Ok(());
         }
         let mutable = ret.holds_mut_borrow();

@@ -22,8 +22,8 @@ const WORDS: &str = r#"(import aba/collections/map)
 #[test]
 fn a_map_keeps_one_value_per_key() {
     let cases = [
-        ("(map/lookup m \"a\")", "(Some 3):Option<i64>"),
-        ("(map/lookup m \"z\")", "None:Option<i64>"),
+        ("(map/lookup m \"a\")", "(Some 3):Option<Ref<^map i64>>"),
+        ("(map/lookup m \"z\")", "None:Option<Ref<^map i64>>"),
         ("(map/size m)", "2:usize"),
         ("(map/has? m \"b\")", "true:bool"),
         ("(map/remove! m \"a\")", "(Some 3):Option<i64>"),
@@ -52,7 +52,7 @@ fn a_map_grows_and_takes_any_hash_key() {
 (var seen:map/Map<Point str> (map/new))
 (map/insert! seen (Point :x 1 :y 2) "home")
 (map/lookup seen (Point :x 1 :y 2))"#;
-    assert_eq!(last(points), r#"(Some "home"):Option<Ref<str>>"#);
+    assert_eq!(last(points), r#"(Some "home"):Option<Ref<^map str>>"#);
     let not_hash = "(import aba/collections/map)\n(var m:map/Map<f64 i64> (map/new))";
     assert_eq!(failure(not_hash).kind, Kind::Error(Code::MissingTrait));
 }

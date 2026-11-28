@@ -8,7 +8,7 @@
 (contract map<T U> [Vector<T> (fn [T] U)] Vector<U>
   "Each item changed by f, in order.")
 (defn map [items f]
-  (var out:Vector<U> [])
+  (var out:Vector<U> ![])
   (each [x items] (push! out (f x)))
   out)
 
@@ -16,7 +16,7 @@
 (contract filter<T> [Vector<T> (fn [T] bool)] Vector<T>
   "The items f says yes to, in order.")
 (defn filter [items keep?]
-  (var out:Vector<T> [])
+  (var out:Vector<T> ![])
   (each [x items]
     (when (keep? x) (push! out (clone x))))
   out)
@@ -31,7 +31,7 @@
   total)
 
 @public
-(contract find<T> [Vector<T> (fn [T] bool)] Option<Ref<T>>
+(contract find<T> [^items Vector<T> (fn [T] bool)] Option<Ref<^items T>>
   "The first item f says yes to, lent.")
 (defn find [items match?]
   (each [x items]
@@ -82,7 +82,7 @@
 (contract reverse<T> [Vector<T>] Vector<T>
   "The items, last first.")
 (defn reverse [items]
-  (var out:Vector<T> [])
+  (var out:Vector<T> ![])
   (var i (len items))
   (while (> i 0)
     (set! i (- i 1))

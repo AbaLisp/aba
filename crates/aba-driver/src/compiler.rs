@@ -522,7 +522,7 @@ impl Compiler {
             Err((error, _)) => return Err(Stop::panic(self.with_macro_template(error))),
         };
         if self.mode.uses_script_rules()
-            && self.modules.in_local_import()
+            && self.modules.is_importing()
             && let ExprKind::Def {
                 value,
                 mutable,

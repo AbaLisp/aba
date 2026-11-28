@@ -110,7 +110,7 @@ impl Checker {
     ) -> Result<Vec<Param>, Diagnostic> {
         let typed = |(index, p): (usize, &ParamText)| {
             let ty = self.resolve_in(&p.ty, p.span, type_params)?;
-            if self.v1_at(p.span) && p.mode == Mode::Mut && ty == Type::Str {
+            if self.v1_scripts && p.mode == Mode::Mut && ty == Type::Str {
                 return Err(Diagnostic::error(
                     Code::BadForm,
                     "cannot lend read-only text to change",

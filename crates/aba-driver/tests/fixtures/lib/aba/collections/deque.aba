@@ -14,7 +14,7 @@
 @public
 (contract new<T> [] Deque<T>
   "An empty deque: (def d:Deque<i64> (new)).")
-(defn new [] (Deque :front [] :back []))
+(defn new [] (Deque :front ![] :back ![]))
 
 @public
 (contract size<T> [Deque<T>] usize
@@ -25,7 +25,7 @@
 (contract push-back!<T> [mut Deque<T> own T] nil
   "Add an item at the back.")
 (defn push-back! [d item]
-  (var back (replace! d :back []))
+  (var back (replace! d :back ![]))
   (push! back item)
   (put! d :back back))
 
@@ -33,14 +33,14 @@
 (contract push-front!<T> [mut Deque<T> own T] nil
   "Add an item at the front.")
 (defn push-front! [d item]
-  (var front (replace! d :front []))
+  (var front (replace! d :front ![]))
   (push! front item)
   (put! d :front front))
 
 (contract reversed<T> [Vector<T>] Vector<T>
   "The items, last first.")
 (defn reversed [items]
-  (var out:Vector<T> [])
+  (var out:Vector<T> ![])
   (var i (len items))
   (while (> i 0)
     (set! i (- i 1))
@@ -50,7 +50,7 @@
 (contract part<T> [Vector<T> usize usize] Vector<T>
   "The items from start up to, not including, end.")
 (defn part [items start end]
-  (var out:Vector<T> [])
+  (var out:Vector<T> ![])
   (var i start)
   (while (< i end)
     (match (get items i) (Some x) (push! out (clone x)) None nil)
@@ -63,11 +63,11 @@
 (defn pop-front! [d]
   (when (== (len (get d :front)) 0)
     # the front half of the back, first item last
-    (let [back (replace! d :back [])
+    (let [back (replace! d :back ![])
           half (/ (+ (len back) 1) 2)]
       (put! d :front (reversed (part back 0 half)))
       (put! d :back (part back half (len back)))))
-  (var front (replace! d :front []))
+  (var front (replace! d :front ![]))
   (def item (pop! front))
   (put! d :front front)
   item)
@@ -78,11 +78,11 @@
 (defn pop-back! [d]
   (when (== (len (get d :back)) 0)
     # the front kept reversed starts with the items nearest the back
-    (let [front (replace! d :front [])
+    (let [front (replace! d :front ![])
           half (/ (+ (len front) 1) 2)]
       (put! d :back (reversed (part front 0 half)))
       (put! d :front (part front half (len front)))))
-  (var back (replace! d :back []))
+  (var back (replace! d :back ![]))
   (def item (pop! back))
   (put! d :back back)
   item)

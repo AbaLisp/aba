@@ -17,8 +17,8 @@
 (contract empty-buckets<K V> [usize] Vector<Vector<Entry<K V>>>
   "n empty buckets.")
 (defn empty-buckets [n]
-  (var buckets:Vector<Vector<Entry<K V>>> [])
-  (for [i 0 n] (push! buckets []))
+  (var buckets:Vector<Vector<Entry<K V>>> ![])
+  (for [i 0 n] (push! buckets ![]))
   buckets)
 
 (contract bucket-of<K:Hash> [K usize] usize
@@ -45,7 +45,7 @@
 (contract grow!<K:Equal+Hash V> [mut Map<K V>] nil
   "Twice the buckets, each key moved to its new one.")
 (defn grow! [m]
-  (var old (replace! m :buckets []))
+  (var old (replace! m :buckets ![]))
   (var fresh:Vector<Vector<Entry<K V>>> (empty-buckets (* 2 (len old))))
   (def n (len fresh))
   # each entry is taken out of its old bucket and moved to its new one
@@ -57,7 +57,7 @@
           (match (pop! entries)
             (Some e) (do
               (def i (bucket-of (get e :key) n))
-              (var b (replace! fresh i []))
+              (var b (replace! fresh i ![]))
               (push! b e)
               (put! fresh i b))
             None (break))))
@@ -72,8 +72,8 @@
     (grow! m))
   (def i (bucket-of key (len (get m :buckets))))
   # taken out while changed, so the change is made in place, not copied
-  (var buckets (replace! m :buckets []))
-  (var bucket (replace! buckets i []))
+  (var buckets (replace! m :buckets ![]))
+  (var bucket (replace! buckets i ![]))
   (match (place-of bucket key)
     (Some at) (put! bucket at (Entry :key key :value value))
     None (do
@@ -87,7 +87,7 @@
 (defn value-of [e] (get e :value))
 
 @public
-(contract lookup<K:Equal+Hash V> [Map<K V> K] Option<Ref<V>>
+(contract lookup<K:Equal+Hash V> [^map Map<K V> K] Option<Ref<^map V>>
   "The value a key has, lent, if it has one.")
 (defn lookup [m key]
   (match (get (get m :buckets) (bucket-of key (len (get m :buckets))))
@@ -109,8 +109,8 @@
   "Take a key out, giving the value it had.")
 (defn remove! [m key]
   (def i (bucket-of key (len (get m :buckets))))
-  (var buckets (replace! m :buckets []))
-  (var bucket (replace! buckets i []))
+  (var buckets (replace! m :buckets ![]))
+  (var bucket (replace! buckets i ![]))
   # the last entry fills the gap, and the entry that was there comes out
   (def gone:Option<Entry<K V>>
     (match (place-of bucket key)
@@ -137,7 +137,7 @@
 (contract keys<K V> [Map<K V>] Vector<K>
   "Every key, in no set order.")
 (defn keys [m]
-  (var out:Vector<K> [])
+  (var out:Vector<K> ![])
   (each [bucket (get m :buckets)]
     (each [e bucket] (push! out (clone (get e :key)))))
   out)
@@ -146,7 +146,7 @@
 (contract values<K V> [Map<K V>] Vector<V>
   "Every value, in the order of keys.")
 (defn values [m]
-  (var out:Vector<V> [])
+  (var out:Vector<V> ![])
   (each [bucket (get m :buckets)]
     (each [e bucket] (push! out (clone (get e :value)))))
   out)
@@ -155,7 +155,7 @@
 (contract entries<K V> [Map<K V>] Vector<Entry<K V>>
   "Every key with its value, in the order of keys.")
 (defn entries [m]
-  (var out:Vector<Entry<K V>> [])
+  (var out:Vector<Entry<K V>> ![])
   (each [bucket (get m :buckets)]
     (each [e bucket] (push! out (clone e))))
   out)

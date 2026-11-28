@@ -1,16 +1,15 @@
-# aba/text: working with text, written in Aba on str, (str x),
-# (char n) and (i64 c), each unwrapped. Each function builds its text in a var, where a
-# str grows in place, and gives it back.
+# aba/text: text operations that build results in owned strings.
 
 (use aba/def)
 (use aba/flow)
 (use aba/compare)
+(use aba/utf8)
 
 @public
 (contract chars [str] Vector<char>
   "The chars of a text, in order.")
 (defn chars [text]
-  (var out:Vector<char> [])
+  (var out:Vector<char> ![])
   (each [c text] (push! out c))
   out)
 
@@ -18,43 +17,43 @@
 (contract concat [str str] str
   "Two texts, one after the other.")
 (defn concat [a b]
-  (var out (unwrap (str a)))
+  (var out (own-text a))
   (push! out b)
-  (unwrap (str out)))
+  (clone (text-view out)))
 
 @public
 (contract repeat [str usize] str
   "A text n times over.")
 (defn repeat [text n]
-  (var out "")
+  (var out (own-text ""))
   (for [i 0 n] (push! out text))
-  (unwrap (str out)))
+  (clone (text-view out)))
 
 @public
 (contract join [Vector<str> str] str
   "Texts with a separator between each one.")
 (defn join [parts between]
-  (var out "")
+  (var out (own-text ""))
   (var first true)
   (each [part parts]
     (unless first (push! out between))
     (set! first false)
     (push! out part))
-  (unwrap (str out)))
+  (clone (text-view out)))
 
 @public
 (contract split [str char] Vector<str>
   "The pieces of a text between each separator.")
 (defn split [text at]
-  (var parts:Vector<str> [])
-  (var piece "")
+  (var parts:Vector<str> ![])
+  (var piece (own-text ""))
   (each [c text]
     (if (== c at)
       (do
-        (push! parts (unwrap (str piece)))
-        (set! piece ""))
+        (push! parts (clone (text-view piece)))
+        (set! piece (own-text "")))
       (push! piece c)))
-  (push! parts (unwrap (str piece)))
+  (push! parts (clone (text-view piece)))
   parts)
 
 @public
@@ -99,16 +98,16 @@
 (contract upper [str] str
   "A text with a to z made A to Z.")
 (defn upper [text]
-  (var out "")
+  (var out (own-text ""))
   (each [c text]
     (push! out (if (and (>= c 'a') (<= c 'z')) (shift c -32) c)))
-  (unwrap (str out)))
+  (clone (text-view out)))
 
 @public
 (contract lower [str] str
   "A text with A to Z made a to z.")
 (defn lower [text]
-  (var out "")
+  (var out (own-text ""))
   (each [c text]
     (push! out (if (and (>= c 'A') (<= c 'Z')) (shift c 32) c)))
-  (unwrap (str out)))
+  (clone (text-view out)))

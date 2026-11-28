@@ -1265,7 +1265,7 @@ impl Checker {
         expected: Option<&Type>,
         growable: bool,
     ) -> Checked {
-        let fixed = !growable && self.v1_at(span);
+        let fixed = !growable && self.v1_scripts;
         let (expected_item, expected_length) = match expected {
             Some(Type::Array(item, length)) if !growable => {
                 (Some(item.as_ref().clone()), Some(*length))

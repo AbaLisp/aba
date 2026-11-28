@@ -124,7 +124,6 @@ pub struct Checker {
     pub slot_width: Option<SlotWidth>,
     pub default_integer: Type,
     pub v1_scripts: bool,
-    pub legacy_library_sources: HashSet<usize>,
     /// The type whose contract is being checked, which its fields may name.
     pub(crate) defining: RefCell<Vec<NewType>>,
     pub(crate) signatures: RefCell<Vec<(String, Option<Span>)>>,
@@ -231,7 +230,6 @@ impl Default for Checker {
             slot_width: None,
             default_integer: Type::I64,
             v1_scripts: false,
-            legacy_library_sources: HashSet::new(),
             defining: RefCell::new(Vec::new()),
             signatures: RefCell::new(Vec::new()),
             later: RefCell::new(Vec::new()),
@@ -357,10 +355,6 @@ pub(crate) fn changes(function: &FnType) -> Option<&'static str> {
 }
 
 impl Checker {
-    pub(super) fn v1_at(&self, span: Span) -> bool {
-        self.v1_scripts && !self.legacy_library_sources.contains(&span.source)
-    }
-
     /// Checks one top-level form and says what running it will do. One refused
     /// only by a rule rustc also makes is checked again as written, and rustc
     /// judges it: Aba refuses nothing there that rustc would take.
@@ -765,7 +759,7 @@ impl Checker {
                     .help("write it as Ref<str>"),
             );
         };
-        if self.v1_at(span) && mutable && inner == Type::Str {
+        if self.v1_scripts && mutable && inner == Type::Str {
             return Err(
                 Diagnostic::error(Code::BadForm, "cannot borrow read-only text to change")
                     .at(span)

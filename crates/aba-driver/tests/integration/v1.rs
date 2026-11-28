@@ -140,6 +140,62 @@ fn eval_imports_definitions_without_running_module_actions() {
 }
 
 #[test]
+fn library_path_modules_use_v1_rules() {
+    let scripts = Scripts::new();
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_aba"))
+            .args(args)
+            .current_dir(&scripts.0)
+            .env("ABA_PATH", scripts.0.join("library"))
+            .output()
+            .unwrap()
+    };
+    scripts.write(
+        "library/aba/sample.aba",
+        r#"@public (contract fixed [] Array<i32 2>)
+(def fixed (fn [] [1 2]))
+@public (contract growable [] Vector<i32>)
+(def growable (fn [] ![1 2]))"#,
+    );
+    scripts.write(
+        "main.aba",
+        r#"(import aba/sample :as sample)
+@(extern "Rust" "rt" "rt::println")
+(contract println [str] nil)
+(println (show (len (sample/fixed))))
+(println (show (len (sample/growable))))"#,
+    );
+    assert_output(run(&["main.aba"]), "2\n2\n");
+    assert_output(
+        run(&[
+            "--eval",
+            "(import aba/sample :as sample) (sample/fixed) (sample/growable)",
+        ]),
+        "[1 2]:Array<i32 2>\n[1 2]:Vector<i32>\n",
+    );
+
+    scripts.write("main.aba", "(import aba/sample)");
+    for (source, reason) in [
+        (
+            "(contract growable [] Vector<i32>) (def growable (fn [] [1 2]))",
+            "expected `Vector<i32>`",
+        ),
+        ("(contract change! [mut str] nil)", "read-only text"),
+        ("(var state 1)", "must be compile-time constants"),
+    ] {
+        scripts.write("library/aba/sample.aba", source);
+        let checked = run(&["check", "main.aba"]);
+        let evaluated = run(&["--eval", "(import aba/sample)"]);
+        for (output, diagnostics) in [(&checked, &checked.stderr), (&evaluated, &evaluated.stdout)]
+        {
+            let diagnostics = String::from_utf8_lossy(diagnostics);
+            assert_eq!(output.status.code(), Some(1), "{diagnostics}");
+            assert!(diagnostics.contains(reason), "{diagnostics}");
+        }
+    }
+}
+
+#[test]
 fn named_helpers_use_contracts_and_evaluate_arguments_in_order() {
     let scripts = Scripts::new();
     scripts.runs(

@@ -13,7 +13,7 @@
 @public
 (contract new<T:Comp> [] Heap<T>
   "An empty heap: (def h:Heap<i64> (new)).")
-(defn new [] (Heap :items []))
+(defn new [] (Heap :items ![]))
 
 @public
 (contract size<T> [Heap<T>] usize
@@ -36,7 +36,7 @@
 (contract add!<T:Comp> [mut Heap<T> own T] nil
   "Add an item.")
 (defn add! [h item]
-  (var items (replace! h :items []))
+  (var items (replace! h :items ![]))
   (push! items item)
   # the new item rises past every bigger one above it
   (var at (- (len items) 1))
@@ -49,7 +49,7 @@
 (contract pop-min!<T:Comp> [mut Heap<T>] Option<T>
   "Take the smallest item, if there is one.")
 (defn pop-min! [h]
-  (var items (replace! h :items []))
+  (var items (replace! h :items ![]))
   (def n (len items))
   (when (> n 1) (swap! items 0 (- n 1)))
   (def smallest (pop! items))

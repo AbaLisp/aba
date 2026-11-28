@@ -2249,7 +2249,7 @@ impl Checker {
                     place = Place::Local(slot);
                     ty = *inner;
                 }
-                if self.v1_at(span) && ty == Type::Str && name == "push!" {
+                if self.v1_scripts && ty == Type::Str && name == "push!" {
                     return Err(Diagnostic::error(
                         Code::BadForm,
                         "cannot append to read-only text",

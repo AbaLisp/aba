@@ -68,7 +68,7 @@ fn aba_dyn_takes_apart_a_value_of_any_shape() {
         ),
         (
             format!("(value/field {value} \"height\")"),
-            "None:Option<Ref<aba/value/Value>>",
+            "None:Option<Ref<^value aba/value/Value>>",
         ),
         (
             "(value/as-str (value/Value/Int 1))".to_string(),

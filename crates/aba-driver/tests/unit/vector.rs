@@ -28,7 +28,7 @@ fn aba_vector_maps_filters_folds_and_searches() {
         ("(vector/fold [1 2 3] 0 (fn [t x] (+ t x)))", "6:i64"),
         (
             "(vector/find [1 5 9] (fn [x] (> x 3)))",
-            "(Some 5):Option<i64>",
+            "(Some 5):Option<Ref<^items i64>>",
         ),
         ("(vector/any? [1 2] (fn [x] (> x 1)))", "true:bool"),
         ("(vector/all? [1 2] (fn [x] (> x 1)))", "false:bool"),

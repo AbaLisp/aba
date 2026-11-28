@@ -59,7 +59,7 @@
 (defn as-list [d] (match d (Value/List items) (Some items) _ None))
 
 @public
-(contract field [Value str] Option<Ref<Value>>
+(contract field [^value Value str] Option<Ref<^value Value>>
   "The value named name, lent, if it holds fields with that name.")
 (defn field [d name]
   (match d

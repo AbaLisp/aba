@@ -75,12 +75,6 @@ impl ModuleLoading {
         !self.loading.is_empty()
     }
 
-    pub(super) fn in_local_import(&self) -> bool {
-        self.loading
-            .last()
-            .is_some_and(|(_, name)| !name.starts_with("aba/"))
-    }
-
     pub(super) fn in_contract_file(&self) -> bool {
         matches!(self.role, SourceRole::ContractFile(_))
     }
@@ -389,7 +383,7 @@ impl Compiler {
         let mut promised = if let Some(contracts) = contracts {
             let role = SourceRole::ContractFile(Vec::new());
             let loaded =
-                self.check_module_source(path, &contracts.text, &contracts.path, role, events)?;
+                self.check_module_source(&contracts.text, &contracts.path, role, events)?;
             let SourceRole::ContractFile(promised) = loaded else {
                 unreachable!("contract file role is restored after nested imports");
             };
@@ -397,7 +391,7 @@ impl Compiler {
         } else {
             Vec::new()
         };
-        self.check_module_source(path, text, file, body_role, events)?;
+        self.check_module_source(text, file, body_role, events)?;
         promised.retain(|key| !self.checker.has_function_definition(key));
         if promised.is_empty() {
             return Ok(());
@@ -421,16 +415,12 @@ impl Compiler {
 
     fn check_module_source(
         &mut self,
-        path: &str,
         text: &str,
         file: &Path,
         role: SourceRole,
         events: &mut dyn FnMut(Event),
     ) -> Result<SourceRole, Stop> {
         let id = self.sources.add_named(text, &file.display().to_string());
-        if path.starts_with("aba/") {
-            self.checker.legacy_library_sources.insert(id);
-        }
         let outer = std::mem::replace(&mut self.modules.role, role);
         let result = self.run_module(text, id, events);
         let current = std::mem::replace(&mut self.modules.role, outer);
