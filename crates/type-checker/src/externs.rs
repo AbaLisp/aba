@@ -156,14 +156,12 @@ impl Checker {
     pub(super) fn c_field(&self, text: &TypeText, span: Span) -> Result<(CType, Type), Diagnostic> {
         match text {
             TypeText::Name(name, args) if args.is_empty() => match CType::named(name) {
-                Some((CType::Str | CType::Bytes | CType::Void, _)) => {
-                    Err(not_in_c_struct(span, name))
-                }
+                Some((CType::Str | CType::Void, _)) => Err(not_in_c_struct(span, name)),
                 Some(found) => Ok(found),
                 None => {
                     let (c, ty) = self.c_type(text, span)?;
                     match c {
-                        CType::Str | CType::Bytes | CType::Void => Err(not_in_c_struct(span, name)),
+                        CType::Str | CType::Void => Err(not_in_c_struct(span, name)),
                         _ => Ok((c, ty)),
                     }
                 }
@@ -299,7 +297,7 @@ impl Checker {
                 "a native that finishes later gives a Chan<T> instead",
             ));
         }
-        if link.callback_context.is_some() && !link.header_library {
+        if link.callback_context.is_some() && link.abi != "C" {
             return Err(bad(
                 link.span,
                 "callback contexts require a C header",
@@ -307,7 +305,7 @@ impl Checker {
             ));
         }
         match link.abi.as_str() {
-            "C" => self.check_c(name, params, ret, link, span),
+            "C" => self.check_c(params, ret, link, span),
             "Rust" => self.check_rust(params, ret, link, span),
             other => Err(bad(
                 link.span,
@@ -319,28 +317,23 @@ impl Checker {
 
     fn check_c(
         &self,
-        name: &str,
         params: &[ParamText],
         ret: &TypeText,
         link: &ExternExpr,
         span: Span,
     ) -> Result<(FnType, Link), Diagnostic> {
-        let help = "write @(extern \"C\"), @(extern \"C\" \"libm\") or @(extern \"C\" \"libm\" \"symbol\")";
-        let (library, symbol) = match link.args.as_slice() {
-            [] => (None, None),
-            [library] => (Some(library.clone()), None),
-            [library, symbol] => (Some(library.clone()), Some(symbol.clone())),
-            _ => return Err(bad(link.span, "too much text in extern", help)),
+        let [library, symbol] = link.args.as_slice() else {
+            return Err(bad(
+                link.span,
+                "a C import needs a library and symbol",
+                "declare the library with depends-on",
+            ));
         };
-        let library = library.filter(|l| !l.is_empty());
-        // `str-len` in Aba is `str_len` in C; a module's path is not part of it
-        let symbol =
-            symbol.unwrap_or_else(|| name.rsplit('/').next().unwrap_or(name).replace('-', "_"));
         let mut c_params = Vec::with_capacity(params.len());
         let mut aba_params = Vec::with_capacity(params.len());
         for (index, param) in params.iter().enumerate() {
             let (c, ty) = match &param.ty {
-                TypeText::Function(callback_params, callback_ret, ..) if link.header_library => {
+                TypeText::Function(callback_params, callback_ret, ..) => {
                     let context = link
                         .callback_context
                         .filter(|context| context.callback == index);
@@ -363,8 +356,7 @@ impl Checker {
                 }
                 _ => self.c_type(&param.ty, param.span)?,
             };
-            let passes_pointer = param.mode == Mode::Mut;
-            if c == CType::Void || (passes_pointer && c == CType::Str) {
+            if c == CType::Void {
                 return Err(not_for_c(param.span, &written(&param.ty)));
             }
             c_params.push(c);
@@ -375,13 +367,6 @@ impl Checker {
             });
         }
         let (c_ret, aba_ret) = self.c_type(ret, span)?;
-        if c_ret == CType::Bytes {
-            return Err(bad(
-                span,
-                "C cannot give back Bytes",
-                "C gives no length: pass a mut Bytes of the size you need, and let C fill it",
-            ));
-        }
         let function = FnType {
             params: aba_params,
             ret: aba_ret,
@@ -391,10 +376,9 @@ impl Checker {
             once: false,
         };
         let link = Link::C {
-            library,
-            header_library: link.header_library,
+            library: library.clone(),
             native_shim: link.native_shim.clone(),
-            symbol,
+            symbol: symbol.clone(),
             params: c_params,
             ret: c_ret,
             blocking: link.blocking,

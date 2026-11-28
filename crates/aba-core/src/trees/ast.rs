@@ -133,11 +133,11 @@ pub struct ContractExpr {
     pub sources: Vec<String>,
     /// The type parameters: `T` in `first<T>`, with their bounds.
     pub params: Vec<ParamDecl>,
-    /// `@(extern "C" "libm")`: what the contract binds its name to.
+    /// The foreign declaration this contract binds to.
     pub link: Option<Box<ExternExpr>>,
 }
 
-/// `(extern ABI TEXT ...)` as written: `(extern "C" "libm" "frexp")`.
+/// An extern annotation and the metadata resolved from its dependency.
 #[derive(Debug, Clone)]
 pub struct ExternExpr {
     pub abi: String,
@@ -150,7 +150,6 @@ pub struct ExternExpr {
     pub size: Option<(u64, Span)>,
     /// Alignment and field offsets from the C header, in bytes.
     pub c_layout: Option<(usize, Vec<usize>)>,
-    pub header_library: bool,
     pub callback_context: Option<CCallbackContext>,
     pub c_bit_fields: Vec<Option<CBitField>>,
     pub native_shim: Option<String>,

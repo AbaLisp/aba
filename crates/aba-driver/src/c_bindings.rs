@@ -484,7 +484,6 @@ impl CBinding {
                 }
                 contract.kind = ContractKind::Function(params, result);
                 link.args[0] = self.header.library.to_string_lossy().into_owned();
-                link.header_library = true;
                 link.named_dependency = false;
             }
             _ => {

@@ -195,7 +195,7 @@ fn a_contract_file_holds_only_contracts() {
 }
 
 #[test]
-fn imported_aliases_keep_their_c_type() {
+fn imported_aliases_keep_their_underlying_type() {
     let dir = folder(
         "type-alias",
         &[
@@ -206,7 +206,7 @@ fn imported_aliases_keep_their_c_type() {
             ("numbers.aba", ""),
             (
                 "main.aba",
-                "(import numbers)\n@(extern \"C\")\n(contract abs [numbers/CInt] numbers/CInt \"Absolute value.\")\n(println (show (abs -4)))",
+                "(import numbers)\n(contract abs [numbers/CInt] numbers/CInt \"Absolute value.\")\n(use aba/def)\n(defn abs [n] (- 0 n))\n(println (show (abs -4)))",
             ),
         ],
     );

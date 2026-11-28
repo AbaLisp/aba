@@ -196,6 +196,20 @@ pub fn apply_annotations(mut lowered: Expr, names: &[Form]) -> Result<Expr, Diag
                         .with_annotation(Some(entry.span));
                     error.at(at)
                 })?;
+                if link.abi == "C" {
+                    match contract.kind {
+                        ContractKind::Struct(_) => {}
+                        ContractKind::CHeaderType | ContractKind::CHeaderFunction
+                            if link.named_dependency => {}
+                        _ => {
+                            return Err(bad_form(
+                                entry.span,
+                                "a C import needs a named dependency and a header contract",
+                                "use @(extern \"C\" dependency \"symbol\") on a (c-function) or (c-type) contract",
+                            ));
+                        }
+                    }
+                }
                 contract.link = Some(Box::new(link));
             }
             (FormKind::List(items), "export") => {
@@ -415,7 +429,8 @@ fn derive(items: &[Form], lowered: &mut Expr, span: Span) -> Result<(), Diagnost
 }
 
 fn extern_expr(items: &[Form], span: Span) -> Result<ExternExpr, Diagnostic> {
-    let help = "write @(extern \"C\" \"libm\") or @(extern \"Rust\" \"rt\" \"rt::println\")";
+    let help =
+        "write @(extern \"C\" dependency \"symbol\") or @(extern \"Rust\" \"rt\" \"rt::println\")";
     let mut blocking = false;
     let mut callback_context = None;
     let Some((head, rest)) = items.split_first() else {
@@ -495,7 +510,6 @@ fn extern_expr(items: &[Form], span: Span) -> Result<ExternExpr, Diagnostic> {
         blocking,
         size,
         c_layout: None,
-        header_library: false,
         callback_context,
         c_bit_fields: Vec::new(),
         native_shim: None,

@@ -6,7 +6,7 @@ use aba_core::errors::codes::Code;
 use aba_core::errors::diagnostic::Kind;
 use aba_driver::session::Outcome;
 
-use crate::support::{core_only, failure};
+use crate::support::{c_fixture_dependency, core_only, failure};
 
 /// What C's `open` sets errno to for a path that does not exist, on Linux
 /// and macOS alike.
@@ -25,21 +25,18 @@ fn errno_is_zero_before_any_c_call() {
 }
 
 #[test]
-fn errno_is_what_a_failing_c_call_left() {
-    let source = "@(extern \"C\" \"\" \"open\")
-(contract c-open [str i32] i32 \"Open a file.\")
-(c-open \"/no/such/file\" 0)
-(errno)";
-    assert_eq!(last(source), NO_SUCH_FILE);
-}
-
-#[test]
-fn a_blocking_call_brings_its_errno_back_from_its_thread() {
-    let source = "@(extern \"C\" \"\" \"open\" :blocking)
-(contract c-open [str i32] i32 \"Open a file.\")
-(c-open \"/no/such/file\" 0)
-(errno)";
-    assert_eq!(last(source), NO_SUCH_FILE);
+fn errno_is_captured_from_direct_and_blocking_calls() {
+    let dependency = c_fixture_dependency();
+    for option in ["", " :blocking"] {
+        let source = format!(
+            r#"{dependency}
+@[unsafe (extern "C" native "open_read_only"{option})]
+(contract c-open (c-function))
+(unsafe (c-open "/no/such/file"))
+(errno)"#
+        );
+        assert_eq!(last(&source), NO_SUCH_FILE);
+    }
 }
 
 #[test]

@@ -57,8 +57,8 @@ fn missing_or_unknown_arguments_print_usage_and_exit_two() {
 
 #[test]
 fn duplicate_extern_annotations_are_rejected() {
-    let source = r#"@[(extern "C" "libm" "cos") (extern "C" "libm" "sin")]
-(contract trig [f64] f64 "A trigonometric function.")"#;
+    let source = r#"@[(extern "Rust" "rt" "rt::println") (extern "Rust" "rt" "rt::eprintln")]
+(contract print-line [str] nil)"#;
     let output = aba(&["--eval", source]);
     let errors = stdout(&output);
     assert_eq!(output.status.code(), Some(1), "{errors}");
@@ -338,20 +338,6 @@ fn a_prompt_with_no_newline_reaches_a_pipe_before_read_line_waits() {
     assert_eq!(String::from_utf8_lossy(&shown), PROMPT);
     child.stdin.take().unwrap().write_all(b"bob\n").unwrap();
     assert_eq!(child.wait().unwrap().code(), Some(0));
-}
-
-#[test]
-fn output_to_a_pipe_keeps_its_order_around_a_c_function_that_writes() {
-    let source = r#"(use aba/io)
-(use aba/flow)
-@(extern "C")
-(contract write [i32 Bytes usize] i64 "Write bytes to a file descriptor.")
-(println "first")
-(write 1 (unwrap (Bytes "second\n")) 7)
-(println "third")"#;
-    let output = run_with_input("c-order", source, "");
-    assert_eq!(stdout(&output), "first\nsecond\nthird\n");
-    assert_eq!(output.status.code(), Some(0));
 }
 
 #[test]

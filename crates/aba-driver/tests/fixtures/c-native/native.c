@@ -4,7 +4,9 @@
  *   :blocking call that is still running when a program ends;
  * - a native module (ABI v1): later-spin finishes a Later from a thread of
  *   its own, and later-garbage finishes one with bytes Aba cannot read. */
+#include <fcntl.h>
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -25,9 +27,35 @@ int pause_us(unsigned int microseconds)
     return usleep(microseconds);
 }
 
+_Bool meet_workers(void)
+{
+    static atomic_int arrived;
+    atomic_fetch_add(&arrived, 1);
+    for (int attempt = 0; attempt < 2000; attempt++) {
+        if (atomic_load(&arrived) >= 3) return 1;
+        usleep(1000);
+    }
+    return 0;
+}
+
 unsigned long long text_length(const char *text)
 {
     return strlen(text);
+}
+
+int open_read_only(const char *path)
+{
+    return open(path, O_RDONLY);
+}
+
+int write_text(const char *text)
+{
+    return write(STDOUT_FILENO, text, strlen(text)) >= 0;
+}
+
+int absolute(int value)
+{
+    return abs(value);
 }
 
 typedef struct { uint8_t *ptr; size_t len; size_t cap; } Bytes;

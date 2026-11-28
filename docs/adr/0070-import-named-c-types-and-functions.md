@@ -1,6 +1,6 @@
 # Import named C types and functions
 
-V1 keeps legacy C interop for existing scripts while the replacement is designed. The replacement must let an Aba script name types and call functions from an existing C library without requiring the script author to write a C or Rust adapter or duplicate the library's struct definitions. This keeps the import experience close to Aba's Rust interop and leaves library-specific binding work reusable across scripts.
+A C import must let an Aba script name types and call functions from an existing C library without requiring the script author to write a C or Rust adapter or duplicate the library's struct definitions. This keeps the import experience close to Aba's Rust interop and leaves library-specific binding work reusable across scripts.
 
 A binding file declares each C dependency once with `depends-on`, naming the library and its public headers. Each extern contract must reference that dependency and name the C declaration it binds.
 
@@ -19,7 +19,7 @@ signature uses that type.
 @(extern "C" raylib "Vector2")
 (contract Vector2 (c-type))
 
-@(extern "C" raylib "CheckCollisionCircles")
+@[unsafe (extern "C" raylib "CheckCollisionCircles")]
 (contract circles-overlap? (c-function))
 ```
 

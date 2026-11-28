@@ -1,32 +1,11 @@
 //! C structs: a struct marked `(extern "C")` is laid out as C lays it out,
-//! so a C function can take one by value, fill one through `mut`, or give
-//! one back. Its fields hold plain C data only, so C never sees Aba's
-//! memory.
+//! and its fields hold plain C data only.
 
 use aba_core::errors::codes::Code;
 use aba_core::errors::diagnostic::Kind;
 use aba_driver::session::Outcome;
 
 use crate::support::{failure, run};
-
-/// libc's `div_t`: two ints, given back by value from `div`.
-const DIV: &str = r#"@(extern "C" :size 8)
-(contract DivT (struct [quot:i32 rem:i32]) "C's div_t.")
-@(extern "C" "" "div")
-(contract c-div [i32 i32] DivT "Divides, giving both parts.")
-"#;
-
-/// `struct in_addr`, passed by value to `inet_ntoa`.
-const IN_ADDR: &str = r#"@(extern "C" :size 4)
-(contract InAddr (struct [addr:u32]) "C's struct in_addr.")
-@(extern "C" "" "inet_ntoa")
-(contract ntoa [InAddr] str "An address as text.")
-"#;
-
-/// `struct timespec`, filled by `clock_gettime`.
-const TIMESPEC: &str = r#"@(extern "C" :size 16)
-(contract Timespec (struct [sec:i64 nsec:i64]) "C's struct timespec.")
-"#;
 
 /// A struct holding another and an array: C pads each field to its
 /// alignment, then the whole to the largest.
@@ -48,54 +27,6 @@ fn assert_values(cases: &[(String, &str)]) {
     for (source, expected) in cases {
         assert_eq!(last(source), *expected, "{source}");
     }
-}
-
-#[test]
-fn a_c_function_gives_a_struct_back_by_value() {
-    assert_values(&[
-        (format!("{DIV}(get (c-div 17 5) :quot)"), "3:i32"),
-        (format!("{DIV}(get (c-div 17 5) :rem)"), "2:i32"),
-        (format!("{DIV}(c-div -7 2)"), "(DivT :quot -3 :rem -1):DivT"),
-    ]);
-}
-
-#[test]
-fn a_c_function_takes_a_struct_by_value() {
-    // 1.2.3.4, its bytes in order, read as a little-endian u32
-    assert_values(&[(
-        format!("{IN_ADDR}(ntoa (InAddr :addr 67305985))"),
-        r#""1.2.3.4":str"#,
-    )]);
-}
-
-#[test]
-fn a_c_function_fills_a_mut_struct() {
-    let source = format!(
-        r#"{TIMESPEC}@(extern "C" "" "clock_gettime")
-(contract clock-gettime! [i32 mut Timespec] i32 "The time on a clock.")
-(var now (Timespec :sec 0 :nsec 0))
-(def gave (clock-gettime! 0 now))
-[(== gave 0) (< 1000000000 (get now :sec)) (< (get now :nsec) 1000000000)]"#
-    );
-    assert_values(&[(source, "[true true true]:Vector<bool>")]);
-}
-
-#[test]
-fn a_blocking_call_takes_and_gives_structs_too() {
-    let fill = format!(
-        r#"{TIMESPEC}@(extern "C" "" "clock_gettime" :blocking)
-(contract clock-gettime! [i32 mut Timespec] i32 "The time on a clock.")
-(var now (Timespec :sec 0 :nsec 0))
-(clock-gettime! 0 now)
-(< 1000000000 (get now :sec))"#
-    );
-    let give = r#"@(extern "C" :size 8)
-(contract DivT (struct [quot:i32 rem:i32]) "C's div_t.")
-@(extern "C" "" "div" :blocking)
-(contract c-div [i32 i32] DivT "Divides.")
-(c-div 17 5)"#
-        .to_string();
-    assert_values(&[(fill, "true:bool"), (give, "(DivT :quot 3 :rem 2):DivT")]);
 }
 
 #[test]
@@ -155,7 +86,7 @@ fn a_number_too_big_for_its_c_field_is_refused() {
 }
 
 #[test]
-fn only_plain_c_data_goes_in_a_c_struct_and_only_c_structs_cross() {
+fn only_plain_c_data_goes_in_a_c_struct() {
     for (source, code) in [
         // Aba's memory never reaches C
         (
@@ -175,12 +106,6 @@ fn only_plain_c_data_goes_in_a_c_struct_and_only_c_structs_cross() {
 (contract Holds (struct [p:Point]) "No.")"#,
             Code::UnknownType,
         ),
-        (
-            r#"(contract Point (struct [x:f64 y:f64]) "Aba's.")
-@(extern "C" "" "abs")
-(contract f [Point] i32 "No.")"#,
-            Code::UnknownType,
-        ),
         // the size check
         (
             r#"@(extern "C" :size 12)
@@ -196,11 +121,6 @@ fn only_plain_c_data_goes_in_a_c_struct_and_only_c_structs_cross() {
         (
             r#"@(extern "C" :blocking)
 (contract P (struct [a:i32]) "No.")"#,
-            Code::BadForm,
-        ),
-        (
-            r#"@(extern "C" "" "abs" :size 4)
-(contract f [i32] i32 "No.")"#,
             Code::BadForm,
         ),
         // plain data: wrap it in an Aba struct to own what it holds

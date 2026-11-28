@@ -25,7 +25,6 @@ mod dynamic;
 mod errno;
 mod errors;
 mod externs;
-mod ffi_module;
 mod generic_traits;
 mod generics;
 mod hash;
@@ -55,3 +54,6 @@ mod top_level;
 mod traits;
 mod v1;
 mod vector;
+
+#[path = "../common/native_fixture.rs"]
+mod native_fixture;

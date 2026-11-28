@@ -140,26 +140,6 @@ fn structs_flow_through_matches_channels_closures_and_drops() {
     );
 }
 
-#[cfg(target_os = "linux")]
-#[test]
-fn c_structs_in_locals_cross_to_c_and_back() {
-    let source = r#"@(extern "C" :size 16)
-(contract Timespec (struct [sec:i64 nsec:i64]) "C's struct timespec.")
-@(extern "C" "" "clock_gettime")
-(contract clock-gettime! [i32 mut Timespec] i32 "Now.")
-(contract now [] bool "Reads the clock into a struct local.")
-(defn now [] (var t (Timespec :sec 0 :nsec 0)) (clock-gettime! 0 t) (< 0 (get t :sec)))
-(println (show (now)))
-@(extern "C" :size 8)
-(contract DivT (struct [quot:i32 rem:i32]) "C's div_t.")
-@(extern "C" "" "div")
-(contract c-div [i32 i32] DivT "Divides.")
-(contract d [] str "A C struct result in a local.")
-(defn d [] (def r (c-div 17 5)) (show [(get r :quot) (get r :rem)]))
-(println (d))"#;
-    assert_eq!(printed(source), [r#"true"#, r#"[3 2]"#]);
-}
-
 #[test]
 fn structs_through_traits_generics_dreads_and_top_level_names() {
     let source = r#"@(derive Equal Copy) (contract Point (struct [x:i64 y:i64]) "A point.")
@@ -1087,50 +1067,6 @@ fn show_repr_and_hash_through_impls_read_structs_where_they_are_as_before() {
             r#"[true false]"#,
             r#"(Ok [-1 1])"#,
             r#"[-1 3]"#
-        ]
-    );
-}
-
-#[test]
-fn c_calls_take_and_give_structs_as_their_values_as_before() {
-    let source = r#"@(extern "C" :size 16)
-(contract Timespec (struct [sec:i64 nsec:i64]) "C's struct timespec.")
-@(extern "C" "" "clock_gettime")
-(contract clock-gettime! [i32 mut Timespec] i32 "Now.")
-@(extern "C" :size 8)
-(contract DivT (struct [quot:i32 rem:i32]) "C's div_t.")
-@(extern "C" "" "div")
-(contract c-div [i32 i32] DivT "Divides.")
-@(extern "C" :blocking "" "div")
-(contract slow-div [i32 i32] DivT "Divides on a thread.")
-@(extern "C" :size 16)
-(contract Outer (struct [d:DivT t:i64]) "Nested.")
-(var gt (Timespec :sec 0 :nsec 0))
-(clock-gettime! 0 gt)
-(println (show (< 0 (get gt :sec))))
-(println (show (c-div 17 5)))
-(println (show (slow-div 23 4)))
-(def r (c-div 9 2))
-(println (show [(get r :quot) (get r :rem)]))
-(def o (Outer :d (DivT :quot 1 :rem 2) :t 3))
-(def ob (unwrap (Bytes o)))
-(println (show (len ob)))
-(println (show (Outer ob)))
-(println (show (Outer (unwrap (Bytes (DivT :quot 5 :rem 6))))))
-(contract inside [] str "In a function.")
-(defn inside [] (var t (Timespec :sec 0 :nsec 0)) (clock-gettime! 0 t) (def q (slow-div 7 2)) (show [(< 0 (get t :sec)) (== 1 (get q :rem))]))
-(println (inside))"#;
-    assert_eq!(
-        printed(source),
-        [
-            r#"true"#,
-            r#"(DivT :quot 3 :rem 2)"#,
-            r#"(DivT :quot 5 :rem 3)"#,
-            r#"[4 1]"#,
-            r#"16"#,
-            r#"(Ok (Outer :d (DivT :quot 1 :rem 2) :t 3))"#,
-            r#"(Err "8 bytes, not the 16 a Outer takes")"#,
-            r#"[true true]"#
         ]
     );
 }

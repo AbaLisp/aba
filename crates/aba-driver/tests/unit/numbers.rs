@@ -141,11 +141,15 @@ fn a_number_with_no_type_is_what_a_later_use_in_its_block_says() {
 }
 
 #[test]
-fn a_crossing_to_c_takes_the_width_the_contract_says() {
-    let source = "@(extern \"C\" \"\" \"abs\")
-(contract c-abs [i32] i32 \"The size of a number.\")
-(c-abs -5)";
-    assert_eq!(last(source), "5:i32");
-    let found = failure(&format!("{source}\n(c-abs 9999999999)"));
+fn a_c_call_uses_the_width_declared_in_the_header() {
+    let dependency = crate::support::c_fixture_dependency();
+    let source = format!(
+        r#"{dependency}
+@[unsafe (extern "C" native "absolute")]
+(contract c-abs (c-function))
+(unsafe (c-abs -5))"#
+    );
+    assert_eq!(last(&source), "5:i32");
+    let found = failure(&format!("{source}\n(unsafe (c-abs 9999999999))"));
     assert_eq!(found.kind, Kind::Error(Code::LiteralOutOfRange));
 }

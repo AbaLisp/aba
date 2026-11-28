@@ -119,37 +119,3 @@ fn bytes_compare_and_hash_by_their_contents() {
         "true:bool"
     );
 }
-
-const MEMSET: &str = "@(extern \"C\" \"\" \"memset\")
-(contract fill! [mut Bytes i32 usize] Ptr \"Set every byte.\")\n";
-
-#[test]
-fn a_mut_bytes_is_changed_in_place_by_c() {
-    let source = format!("{MEMSET}(var b (Bytes 4))\n(fill! b 7 4)\nb");
-    assert_eq!(last(&source), "(Bytes [7 7 7 7]):Bytes");
-}
-
-#[test]
-fn c_reads_a_copy_of_bytes_passed_to_read() {
-    // memset through a read parameter changes only the copy C was given
-    let source = "@(extern \"C\" \"\" \"memset\")
-(contract peek [Bytes i32 usize] Ptr \"Writes, though it should not.\")
-(var b (unwrap (Bytes \"ab\")))
-(peek b 0 2)
-b";
-    assert_eq!(last(source), "(Bytes [97 98]):Bytes");
-}
-
-#[test]
-fn bytes_cannot_come_back_from_c() {
-    let found = failure("@(extern \"C\")\n(contract give [] Bytes \"F.\")");
-    assert!(found.headline.contains("Bytes"), "{}", found.headline);
-}
-
-#[test]
-fn an_empty_bytes_reaches_c_as_null() {
-    // memset gives back the pointer it was given
-    let source = format!("{MEMSET}(var b (Bytes 0))\n(null? (fill! b 0 0))");
-    let result = run(&source);
-    assert!(result.text.ends_with("true:bool"), "{}", result.text);
-}

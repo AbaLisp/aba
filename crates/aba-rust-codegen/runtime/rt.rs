@@ -1820,27 +1820,6 @@ mod rt {
             .unwrap_or_else(|_| stop("a str passed to C cannot hold a NUL char", "", ""))
     }
 
-    /// A copy of bytes C reads, so that C cannot change them.
-    pub fn c_bytes_copy(bytes: &Bytes) -> Vec<u8> {
-        bytes.0.clone()
-    }
-
-    /// Where the first of `bytes` is: null for none, as C takes them.
-    pub fn c_bytes_ptr(bytes: &[u8]) -> *const u8 {
-        match bytes.is_empty() {
-            true => std::ptr::null(),
-            false => bytes.as_ptr(),
-        }
-    }
-
-    /// Where the first of `bytes` is, for C to change them in place.
-    pub fn c_bytes_mut(bytes: &mut Bytes) -> *mut u8 {
-        match bytes.0.is_empty() {
-            true => std::ptr::null_mut(),
-            false => bytes.0.as_mut_ptr(),
-        }
-    }
-
     std::thread_local! {
         /// C's `errno` as the last C call on this thread left it.
         static ERRNO: std::cell::Cell<i32> = const { std::cell::Cell::new(0) };

@@ -36,7 +36,6 @@ pub fn c_type_text(c: &CType) -> String {
         CType::F64 => "f64".to_string(),
         CType::Str => "*const std::ffi::c_char".to_string(),
         CType::Ptr => "*mut std::ffi::c_void".to_string(),
-        CType::Bytes => "*mut u8".to_string(),
         CType::Void => "()".to_string(),
         CType::Callback { params, ret, .. } => format!(
             "unsafe extern \"C\" fn({}) -> {}",
@@ -64,7 +63,7 @@ pub(crate) fn to_c(c: &CType, value: &str) -> String {
             "{{ let items = &{value}; std::array::from_fn::<_, {length}, _>(|index| {}) }}",
             to_c(item, "items[index]")
         ),
-        // Numbers cross as they are, and text and bytes as pointers made
+        // Numbers cross as they are, and text as a pointer made
         // where a call is.
         _ => value.to_string(),
     }
@@ -85,23 +84,11 @@ pub(crate) fn from_c(c: &CType, value: &str) -> String {
     }
 }
 
-/// The name a library is linked by: `libm` is `m`. `None` for the C
-/// library every Rust program is linked with already.
-fn linked_name(library: Option<&str>) -> Option<String> {
-    let library = library.filter(|name| !name.is_empty() && *name != "libc")?;
-    let file = library.rsplit('/').next().unwrap_or(library);
-    let bare = file.strip_prefix("lib").unwrap_or(file);
-    let bare = bare.split(".so").next().unwrap_or(bare);
-    let bare = bare.split(".dylib").next().unwrap_or(bare);
-    Some(bare.to_string())
-}
-
 /// A C function a contract binds, as Rust: its declaration and `rust_name`,
 /// a function Aba calls with its own values and the place of the call.
 pub fn c_function_text(rust_name: &str, link: &Link, function: &FnType) -> String {
     let Link::C {
         library,
-        header_library,
         native_shim,
         symbol,
         params,
@@ -119,7 +106,6 @@ pub fn c_function_text(rust_name: &str, link: &Link, function: &FnType) -> Strin
     let mut parameters: Vec<String> = Vec::with_capacity(params.len() + 1);
     let mut before: Vec<String> = Vec::new();
     let mut given: Vec<String> = Vec::with_capacity(params.len());
-    let mut after: Vec<String> = Vec::new();
     let mut callbacks = Vec::new();
     let mut context_argument = None;
     for (index, (c, parameter)) in params.iter().zip(&function.params).enumerate() {
@@ -127,29 +113,19 @@ pub fn c_function_text(rust_name: &str, link: &Link, function: &FnType) -> Strin
         let written = printer::parameter_text(parameter, Unnamed::Elided);
         parameters.push(format!("{name}: {written}"));
         let crossing = format!("c{index}");
-        let changes = parameter.mode == Mode::Mut;
-        let c_text = c_type_text(c);
-        let c_parameter = match (c, changes) {
-            (CType::Bytes, true) => "*mut u8".to_string(),
-            (CType::Bytes, false) => "*const u8".to_string(),
-            (_, true) => format!("*mut {c_text}"),
-            _ => c_text.clone(),
-        };
+        let c_parameter = c_type_text(c);
         let is_lent =
             parameter.mode == Mode::Read && !shape::is_plain_copy(&shape::normal(&parameter.ty));
         let value = match is_lent {
             true => format!("(*{name})"),
             false => name.clone(),
         };
-        match (c, changes) {
-            (
-                CType::Callback {
-                    params,
-                    ret,
-                    context,
-                },
-                _,
-            ) => {
+        match c {
+            CType::Callback {
+                params,
+                ret,
+                context,
+            } => {
                 let Type::Function(callback) = &parameter.ty else {
                     unreachable!("callback ABI parameters have Aba function types");
                 };
@@ -161,38 +137,23 @@ pub fn c_function_text(rust_name: &str, link: &Link, function: &FnType) -> Strin
                     context_argument = Some((context.argument, format!("state_pointer_{index}")));
                 }
             }
-            (CType::Str, _) => {
+            CType::Str => {
                 before.push(format!("let {crossing}_text = rt::c_string(&{name});"));
                 before.push(format!("let {crossing} = {crossing}_text.as_ptr();"));
             }
-            (CType::Bytes, true) => {
-                before.push(format!("let {crossing} = rt::c_bytes_mut({name});"));
-            }
-            (CType::Bytes, false) => {
-                before.push(format!("let {crossing}_copy = rt::c_bytes_copy(&{name});"));
-                before.push(format!(
-                    "let {crossing} = rt::c_bytes_ptr(&{crossing}_copy);"
-                ));
-            }
-            (_, true) => {
-                let held = format!("{crossing}_held");
-                before.push(format!(
-                    "let mut {held}: {c_text} = {};",
-                    to_c(c, &format!("(*{name})"))
-                ));
-                before.push(format!("let {crossing} = &mut {held} as *mut {c_text};"));
-                after.push(format!("*{name} = {};", from_c(c, &held)));
-            }
             _ => {
-                before.push(format!("let {crossing}: {c_text} = {};", to_c(c, &value)));
+                before.push(format!(
+                    "let {crossing}: {c_parameter} = {};",
+                    to_c(c, &value)
+                ));
             }
         }
         given.push(crossing);
-        c_parameters.push(format!("p{index}: {c_parameter}"));
+        c_parameters.push(c_parameter);
     }
     if let Some((index, pointer)) = context_argument {
         given.insert(index, pointer);
-        c_parameters.insert(index, format!("context: {}", c_type_text(&CType::Ptr)));
+        c_parameters.insert(index, c_type_text(&CType::Ptr));
     }
     let c_result = match ret {
         CType::Void => String::new(),
@@ -200,17 +161,11 @@ pub fn c_function_text(rust_name: &str, link: &Link, function: &FnType) -> Strin
     };
     // A library named by its path is looked for in its folder, as the
     // program builds and as it runs.
-    let folder_line = match library.as_deref().and_then(|name| name.rsplit_once('/')) {
+    let folder_line = match library.rsplit_once('/') {
         Some((folder, _)) if !folder.is_empty() => format!("{LINK_FOLDER}{folder}\n"),
         _ => String::new(),
     };
-    let link_line = match (header_library, library.as_deref()) {
-        (true, Some(path)) => format!("{folder_line}{shim_link}{LINK_LIBRARY}{path}\n"),
-        _ => match linked_name(library.as_deref()) {
-            Some(name) => format!("{folder_line}#[link(name = {name:?})]\n"),
-            None => String::new(),
-        },
-    };
+    let link_line = format!("{folder_line}{shim_link}{LINK_LIBRARY}{library}\n");
     let result = match shape::normal(&function.ret) {
         Type::Nil => String::new(),
         other => format!(" -> {}", printer::type_text(&other, Unnamed::Result)),
@@ -231,23 +186,15 @@ pub fn c_function_text(rust_name: &str, link: &Link, function: &FnType) -> Strin
     // The C function is reached by its address, not declared as a Rust
     // function: std declares some C functions itself, as `open`, with types of
     // its own, and a second declaration of the symbol would clash.
-    let c_parameters: Vec<String> = c_parameters
-        .into_iter()
-        .map(|parameter| match parameter.split_once(": ") {
-            Some((_, written)) => written.to_string(),
-            None => parameter,
-        })
-        .collect();
     let function_type = format!(
         "unsafe extern \"C\" fn({}){c_result}",
         c_parameters.join(", ")
     );
     format!(
         "{link_line}unsafe extern \"C\" {{\n    #[link_name = {symbol:?}]\n    static {declared}: u8;\n}}\n\
-         fn {rust_name}({}){result} {{\n    let function: {function_type} = unsafe {{ std::mem::transmute(std::ptr::addr_of!({declared}) as *const ()) }};\n    {}\n    {called}\n    {}\n    {}\n}}\n",
+         fn {rust_name}({}){result} {{\n    let function: {function_type} = unsafe {{ std::mem::transmute(std::ptr::addr_of!({declared}) as *const ()) }};\n    {}\n    {called}\n    {}\n}}\n",
         parameters.join(", "),
         before.join("\n    "),
-        after.join("\n    "),
         from_c(ret, "result")
     )
 }

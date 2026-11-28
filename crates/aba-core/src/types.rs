@@ -93,8 +93,6 @@ pub enum CType {
     Char,
     Str,
     Ptr,
-    /// `Bytes`: a pointer to the first of a copy of them.
-    Bytes,
     Void,
     Callback {
         params: Vec<CType>,
@@ -129,13 +127,12 @@ impl CType {
             "char" => (CType::Char, Type::Char),
             "str" => (CType::Str, Type::Str),
             "Ptr" => (CType::Ptr, Type::Ptr),
-            "Bytes" => (CType::Bytes, Type::Bytes),
             "nil" => (CType::Void, Type::Nil),
             _ => return None,
         })
     }
 
-    /// How many bytes it takes in C. `Str`, `Ptr` and `Bytes` are pointers.
+    /// How many bytes it takes in C. `Str` and `Ptr` are pointers.
     pub fn size(&self) -> usize {
         match self {
             CType::I8 | CType::U8 | CType::Bool => 1,
@@ -144,9 +141,7 @@ impl CType {
             CType::I64 | CType::U64 | CType::F64 => 8,
             CType::I128 | CType::U128 => 16,
             CType::Isize | CType::Usize => size_of::<usize>(),
-            CType::Str | CType::Ptr | CType::Bytes | CType::Callback { .. } => {
-                size_of::<*const u8>()
-            }
+            CType::Str | CType::Ptr | CType::Callback { .. } => size_of::<*const u8>(),
             CType::Void => 0,
             CType::Struct(layout) => layout.size,
             CType::Array(item, n) => item.size() * n,
@@ -165,9 +160,7 @@ impl CType {
             CType::I128 | CType::U128 => align_of::<u128>(),
             CType::F64 => align_of::<f64>(),
             CType::Isize | CType::Usize => align_of::<usize>(),
-            CType::Str | CType::Ptr | CType::Bytes | CType::Callback { .. } => {
-                align_of::<*const u8>()
-            }
+            CType::Str | CType::Ptr | CType::Callback { .. } => align_of::<*const u8>(),
             CType::Void => 1,
             CType::Struct(layout) => layout.align,
             CType::Array(item, _) => item.align(),
@@ -243,11 +236,9 @@ impl CStruct {
 /// What an extern contract binds its name to.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Link {
-    /// A C function: its library (`None` for one `aba` has), symbol and C
-    /// types. A `mut` parameter passes a pointer.
+    /// A C function derived from a header, with its linked library and signature.
     C {
-        library: Option<String>,
-        header_library: bool,
+        library: String,
         native_shim: Option<String>,
         symbol: String,
         params: Vec<CType>,

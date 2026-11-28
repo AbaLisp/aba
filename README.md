@@ -95,12 +95,6 @@ Import the library and apply the annotation to a function contract. The
 annotation has the same effect as `@test` when running `aba test`.
 Define a convention in the contract file when declarations there need it.
 
-When upgrading an existing library, change bare `@export` to `@public`
-and mark any contracts that relied on implicit public visibility. Change
-string-based C export annotations to `@(export [c])`.
-Combine any stacked visibility and foreign-linkage annotations into one
-group, such as `@[public (extern "Rust" "rt" "rt::println")]`.
-
 ## Module search and runtime functions
 
 `aba` looks for modules first in the folders listed in `ABA_PATH`, then in
@@ -140,9 +134,25 @@ resolution. Direct execution of a built executable has no source
 lockfile to save.
 
 V1 targets host-native system scripts and safe Rust interop.
-C interop remains available for existing scripts. Use Rust interop for new
-scripts. Concurrency forms are prototype features. Run Aba scripts, including any Rust dependencies they build,
-with the same trust you would give shell scripts.
+Concurrency forms are prototype features. Run Aba scripts, including any Rust
+dependencies they build, with the same trust you would give shell scripts.
+
+## C imports
+
+Declare the C library and its public header with `depends-on`. Aba reads
+the signature from the header. Mark the raw function contract `unsafe`
+and enforce the C function's preconditions in a wrapper before exposing
+it as a safe Aba function.
+
+```lisp
+(depends-on example {:c-library "libexample.so" :header "example.h"})
+@[unsafe (extern "C" example "sum")]
+(contract raw-sum (c-function))
+```
+
+Use `:path` to point to the library installation when it is separate from
+the source file. Import named types in the signature with `(c-type)`. For
+the full import rules, see the [C import decision](docs/adr/0070-import-named-c-types-and-functions.md).
 
 ## Working on Aba
 

@@ -5,38 +5,15 @@
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::OnceLock;
 use std::time::{Duration, Instant};
+
+use crate::native_fixture::fixture;
 
 /// Long enough that a call is still running when the program ends.
 const LONG_SPIN: i64 = 4_000_000_000;
 
 /// How long a run may take before it counts as hung.
 const HANG: Duration = Duration::from_secs(20);
-
-/// The folder holding the built fixture, as both `libcfix.so` (a native
-/// module for `(import cfix)`) and the C library `busy` is bound from.
-fn fixture() -> &'static Path {
-    static BUILT: OnceLock<PathBuf> = OnceLock::new();
-    BUILT.get_or_init(|| {
-        let dir = std::env::temp_dir().join(format!("aba-native-c-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).expect("a scratch folder");
-        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/c-native/native.c");
-        std::fs::write(
-            dir.join("native.h"),
-            include_str!("../fixtures/c-native/native.h"),
-        )
-        .expect("copy the fixture's public header");
-        let built = Command::new("cc")
-            .args(["-shared", "-fPIC", "-pthread", "-O0", "-o"])
-            .arg(dir.join("libcfix.so"))
-            .arg(&source)
-            .status()
-            .expect("cc runs: a C compiler is needed to build Aba");
-        assert!(built.success(), "the fixture builds");
-        dir
-    })
-}
 
 /// What a run printed, and how it ended: its exit code, or the signal
 /// that ended it.
@@ -226,4 +203,18 @@ fn a_bad_thread_cap_is_the_default() {
         let took = started.elapsed();
         assert!(took < Duration::from_millis(550), "{cap:?}: {took:?}");
     }
+}
+
+#[test]
+fn output_to_a_pipe_keeps_its_order_around_a_c_function_that_writes() {
+    let source = r#"
+(depends-on native {:c-library "libcfix.so" :header "native.h"})
+@[unsafe (extern "C" native "write_text")]
+(contract write-text (c-function))
+(println "first")
+(unsafe (write-text "second\n"))
+(println "third")"#;
+    let ran = run("c-output-order.aba", source, &[]);
+    assert_eq!(ran.stdout, "first\nsecond\nthird\n");
+    assert_eq!(ran.code, Some(0));
 }

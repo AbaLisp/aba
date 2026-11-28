@@ -42,29 +42,8 @@ struct Words {
 /// What the linker could not find, at the contract that named it.
 fn link_words(refusal: &Refusal, emitted: &Emitted) -> Option<(Words, Span)> {
     let detail = &refusal.detail;
-    let linked_as = |library: &Option<String>| {
-        let name = library.as_deref().unwrap_or("");
-        let bare = name.rsplit('/').next().unwrap_or(name);
-        let bare = bare.strip_prefix("lib").unwrap_or(bare);
-        bare.split(".so").next().unwrap_or(bare).to_string()
-    };
     for linked in &emitted.c_functions {
-        let library = linked.library.as_deref().filter(|name| !name.is_empty());
-        let shown = library.unwrap_or("aba");
-        let lost_library = library.is_some()
-            && detail.contains(&format!("-l{}", linked_as(&linked.library)))
-            && ["cannot find", "unable to find", "not found"]
-                .iter()
-                .any(|said| detail.contains(said));
-        if lost_library {
-            let words = Words {
-                code: Code::UnknownName,
-                headline: format!("no library `{shown}`"),
-                label: "extern names it here",
-                help: "name a library the system has, as \"libm\"".to_string(),
-            };
-            return Some((words, linked.span));
-        }
+        let library = &linked.library;
         let symbol = &linked.symbol;
         let lost_symbol = detail.contains(&format!("undefined reference to `{symbol}'"))
             || detail.contains(&format!("undefined symbol: {symbol}"))
@@ -72,9 +51,11 @@ fn link_words(refusal: &Refusal, emitted: &Emitted) -> Option<(Words, Span)> {
         if lost_symbol {
             let words = Words {
                 code: Code::UnknownName,
-                headline: format!("`{shown}` has no `{symbol}`"),
+                headline: format!("`{library}` has no `{symbol}`"),
                 label: "extern names it here",
-                help: "name the C function: @(extern \"C\" LIBRARY SYMBOL)".to_string(),
+                help:
+                    "check that the linked installation exports the function declared in its header"
+                        .to_string(),
             };
             return Some((words, linked.span));
         }

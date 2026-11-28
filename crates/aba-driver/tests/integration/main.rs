@@ -8,3 +8,6 @@ mod interop;
 mod native_c;
 mod raylib;
 mod v1;
+
+#[path = "../common/native_fixture.rs"]
+mod native_fixture;

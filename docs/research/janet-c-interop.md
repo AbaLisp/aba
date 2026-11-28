@@ -1,6 +1,6 @@
 # Janet and C interop
 
-Explore a typed C import after version one. Start with a script that imports Raylib through a reusable binding package, with no handwritten C, Rust, or per-function declarations in the script. Janet's direct FFI is the precedent for calling an ordinary C library. Its native module API is the precedent for packaging an extension and giving its custom values distinct types. Aba's legacy C interop already supplies much of the call machinery. [Janet FFI](https://janet-lang.org/docs/ffi.html), [Janet C API](https://janet-lang.org/capi/index.html), [Aba README](../../README.md)
+Explore a typed C import after version one. Start with a script that imports Raylib through a reusable binding package, with no handwritten C, Rust, or per-function declarations in the script. Janet's direct FFI is the precedent for calling an ordinary C library. Its native module API is the precedent for packaging an extension and giving its custom values distinct types. [Janet FFI](https://janet-lang.org/docs/ffi.html), [Janet C API](https://janet-lang.org/capi/index.html), [Aba README](../../README.md)
 
 ## What Janet provides
 
@@ -10,7 +10,7 @@ Explore a typed C import after version one. Start with a script that imports Ray
 
 ## What Aba can build on
 
-Legacy `@(extern "C")` contracts already describe the library, symbol, and shape of a C call. Aba checks script calls against those declarations and generates Rust wrappers and `#[repr(C)]` structs. Existing tests cover structs passed and returned by value, a struct filled through `mut`, and nested layouts. The `aba/ffi` module already offers typed byte reads and writes and raw memory operations. Those operations use the generic `Ptr` type. The hand-authored C signature still has to agree with the actual library. [C contract checker](../../crates/type-checker/src/externs.rs), [Rust emission](../../crates/aba-rust-codegen/src/externs.rs), [C struct tests](../../crates/aba-driver/tests/unit/c_structs.rs), [FFI memory tests](../../crates/aba-driver/tests/unit/ffi_module.rs)
+Aba resolves the library and header together and generates Rust wrappers from imported declarations. [C import design](../adr/0070-import-named-c-types-and-functions.md) [Interop tests](../../crates/aba-driver/tests/integration/interop.rs)
 
 Aba's Rust bridge can name a crate's `Config` type by path and let Rust resolve it. The C equivalent would identify a dependency and a declaration in its public headers, such as Raylib's `Vector4` in `raylib.h`. A C compiler can resolve the typedef in that header. A shared-library export alone generally supplies a symbol address, with no dependable declaration to import. If the public header only forward-declares a struct, Aba could pass typed pointers to it while leaving construction, field access, and by-value use unavailable. [Aba Rust-type test](../../crates/aba-driver/tests/integration/interop.rs#L265), [Raylib header](https://github.com/raysan5/raylib/blob/5.5/src/raylib.h), [Clang type API](https://clang.llvm.org/doxygen/group__CINDEX__TYPES.html)
 

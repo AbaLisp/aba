@@ -170,3 +170,12 @@ pub fn borrow_class(kind: Kind) -> Kind {
         other => other,
     }
 }
+
+/// An installation containing a header and the library compiled from it.
+pub fn c_fixture_dependency() -> String {
+    let folder = crate::native_fixture::fixture();
+    format!(
+        r#"(depends-on native {{:c-library "libcfix.so" :header "native.h" :path {:?}}})"#,
+        folder.to_str().expect("the fixture path is UTF-8")
+    )
+}

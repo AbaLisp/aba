@@ -146,7 +146,7 @@ pub struct Emitted {
 /// A C function a contract binds.
 #[derive(Clone, Debug)]
 pub struct CLinked {
-    pub library: Option<String>,
+    pub library: String,
     pub symbol: String,
     pub span: Span,
 }
