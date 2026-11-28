@@ -13,27 +13,22 @@ You need three things first:
 - `make` and `bash`;
 - a C compiler (`cc`), which rustc uses to link programs.
 
-Aba comes in two repos: `aba`, the language, and `alib`, its standard
-library, which has printing, loops and comparisons. Clone both and run
-`make deploy` in each:
+Clone Aba and run `make deploy`:
 
 ```bash
 git clone https://git.utdgame.dev/aba-lang/aba.git
-cd aba && make deploy && cd ..
-
-git clone https://git.utdgame.dev/aba-lang/alib.git
-cd alib && make deploy && cd ..
+cd aba
+make deploy
 ```
 
-This puts `aba` in `~/.local/bin` and the library in `~/.local/lib/aba`.
+This puts `aba` in `~/.local/bin`.
 `make deploy system` installs under `/usr/local` instead, with sudo. To
-update, pull each repo and run `make deploy` again.
+update, pull the repository and run `make deploy` again.
 
 ## Run the setup example
 
 From a checkout, build the driver with Cargo and run the example in a
-temporary directory. The example declares its runtime functions inline, so
-it can run before `alib` is installed.
+temporary directory. The example declares its runtime functions inline.
 
 ```bash
 cargo build -p aba-driver
@@ -61,8 +56,7 @@ File scripts use `i32` for unconstrained integer literals and `f64` for
 unconstrained floating-point literals. Use `[1 2]` for a fixed array,
 `![1 2]` for a vector, and `(tuple 1 true)` for a mixed-type tuple.
 Read an element with `(at xs index)` or use `(get xs index)` to handle
-absence. Quoted UTF-8 text is read-only. Import `aba/utf8` for
-`own-text`, `append!`, and `text-view`.
+absence. Quoted UTF-8 text is read-only.
 
 ## Commands
 
@@ -103,26 +97,14 @@ Define a convention in the contract file when declarations there need it.
 
 When upgrading an existing library, change bare `@export` to `@public`
 and mark any contracts that relied on implicit public visibility. Change
-string-based C export annotations to `@(export [c])`. Use an `alib`
-checkout with the visibility migration when upgrading the Aba binary.
+string-based C export annotations to `@(export [c])`.
 Combine any stacked visibility and foreign-linkage annotations into one
-group, such as `@[public (extern "Rust" "rt" "rt::println")]`, before
-reinstalling `alib`.
+group, such as `@[public (extern "Rust" "rt" "rt::println")]`.
 
-## The library
-
-`aba` alone is the core language. The modules a program loads with
-`(use aba/io)` come from `alib`:
-
-| Module | Has |
-|---|---|
-| `aba/stdlib` | `defn`, `let`, `while`, `for`, `each`, `when`, `unless`, `and`, `or`, `cond`, and `not`, `!=`, `>`, `<=`, `>=` |
-| `aba/io` | `print`, `println`, `eprint`, `eprintln`, `read-line`, `read-to-string` |
-| `aba/strings` | finding, splitting, trimming and changing text |
-| `aba/shell` | `args`: the program's file, then its arguments |
+## Module search and runtime functions
 
 `aba` looks for modules first in the folders listed in `ABA_PATH`, then in
-`lib/aba` beside its own `bin` folder, where the `alib` install puts them.
+`lib/aba` beside its own `bin` folder.
 A script can call a runtime function without importing a library module by
 declaring its contract inline.
 
