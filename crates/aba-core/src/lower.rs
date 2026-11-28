@@ -185,7 +185,14 @@ fn lower_annotated(names: &[Form], inner: &Form) -> Result<Expr, Diagnostic> {
                         "mark the foreign contract",
                     ));
                 };
-                contract.link = Some(Box::new(extern_expr(items, entry.span)?));
+                let link = extern_expr(items, entry.span).map_err(|error| {
+                    let at = error
+                        .span
+                        .unwrap_or(entry.span)
+                        .with_annotation(Some(entry.span));
+                    error.at(at)
+                })?;
+                contract.link = Some(Box::new(link));
             }
             (FormKind::List(items), "export") => {
                 let help = "write @(export [c]) on an Aba function's contract";
@@ -216,21 +223,21 @@ fn lower_annotated(names: &[Form], inner: &Form) -> Result<Expr, Diagnostic> {
                         FormKind::Symbol(name) if name == "c" && !c => c = true,
                         FormKind::Symbol(name) if name == "c" => {
                             return Err(bad_form(
-                                destination.span,
+                                destination.span.with_annotation(Some(entry.span)),
                                 "duplicate export destination `c`",
                                 help,
                             ));
                         }
                         FormKind::Symbol(name) => {
                             return Err(bad_form(
-                                destination.span,
+                                destination.span.with_annotation(Some(entry.span)),
                                 format!("unknown export destination `{name}`"),
                                 help,
                             ));
                         }
                         _ => {
                             return Err(bad_form(
-                                destination.span,
+                                destination.span.with_annotation(Some(entry.span)),
                                 "an export destination is a name",
                                 help,
                             ));
@@ -269,14 +276,8 @@ fn lower_annotated(names: &[Form], inner: &Form) -> Result<Expr, Diagnostic> {
                     ));
                 };
                 match name {
-                    "static" => {
-                        storage.is_static = true;
-                        storage.static_at = Some(entry.span);
-                    }
-                    _ => {
-                        storage.is_lazy = true;
-                        storage.lazy_at = Some(entry.span);
-                    }
+                    "static" => storage.static_at = Some(entry.span),
+                    _ => storage.lazy_at = Some(entry.span),
                 }
             }
             (FormKind::Symbol(_), "unsafe") => match &mut lowered.kind {
@@ -327,6 +328,16 @@ fn lower_annotated(names: &[Form], inner: &Form) -> Result<Expr, Diagnostic> {
             }
         }
     }
+    if let ExprKind::Def { storage, .. } = &lowered.kind
+        && let Some(lazy_at) = storage.lazy_at
+        && storage.static_at.is_none()
+    {
+        return Err(bad_form(
+            lazy_at,
+            "`@lazy` goes with `@static`",
+            "write both: @[static lazy]",
+        ));
+    }
     Ok(lowered)
 }
 
@@ -370,14 +381,14 @@ fn derive(items: &[Form], lowered: &mut Expr, span: Span) -> Result<(), Diagnost
     for item in &items[1..] {
         let FormKind::Symbol(name) = &item.kind else {
             return Err(bad_form(
-                item.span,
+                item.span.with_annotation(Some(span)),
                 "a derived trait is a name, as Equal",
                 example,
             ));
         };
         if !seen.insert(name) {
             return Err(bad_form(
-                item.span,
+                item.span.with_annotation(Some(span)),
                 format!("duplicate derived trait `{name}`"),
                 example,
             ));
@@ -389,7 +400,7 @@ fn derive(items: &[Form], lowered: &mut Expr, span: Span) -> Result<(), Diagnost
             "Comp" => contract.comp = true,
             _ => {
                 return Err(bad_form(
-                    item.span,
+                    item.span.with_annotation(Some(span)),
                     format!("`{name}` cannot be derived"),
                     "derive Copy, Equal, Hash or Comp",
                 ));

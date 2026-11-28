@@ -700,6 +700,19 @@ fn a_c_export_alias_reports_its_use_and_template() {
         errors.contains("macro template at") && errors.contains("distance.aba:2:"),
         "{errors}"
     );
+
+    let errors = refusal_of(
+        "c-export-alias-bad-argument",
+        r#"(defannotation selected :on [function-contract] [target] `[(export [,target])])
+@(selected other)
+(contract unsupported [] i32)
+"#,
+    );
+    assert!(
+        errors.contains("unknown export destination `other`")
+            && errors.contains("macro template at"),
+        "{errors}"
+    );
 }
 
 #[test]

@@ -619,7 +619,7 @@ impl Checker {
                 .label(label.to_string())
                 .help(help.to_string()))
         };
-        if storage.is_static && mutable {
+        if storage.static_at.is_some() && mutable {
             return misplaced(
                 storage.static_at,
                 "a `@static` cannot change",
@@ -627,15 +627,7 @@ impl Checker {
                 "make it with def; pass what changes in as a mut parameter",
             );
         }
-        if storage.is_lazy && !storage.is_static {
-            return misplaced(
-                storage.lazy_at,
-                "`@lazy` goes with `@static`",
-                "a lazy value is made on its first read, wherever that is",
-                "write both: @[static lazy]",
-            );
-        }
-        if storage.is_static && matches!(value.kind, ExprKind::Fn(_)) {
+        if storage.static_at.is_some() && matches!(value.kind, ExprKind::Fn(_)) {
             return misplaced(
                 storage.static_at,
                 "a function needs no `@static`",

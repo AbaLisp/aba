@@ -118,8 +118,20 @@ fn a_contract_file_can_define_its_own_annotation_for_a_later_type() {
             ),
         ],
     );
-    let (outcome, text, _) = run_main(dir);
+    let (outcome, text, _) = run_main(dir.clone());
     assert_eq!(outcome, Outcome::Ran, "{text}");
+
+    let contracts = dir.join("items.contracts.aba");
+    let bad_template = std::fs::read_to_string(&contracts)
+        .unwrap()
+        .replace("`[public]", "`[(derive Fake)]");
+    std::fs::write(contracts, bad_template).unwrap();
+    let (outcome, text, _) = run_main(dir);
+    assert_eq!(outcome, Outcome::Failed, "{text}");
+    assert!(
+        text.contains("`Fake` cannot be derived") && text.contains("macro template at"),
+        "{text}"
+    );
 }
 
 #[test]

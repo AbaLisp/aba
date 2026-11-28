@@ -504,7 +504,7 @@ impl Program {
                     storage,
                     ..
                 } => {
-                    let is_shared = storage.is_static;
+                    let is_shared = storage.static_at.is_some();
                     let text = match is_shared {
                         true => format!("{}_G{slot}", names::ident(name).to_uppercase()),
                         false => format!("{}_g{slot}", names::ident(name)),
@@ -514,7 +514,7 @@ impl Program {
                         text,
                         declared: declared.clone(),
                         shared: is_shared,
-                        lazy: storage.is_lazy,
+                        lazy: storage.lazy_at.is_some(),
                     };
                     emitter.globals.insert(*slot, global);
                 }

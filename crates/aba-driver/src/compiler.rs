@@ -10,7 +10,7 @@ use aba_core::errors::span::{Sources, Span};
 use aba_core::lower::{Command, command, lower};
 use aba_core::macros::{self, Macros};
 use aba_core::trees::ast::{ContractKind, Expr, ExprKind, ImportExpr};
-use aba_core::trees::form::Form;
+use aba_core::trees::form::{Form, FormKind};
 use aba_core::types::Type;
 use type_checker::{BUILTINS, COMMANDS, Checked, Checker, FORMS, Plan};
 
@@ -123,6 +123,24 @@ fn contract_name(expr: &Expr) -> String {
     match &expr.kind {
         ExprKind::Contract(contract) => contract.name.clone(),
         _ => String::new(),
+    }
+}
+
+fn written_contract_name(mut form: &Form) -> Option<&str> {
+    while let FormKind::Annotated(_, target) = &form.kind {
+        form = target;
+    }
+    let FormKind::List(items) = &form.kind else {
+        return None;
+    };
+    let [head, name, ..] = items.as_slice() else {
+        return None;
+    };
+    match (&head.kind, &name.kind) {
+        (FormKind::Symbol(head), FormKind::Symbol(name)) if head == "contract" => {
+            Some(name.split_once('<').map_or(name, |(name, _)| name))
+        }
+        _ => None,
     }
 }
 
@@ -488,7 +506,7 @@ impl Compiler {
             // only a form the checker refused has done nothing yet
             let unknown = self.checker.take_unknown_type();
             let later = match unknown.filter(|_| self.check_failed) {
-                Some(name) => self.later_types(source, id, index, &name, &early),
+                Some(name) => self.later_types(source, id, index, &name, &early)?,
                 None => Vec::new(),
             };
             if later.is_empty() {
@@ -529,7 +547,7 @@ impl Compiler {
         index: usize,
         name: &str,
         early: &[usize],
-    ) -> Vec<(usize, Expr)> {
+    ) -> Result<Vec<(usize, Expr)>, Stop> {
         let mut annotations = self.annotations.clone();
         let mut sites = Vec::new();
         let mut found = Vec::new();
@@ -545,38 +563,49 @@ impl Compiler {
             // visible to normal checking before their written position.
             if let Some((definition, entries)) = annotations::definition(&form) {
                 let _ = annotations.define(&self.checker, definition, entries);
-            } else if let Some(expr) = self.type_contract(&form, &annotations, &mut sites) {
-                found.push((at, expr));
+                continue;
+            }
+            if macros::is_definition(&form) {
+                continue;
+            }
+            let Ok(form) = self.expand_macros(&form, &mut sites) else {
+                continue;
+            };
+            let requested = written_contract_name(&form) == Some(name);
+            match self.type_contract(form, &annotations, &mut sites) {
+                Ok(Some(expr)) => found.push((at, expr)),
+                Err(Stop::Panic(error)) if requested => {
+                    self.expansions.extend(sites);
+                    return Err(Stop::panic(self.with_macro_template(*error)));
+                }
+                _ => {}
             }
         }
         if found.iter().any(|(_, expr)| contract_name(expr) == name) {
             self.expansions.extend(sites);
-            return found;
+            return Ok(found);
         }
-        Vec::new()
+        Ok(Vec::new())
     }
 
     fn type_contract(
         &self,
-        form: &Form,
+        form: Form,
         annotations: &Annotations,
         sites: &mut Vec<macros::Expansion>,
-    ) -> Option<Expr> {
-        if macros::is_definition(form) && !self.in_contract_file {
-            return None;
-        }
-        let form = self.expand_form(form, annotations, sites).ok()?;
-        if command(&form).ok()?.is_some() {
-            return None;
-        }
-        let mut expr = lower(&form).ok()?;
+    ) -> Result<Option<Expr>, Stop> {
+        let form = annotations
+            .expand(form, &self.checker, sites)
+            .map_err(Stop::panic)?;
+        let mut expr = lower(&form).map_err(Stop::panic)?;
         if matches!(&expr.kind, ExprKind::Contract(contract) if matches!(contract.kind, ContractKind::CHeaderType | ContractKind::CHeaderFunction))
         {
-            return None;
+            return Ok(None);
         }
-        self.resolve_extern_dependency(&mut expr).ok()?;
+        self.resolve_extern_dependency(&mut expr)
+            .map_err(Stop::panic)?;
         let ExprKind::Contract(contract) = &expr.kind else {
-            return None;
+            return Ok(None);
         };
         let defines = matches!(
             contract.kind,
@@ -588,10 +617,10 @@ impl Compiler {
                 | ContractKind::RustType
         );
         if !defines {
-            return None;
+            return Ok(None);
         }
-        self.check_contract_placement(&expr).ok()?;
-        Some(expr)
+        self.check_contract_placement(&expr)?;
+        Ok(Some(expr))
     }
 
     pub(crate) fn with_macro_template(&self, diagnostic: Diagnostic) -> Diagnostic {
@@ -642,19 +671,17 @@ impl Compiler {
         Ok(())
     }
 
-    fn expand_form(
+    fn expand_macros(
         &self,
         form: &Form,
-        annotations: &Annotations,
         sites: &mut Vec<macros::Expansion>,
     ) -> Result<Form, Diagnostic> {
         let resolve = &|name: &str| self.macro_key(name);
-        let expanded = if self.gathering_file {
-            self.macros.expand_with_sites(form, resolve, sites)?
+        if self.gathering_file {
+            self.macros.expand_with_sites(form, resolve, sites)
         } else {
-            self.macros.expand(form, resolve)?
-        };
-        annotations.expand(expanded, &self.checker, sites)
+            self.macros.expand(form, resolve)
+        }
     }
 
     fn run_form(&mut self, form: &Form, events: &mut dyn FnMut(Event)) -> Result<(), Stop> {
@@ -666,7 +693,9 @@ impl Compiler {
             return self.define_macro(form, events);
         }
         let mut sites = Vec::new();
-        let result = self.expand_form(form, &self.annotations, &mut sites);
+        let result = self
+            .expand_macros(form, &mut sites)
+            .and_then(|form| self.annotations.expand(form, &self.checker, &mut sites));
         self.expansions.extend(sites);
         let form = result.map_err(|error| Stop::panic(self.with_macro_template(error)))?;
         if let Some((definition, entries)) = annotations::definition(&form) {
@@ -709,8 +738,8 @@ impl Compiler {
                     .help("put runtime initialization inside a function and call it explicitly"),
                 ));
             }
-            storage.is_static = true;
-            storage.is_lazy = true;
+            storage.static_at.get_or_insert(expr.span);
+            storage.lazy_at.get_or_insert(expr.span);
         }
         match &expr.kind {
             ExprKind::Import(import) => return self.import(import, expr.span, events),

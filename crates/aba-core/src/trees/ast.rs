@@ -206,11 +206,9 @@ pub struct Arm {
 pub struct Storage {
     /// `@static`: it lasts as long as the program, as a Rust `static`
     /// does, and a function may read it. Nothing drops it.
-    pub is_static: bool,
+    pub static_at: Option<Span>,
     /// `@lazy`, on a `@static`: it is made the first time it is read, as
     /// Rust's `LazyLock` is.
-    pub is_lazy: bool,
-    pub static_at: Option<Span>,
     pub lazy_at: Option<Span>,
 }
 
