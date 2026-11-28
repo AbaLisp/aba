@@ -8,15 +8,11 @@ use aba_core::types::{FnType, Mode, Type};
 use crate::printer;
 use crate::shape;
 
-/// What starts a line of the Rust that names a crate the program uses,
-/// with the version asked for: `strsim 0.11`.
-pub const CRATE_LINE: &str = "// aba uses crate: ";
-
 /// The Rust function `rust_name` that calls the crate's function at
 /// `path`, as the contract says.
-pub fn crate_function_text(rust_name: &str, path: &str, function: &FnType, exact: bool) -> String {
+pub fn crate_function_text(rust_name: &str, path: &str, function: &FnType) -> String {
     let mut function = function.clone();
-    if exact && !function.ret.has_unnamed_borrow() {
+    if !function.ret.has_unnamed_borrow() {
         for (index, parameter) in function.params.iter_mut().enumerate() {
             let lends = parameter.mode == Mode::Mut
                 || (parameter.mode == Mode::Read && !parameter.ty.is_copy());
@@ -44,14 +40,10 @@ pub fn crate_function_text(rust_name: &str, path: &str, function: &FnType, exact
         format!(" -> {rust_result}")
     };
     let args = given.join(", ");
-    let body = match (exact, returns) {
-        (true, _) => format!(
-            "let imported: fn({}) -> {rust_result} = {path};\n    imported({args})",
-            rust_parameters.join(", ")
-        ),
-        (false, Type::Nil) => format!("{path}({args})"),
-        (false, _) => format!("rt::IntoAba::into_aba({path}({args}))"),
-    };
+    let body = format!(
+        "let imported: fn({}) -> {rust_result} = {path};\n    imported({args})",
+        rust_parameters.join(", ")
+    );
     format!(
         "pub fn {rust_name}{lifetimes}({}){result} {{\n    {body}\n}}\n",
         parameters.join(", ")

@@ -14,7 +14,7 @@ fn stdout(output: &Output) -> String {
 #[test]
 fn eval_prints_each_result_with_no_prompt_and_exits_zero() {
     let output = aba(&["--eval", "(def a 1) (+ a 1)"]);
-    assert_eq!(stdout(&output), "a:i64\n2:i64\n");
+    assert_eq!(stdout(&output), "a:i32\n2:i32\n");
     assert_eq!(output.status.code(), Some(0));
 }
 
@@ -29,9 +29,9 @@ fn eval_of_nothing_prints_nothing() {
 fn eval_stops_at_the_first_failure_and_exits_one() {
     let output = aba(&["--eval", "(+ 1 2) (/ 1 0) (+ 3 4)"]);
     let text = stdout(&output);
-    assert!(text.starts_with("3:i64\n"), "{text}");
+    assert!(text.starts_with("3:i32\n"), "{text}");
     assert!(text.contains("panic: division by zero"), "{text}");
-    assert!(!text.contains("7:i64"), "{text}");
+    assert!(!text.contains("7:i32"), "{text}");
     assert_eq!(output.status.code(), Some(1));
 }
 
@@ -224,7 +224,7 @@ fn with_no_library_aba_runs_the_core_and_an_import_says_where_it_looked() {
             .expect("the aba binary runs")
     };
     let core = run("(def a 1) (if true a 0)");
-    assert_eq!(stdout(&core), "a:i64\n1:i64\n");
+    assert_eq!(stdout(&core), "a:i32\n1:i32\n");
     assert_eq!(core.status.code(), Some(0));
     for module in ["aba/def", "aba/io", "aba/fs", "aba/utf8"] {
         let import = run(&format!("(use {module})"));

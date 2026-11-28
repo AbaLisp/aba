@@ -85,7 +85,7 @@ impl Checker {
             )
             .at(span)
             .label("a second contract")
-            .help(format!("(clear {name}) frees the name first")));
+            .help("keep one contract per name"));
         }
         if contract.c_export.is_some()
             && (!matches!(contract.kind, ContractKind::Function(..))

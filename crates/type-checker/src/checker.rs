@@ -47,8 +47,6 @@ pub struct GlobalInfo {
     /// How it is kept: a `@static` is what a function may read.
     pub storage: Storage,
     pub test: bool,
-    /// The top-level names its value uses, so `clear` can refuse.
-    pub uses: BTreeSet<String>,
 }
 
 /// The impl being checked: its trait instance and type, its functions'
@@ -93,7 +91,7 @@ pub struct Checker {
     /// Each copy of a generic function made, `first<i64>`, and its slot.
     /// Copies are made while checking, which only reads the checker.
     pub(crate) fn_instances: RefCell<HashMap<String, Slot>>,
-    /// What each copy in `fn_instances` was made from, so `clear` forgets
+    /// What each copy in `fn_instances` was made from, so rollback forgets
     /// only the copies a name takes with it.
     pub(crate) copies: RefCell<HashMap<String, CopyOf>>,
     /// Copies made by the form being checked, not yet handed out.
@@ -165,7 +163,7 @@ pub struct Checker {
     /// itself is not walked forever.
     pub(crate) walking: RefCell<Vec<String>>,
     /// Each drop hook worked out while one form is checked, by the type's number.
-    /// Emptied between forms, as an impl or a `clear` changes the answers.
+    /// Emptied between forms as definitions change.
     pub(crate) drop_hooks: RefCell<HashMap<TypeId, Hook>>,
     /// The structs and variants code let go with no `drop!` of their own:
     /// by the form being checked, and by the forms that ran. An impl of
@@ -433,7 +431,7 @@ impl Checker {
 
     /// Removes a trait whose defaults failed their check.
     pub fn drop_trait(&mut self, trait_name: &str) {
-        self.apply_clear(trait_name);
+        self.forget_definition(trait_name);
     }
 
     /// Runs a check, and hands out the copies of generic functions it made; when
@@ -513,7 +511,6 @@ impl Checker {
                     node,
                     frame: scope.max_slot,
                     locals: scope.bound,
-                    uses: scope.uses,
                 }
             }
         };
@@ -561,7 +558,7 @@ impl Checker {
             || self.handles.contains_key(name)
             || self.aliases.contains_key(name)
             || self.traits.contains_key(name);
-        defined.then(|| error("defined").help(format!("(clear {name}) frees the name first")))
+        defined.then(|| error("defined").help("pick another name"))
     }
 }
 
@@ -644,7 +641,7 @@ impl Checker {
             )
             .at(binder.span)
             .label("its contract already says where it comes from")
-            .help(format!("drop this defn, or (clear {name}) first")));
+            .help("use the extern contract or give this definition another name"));
         }
         let needs_contract = || {
             Diagnostic::error(Code::MissingContract, format!("`{name}` has no contract"))
@@ -724,7 +721,6 @@ impl Checker {
                 && matches!(&node.kind, NodeKind::Function(function) if function.captured.is_empty()),
             storage,
             test: contract.is_some_and(|c| c.test),
-            uses: std::mem::take(&mut scope.uses),
         };
         Ok(Plan::Define {
             name: name.clone(),
@@ -781,162 +777,6 @@ impl Checker {
             source,
             inner: Box::new(inner),
         })
-    }
-
-    /// Removes a name from what has been defined, unless something still uses it.
-    /// Gives the global slots it held, for whatever runs the session to empty.
-    pub fn clear(&mut self, name: &str, span: Span) -> Result<Vec<Slot>, Diagnostic> {
-        let name = self.clearable(name, span)?;
-        // every slot a value kept as its fields takes
-        let slots = |slot: Slot, ty: &Type| slot..slot + self.width_of(ty);
-        let global = self.globals.get(&name).map(|g| slots(g.slot, &g.ty));
-        let bound = self
-            .contracts
-            .get(&name)
-            .and_then(|c| Some(slots(c.slot?, &c.ty)));
-        let held: Vec<Slot> = global.into_iter().chain(bound).flatten().collect();
-        self.apply_clear(&name);
-        Ok(held)
-    }
-
-    /// The key `name` is stored under, as `clear` finds it.
-    pub fn stored_name(&self, name: &str) -> String {
-        self.qualify(name).unwrap_or_else(|_| name.to_string())
-    }
-
-    /// The stored name of `name`, when nothing stops it being cleared.
-    fn clearable(&self, name: &str, span: Span) -> Result<String, Diagnostic> {
-        let name = &self.qualify(name).map_err(|a| a.at(span))?;
-        let fixed = name == ORDER || BUILTIN_TRAITS.contains(&name.as_str());
-        if fixed {
-            return Err(
-                Diagnostic::error(Code::BadForm, format!("`{name}` is built in"))
-                    .at(span)
-                    .label("built-in names cannot be cleared")
-                    .help("clear a name you defined"),
-            );
-        }
-        let user = self
-            .impls
-            .iter()
-            .find(|((t, _), _)| t == name)
-            .map(|(_, info)| {
-                (
-                    format!("(impl {name} {})", info.type_name),
-                    info.type_name.clone(),
-                )
-            })
-            .or_else(|| {
-                let g = self.generic_impls.iter().find(|g| g.trait_name == *name)?;
-                Some((g.head.clone(), g.ty.to_string()))
-            });
-        if let Some((user, type_name)) = user {
-            return Err(Diagnostic::error(
-                Code::ClearWhileUsed,
-                format!("`{name}` is used by `{user}`"),
-            )
-            .at(span)
-            .label(format!("`{user}` still uses it"))
-            .help(format!(
-                "clear the type first, which drops its impls: (clear {type_name})"
-            )));
-        }
-        let known = self.globals.contains_key(name)
-            || self.generics.contains_key(name)
-            || self.contracts.contains_key(name)
-            || self.traits.contains_key(name);
-        if !known {
-            return Err(self.unknown(span, name));
-        }
-        // A value or a function another uses may be cleared: the name goes,
-        // and what uses it keeps it. A value of main's own is dropped
-        // where it is cleared, and rustc refuses that while a borrow of it
-        // is still used; one a function reaches lasts as long as the
-        // program, as a Rust `static` does.
-        // an impl's function that calls the name would find nothing
-        let mut callers: Vec<String> = self
-            .impls
-            .iter()
-            .filter(|(_, info)| info.uses.contains(name))
-            .map(|((of, ty), _)| format!("{of} for {ty}"))
-            .collect();
-        callers.sort();
-        if let Some(user) = callers.first() {
-            return Err(Diagnostic::error(
-                Code::ClearWhileUsed,
-                format!("`{name}` is used by the impl of `{user}`"),
-            )
-            .at(span)
-            .label("a function of that impl uses it")
-            .help("clear the type the impl is for first, which drops its impls"));
-        }
-        // a value or a contract of the type would meet its redefinition
-        let types = self.types.borrow();
-        let mut holders: Vec<&String> = self
-            .globals
-            .iter()
-            .filter(|(other, info)| *other != name && info.ty.mentions(name, &types))
-            .map(|(other, _)| other)
-            .chain(
-                self.contracts
-                    .iter()
-                    .filter(|(other, info)| *other != name && info.ty.mentions(name, &types))
-                    .map(|(other, _)| other),
-            )
-            .collect();
-        holders.sort();
-        holders.dedup();
-        if let Some(holder) = holders.first() {
-            return Err(Diagnostic::error(
-                Code::ClearWhileUsed,
-                format!("`{name}` is still the type of `{holder}`"),
-            )
-            .at(span)
-            .label(format!("`{holder}` has a value or a contract of this type"))
-            .help(format!("clear `{holder}` first: (clear {holder})")));
-        }
-        // a trait's contract or an impl that names the type would meet its
-        // redefinition too, and take the new type for the old
-        let in_fn = |function: &FnType| {
-            let mut parts = function.params.iter().map(|p| &p.ty).chain([&function.ret]);
-            parts.any(|ty| ty.mentions(name, &types))
-        };
-        let mut traits: Vec<&String> = self
-            .traits
-            .iter()
-            .filter(|(_, def)| def.methods.iter().any(|method| in_fn(&method.ty)))
-            .map(|(other, _)| other)
-            .collect();
-        traits.sort();
-        if let Some(user) = traits.first() {
-            return Err(Diagnostic::error(
-                Code::ClearWhileUsed,
-                format!("`{name}` is used by the trait `{user}`"),
-            )
-            .at(span)
-            .label(format!("a contract of `{user}` has this type in it"))
-            .help(format!("clear `{user}` first: (clear {user})")));
-        }
-        let mut impls: Vec<String> = self
-            .impls
-            .iter()
-            .filter(|(_, info)| {
-                let built_from = info.type_name != *name && info.ty.mentions(name, &types);
-                built_from || info.trait_args.iter().any(|ty| ty.mentions(name, &types))
-            })
-            .map(|((of, ty), _)| format!("{of} for {ty}"))
-            .collect();
-        impls.sort();
-        if let Some(user) = impls.first() {
-            return Err(Diagnostic::error(
-                Code::ClearWhileUsed,
-                format!("`{name}` is used by the impl of `{user}`"),
-            )
-            .at(span)
-            .label("that impl has this type in it, and lasts as long as its own type")
-            .help("clear the type the impl is for first, which drops its impls"));
-        }
-        Ok(name.clone())
     }
 
     /// The docs of a name, form or type.
@@ -1024,7 +864,6 @@ impl Checker {
                             .iter()
                             .map(|(m, s, _)| (m.clone(), *s))
                             .collect(),
-                        uses: plan.uses.clone(),
                     },
                 );
             }
@@ -1040,70 +879,13 @@ impl Checker {
                 self.generics
                     .insert(name.clone(), (function.clone(), *span));
             }
-            // a fn the form made may now be kept by a top-level name it
-            // names, as one pushed onto a vector or sent on a channel is:
-            // that name then uses whatever the form does
-            Plan::Value { uses, .. } => {
-                let keepers: Vec<String> = uses
-                    .iter()
-                    .filter(|name| {
-                        // a var that can hold a borrow may have been put
-                        // one of a top-level name a function of the form
-                        // names, as `(push! rs (look))` is: it then uses
-                        // that function, which cannot be cleared under it
-                        self.globals.get(*name).is_some_and(|info| {
-                            let borrows = info.mutable && info.ty.may_hold_borrow();
-                            borrows
-                                || info.ty.holds_mut_borrow()
-                                || self.holds_fn(&info.ty, &mut Vec::new())
-                        })
-                    })
-                    .cloned()
-                    .collect();
-                for keeper in keepers {
-                    let others = uses.iter().filter(|name| **name != keeper).cloned();
-                    if let Some(info) = self.globals.get_mut(&keeper) {
-                        info.uses.extend(others);
-                    }
-                }
-            }
-        }
-    }
-
-    /// Whether a value of `ty` can hold a fn, or a dread, which runs one. `seen`
-    /// holds the structs and variants already looked into, as one may hold itself.
-    fn holds_fn(&self, ty: &Type, seen: &mut Vec<u32>) -> bool {
-        match ty {
-            Type::Function(_) | Type::Dread(_) => true,
-            Type::Array(item, _)
-            | Type::Vector(item)
-            | Type::Option(item)
-            | Type::Chan(item)
-            | Type::Items(item) => self.holds_fn(item, seen),
-            Type::Result(ok, err) => self.holds_fn(ok, seen) || self.holds_fn(err, seen),
-            Type::Struct(def) => {
-                if seen.contains(&def.id) {
-                    return false;
-                }
-                seen.push(def.id);
-                let fields = self.fields_of(def);
-                fields.iter().any(|field| self.holds_fn(field, seen))
-            }
-            Type::Variant(def) => {
-                if seen.contains(&def.id) {
-                    return false;
-                }
-                seen.push(def.id);
-                let cases = self.cases_of(def);
-                cases.iter().flatten().any(|part| self.holds_fn(part, seen))
-            }
-            _ => false,
+            Plan::Value { .. } => {}
         }
     }
 
     /// Forgets the copies of generic functions that use the function or value
     /// `name`, and the copies that call those: the next use makes them again. The
-    /// other copies stay, so a `clear` costs nothing that does not use the name.
+    /// other copies stay available.
     fn forget_copies_using(&self, name: &str) {
         let mut instances = self.fn_instances.borrow_mut();
         let mut copies = self.copies.borrow_mut();
@@ -1144,7 +926,7 @@ impl Checker {
     }
 
     /// Removes a name, and a type's impls or a trait's contracts with it.
-    pub(crate) fn apply_clear(&mut self, name: &str) {
+    pub(crate) fn forget_definition(&mut self, name: &str) {
         self.drop_hooks.borrow_mut().clear();
         let shapes_types = self.structs.contains_key(name)
             || self.enums.contains_key(name)

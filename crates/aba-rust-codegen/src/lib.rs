@@ -21,7 +21,7 @@ mod runtime;
 mod shape;
 mod tree;
 
-pub use crates::{CRATE_LINE, Dependency, alias as dependency_alias};
+pub use crates::{Dependency, alias as dependency_alias};
 pub use emitter::Renamed;
 pub use externs::{LINK_FOLDER, LINK_LIBRARY};
 pub use program::{CLinked, CrateLinked, Emitted, Placed, Program, Run};

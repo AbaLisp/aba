@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 use std::process::{Command, Output};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
 
 struct Scripts(PathBuf);
 
@@ -56,6 +57,86 @@ fn assert_output(output: Output, expected: &str) {
         String::from_utf8_lossy(&output.stderr)
     );
     assert_eq!(String::from_utf8_lossy(&output.stdout), expected);
+}
+
+#[test]
+fn ten_thousand_nested_calls_run_quickly() {
+    const BUDGET: Duration = Duration::from_millis(50);
+    const TRIES: usize = 10;
+    let scripts = Scripts::new();
+    scripts.write(
+        "countdown.aba",
+        r#"(contract down [i64] i64)
+(def down (fn [n] (if (== n 0) 0 (down (- n 1)))))
+@(extern "Rust" "rt" "rt::println")
+(contract println [str] nil)
+(println (show (down 9999)))"#,
+    );
+    assert_output(scripts.aba(&["build", "--offline", "countdown.aba"]), "");
+
+    // Each attempt launches the same executable and runs one countdown.
+    let program = scripts
+        .0
+        .join(format!("countdown{}", std::env::consts::EXE_SUFFIX));
+    let best = (0..TRIES)
+        .map(|_| {
+            let start = Instant::now();
+            let output = Command::new(&program).output().expect("run the countdown");
+            let elapsed = start.elapsed();
+            assert_output(output, "0\n");
+            elapsed
+        })
+        .min()
+        .expect("at least one attempt");
+    assert!(best < BUDGET, "10,000 calls took {best:?}");
+}
+
+#[test]
+fn eval_uses_file_script_rules_and_prints_types() {
+    let scripts = Scripts::new();
+    assert_output(
+        scripts.aba(&["--eval", "1 1.0 [1 2] ![1 2]"]),
+        "1:i32\n1.0:f64\n[1 2]:Array<i32 2>\n[1 2]:Vector<i32>\n",
+    );
+
+    for (source, reason) in [
+        ("(var view \"text\") (push! view \"!\")", "read-only text"),
+        (
+            "(contract pick [Vector<str> Vector<str>] Ref<str>)",
+            "name the source",
+        ),
+    ] {
+        scripts.refuses(source, reason);
+        let output = scripts.aba(&["--eval", source]);
+        let diagnostics = String::from_utf8_lossy(&output.stdout);
+        assert_eq!(output.status.code(), Some(1), "{diagnostics}");
+        assert!(diagnostics.contains(reason), "{diagnostics}");
+    }
+}
+
+#[test]
+fn eval_imports_definitions_without_running_module_actions() {
+    let scripts = Scripts::new();
+    scripts.write(
+        "helper.aba",
+        r#"(use aba/io)
+@public (contract answer i32)
+(def answer 42)
+(println "module action")"#,
+    );
+    assert_output(
+        scripts.aba(&["--eval", "(import helper) helper/answer"]),
+        "42:i32\n",
+    );
+
+    scripts.write("helper.aba", "(var state 1)");
+    let output = scripts.aba(&["--eval", "(import helper)"]);
+    let diagnostics = String::from_utf8_lossy(&output.stdout);
+    assert_eq!(output.status.code(), Some(1), "{diagnostics}");
+    assert!(
+        diagnostics.contains("imported module values must be compile-time constants"),
+        "{diagnostics}"
+    );
 }
 
 #[test]

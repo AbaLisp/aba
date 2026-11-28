@@ -106,7 +106,7 @@ impl Operation {
         let report = &mut Report { colour, output };
         match self {
             Self::Evaluate(source) => {
-                let mut session = Session::new();
+                let mut session = Session::for_evaluation();
                 session.next_entry_is_last();
                 if run_and_print(&mut session, &source, report) == Outcome::Ran
                     && finish_and_print(&mut session, report) == Outcome::Ran

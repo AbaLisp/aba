@@ -18,16 +18,15 @@ use crate::types::{CCallbackContext, Mode, TypeText};
 const NOT_YET: [&str; 1] = ["quote"];
 
 /// A session command: a form that acts on a live session, so it means
-/// nothing in a compiled program. The grammar keeps the three names and
+/// nothing in a compiled program.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
-    Clear(String, Span),
     Doc(String, Span),
     /// `(explain CODE)`: the code as written, and where the form is.
     Explain(String, Span),
 }
 
-const COMMANDS: [&str; 3] = ["clear", "doc", "explain"];
+const COMMANDS: [&str; 2] = ["doc", "explain"];
 
 /// Reads a top-level form as a session command, when it is one. One with
 /// the wrong shape is an error that says how to write it.
@@ -65,11 +64,7 @@ pub fn command(form: &Form) -> Result<Option<Command>, Diagnostic> {
         ));
     };
     let target = binder(target)?;
-    Ok(Some(if name == "clear" {
-        Command::Clear(target.name, target.span)
-    } else {
-        Command::Doc(target.name, target.span)
-    }))
+    Ok(Some(Command::Doc(target.name, target.span)))
 }
 
 /// The error for a form that is written inside another but belongs at the
@@ -431,7 +426,6 @@ fn derive(items: &[Form], lowered: &mut Expr, span: Span) -> Result<(), Diagnost
 fn extern_expr(items: &[Form], span: Span) -> Result<ExternExpr, Diagnostic> {
     let help =
         "write @(extern \"C\" dependency \"symbol\") or @(extern \"Rust\" \"rt\" \"rt::println\")";
-    let mut blocking = false;
     let mut callback_context = None;
     let Some((head, rest)) = items.split_first() else {
         return Err(not_yet(span, "this annotation"));
@@ -459,7 +453,6 @@ fn extern_expr(items: &[Form], span: Span) -> Result<ExternExpr, Diagnostic> {
                 texts.push(name.clone());
                 named_dependency = true;
             }
-            FormKind::Keyword(option) if option == "blocking" => blocking = true,
             FormKind::Keyword(option) if option == "callback-context" => {
                 let Some(context) = items.next().and_then(c_callback_context) else {
                     return Err(bad_form(
@@ -494,7 +487,7 @@ fn extern_expr(items: &[Form], span: Span) -> Result<ExternExpr, Diagnostic> {
                 return Err(bad_form(
                     item.span,
                     format!("unknown extern option `:{option}`"),
-                    "C function options are :blocking and :callback-context. A C struct can use :size",
+                    "a C callback can use :callback-context and a C struct can use :size",
                 ));
             }
             _ => return Err(bad_form(item.span, "extern takes text", help)),
@@ -507,7 +500,6 @@ fn extern_expr(items: &[Form], span: Span) -> Result<ExternExpr, Diagnostic> {
         abi: abi.clone(),
         args: args.to_vec(),
         named_dependency,
-        blocking,
         size,
         c_layout: None,
         callback_context,

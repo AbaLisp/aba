@@ -162,7 +162,7 @@ pub(crate) fn type_text_in(value_type: &Type, unnamed: Unnamed, shared_params: &
                 unnamed,
                 shared_params,
             );
-            format!("{}{arguments}", names::type_ident(definition.family()))
+            format!("{}{arguments}", names::ident(definition.family()))
         }
         Type::Variant(definition) => {
             let arguments = arguments_text(
@@ -171,10 +171,10 @@ pub(crate) fn type_text_in(value_type: &Type, unnamed: Unnamed, shared_params: &
                 unnamed,
                 shared_params,
             );
-            format!("{}{arguments}", names::type_ident(definition.family()))
+            format!("{}{arguments}", names::ident(definition.family()))
         }
-        Type::Enum(definition) => names::type_ident(&definition.name),
-        Type::Handle(definition) => names::type_ident(&definition.name),
+        Type::Enum(definition) => names::ident(&definition.name),
+        Type::Handle(definition) => names::ident(&definition.name),
         Type::Function(function) => function_text(function, unnamed),
         Type::Param(param) => names::ident(&param.name),
         Type::Ref {

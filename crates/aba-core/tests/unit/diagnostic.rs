@@ -94,8 +94,9 @@ fn every_code_has_a_unique_id_and_an_explanation_with_a_fix() {
     let all = Code::all();
     assert_eq!(Code::WrongArgumentType.id(), "E0001");
     assert_eq!(Code::UnknownCode.id(), "E0021");
-    for (index, code) in all.iter().enumerate() {
-        assert_eq!(code.id(), format!("E{:04}", index + 1));
+    assert_eq!(Code::TypeMismatch.id(), "E0014");
+    assert_eq!(Code::parse("E0013"), None);
+    for code in all {
         assert_eq!(Code::parse(&code.id()), Some(*code));
         let text = code.explanation();
         assert!(

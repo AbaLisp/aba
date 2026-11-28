@@ -278,9 +278,6 @@ impl CBinding {
                         ":callback-context applies to C functions".to_owned(),
                     ));
                 }
-                if link.blocking {
-                    return Err(failure(":blocking applies to functions".to_owned()));
-                }
                 let cached = self.declarations.borrow().get(symbol).cloned();
                 let declaration = match cached {
                     Some(declaration) => declaration,
@@ -436,18 +433,10 @@ impl CBinding {
                     .map(|(index, ty)| {
                         let callback_context = context.filter(|context| context.callback == index);
                         let ty = match ty {
-                            HeaderType::Callback(callback) => {
-                                if link.blocking {
-                                    return Err(failure(
-                                        ":blocking is incompatible with same-thread C callbacks"
-                                            .to_owned(),
-                                    ));
-                                }
-                                self.callback_type(
-                                    callback,
-                                    callback_context.map(|context| context.parameter),
-                                )
-                            }
+                            HeaderType::Callback(callback) => self.callback_type(
+                                callback,
+                                callback_context.map(|context| context.parameter),
+                            ),
                             other => self.type_text(other),
                         }
                         .map_err(failure)?;

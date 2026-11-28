@@ -1,8 +1,5 @@
 //! Aba's names as Rust identifiers and lifetimes.
 
-use std::cell::RefCell;
-use std::collections::HashMap;
-
 use aba_core::types::STATIC;
 
 /// Words Rust keeps for itself, and the names of its own that the Rust
@@ -99,32 +96,6 @@ const TAKEN: &[&str] = &[
     "str",
     "part",
 ];
-
-std::thread_local! {
-    /// How often each type name has been cleared so far. A session may clear a
-    /// type and make it again, and what was made of the old one is still there.
-    static CLEARED: RefCell<HashMap<String, u32>> = RefCell::new(HashMap::new());
-}
-
-/// Starts a pass over a program from its top: no type is cleared yet.
-pub fn start_types() {
-    CLEARED.with(|cleared| cleared.borrow_mut().clear());
-}
-
-/// Notes that the pass has reached where the type `name` is cleared: the
-/// same name means another type from here on.
-pub fn forget_type(name: &str) {
-    CLEARED.with(|cleared| *cleared.borrow_mut().entry(name.to_string()).or_default() += 1);
-}
-
-/// A type's name as a Rust identifier, at this point of the pass.
-pub fn type_ident(name: &str) -> String {
-    let times = CLEARED.with(|cleared| cleared.borrow().get(name).copied().unwrap_or(0));
-    match times {
-        0 => ident(name),
-        times => format!("{}_again{times}", ident(name)),
-    }
-}
 
 /// An Aba name as a Rust identifier: `first-zero!` is `first_zero_x`. Two
 /// Aba names may give one Rust name; the caller keeps them apart.

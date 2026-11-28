@@ -295,23 +295,6 @@ fn a_run_stops_at_the_first_failure_and_keeps_what_came_before() {
 }
 
 #[test]
-fn clear_frees_a_name_and_what_uses_it_keeps_it() {
-    let runs = run_steps(&["(def a 1)", "(clear a)", "(def a 2)"]);
-    assert_eq!(runs[0].text, "a:i64");
-    assert_eq!(runs[1].text, "");
-    assert_eq!(runs[2].text, "a:i64");
-
-    // a function another calls is kept for it, as Rust keeps the item
-    let runs = run_steps(&[DOUBLE, QUAD, "(clear double)", "(quad 1)", "(double 1)"]);
-    assert_eq!(runs[2].outcome, Outcome::Ran, "{}", runs[2].text);
-    assert_eq!(runs[3].text, "4:i64");
-    assert!(runs[4].text.contains("error[E0002]"), "{}", runs[4].text);
-
-    let runs = run_steps(&["(clear nope)"]);
-    assert!(runs[0].text.contains("error[E0002]"), "{}", runs[0].text);
-}
-
-#[test]
 fn doc_explains_forms_built_ins_and_types() {
     let names = [
         "def",
@@ -394,34 +377,6 @@ fn a_generic_copy_made_by_a_form_that_fails_its_borrow_check_is_made_again() {
     assert_eq!(steps[1].outcome, Outcome::Failed, "{}", steps[1].text);
     assert_eq!(steps[2].outcome, Outcome::Ran, "{}", steps[2].text);
     assert!(steps[2].text.contains("(Some 3)"), "{}", steps[2].text);
-}
-
-#[test]
-fn clear_leaves_a_waiting_abaism_what_it_uses() {
-    let steps = run_steps(&[
-        "(def ch:Chan<i64> (chan))\n(def rx (clone ch))\n(contract f [i64] i64 \"Adds one.\")\n(defn f [n] (+ n 1))\n(def g 41)",
-        "(weave (fn [] (def n (take! rx)) (println (show (+ (f n) g)))))",
-        "(clear f)",
-        "(clear g)",
-        "(send! ch 5)",
-        // the abaism has ended, so nothing uses f now
-        "(clear f)",
-    ]);
-    for (step, expected) in [
-        // the abaism keeps what it uses: clear takes only the names
-        (2, Outcome::Ran),
-        (3, Outcome::Ran),
-        (4, Outcome::Ran),
-        // f was cleared at step 2
-        (5, Outcome::Failed),
-    ] {
-        assert_eq!(
-            steps[step].outcome, expected,
-            "step {step}: {}",
-            steps[step].text
-        );
-    }
-    assert!(steps[4].text.contains("47"), "{}", steps[4].text);
 }
 
 // A tool that checks a file, as alsp does, gets rustc's errors and the

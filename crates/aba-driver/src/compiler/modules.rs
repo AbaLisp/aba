@@ -309,7 +309,7 @@ impl Compiler {
         events: &mut dyn FnMut(Event),
     ) -> Result<(), Stop> {
         let path = &import.path;
-        let key = if self.gathering_file {
+        let key = if self.mode.uses_script_rules() {
             self.modules
                 .module_file(path)
                 .map_or_else(|| path.clone(), |file| file.to_string_lossy().into_owned())

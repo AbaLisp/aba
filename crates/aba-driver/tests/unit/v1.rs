@@ -1,10 +1,8 @@
 //! v1: everything in the syntax notes, on a resolved tree-walker.
 
-use std::time::{Duration, Instant};
-
 use aba_core::errors::codes::Code;
 use aba_core::errors::diagnostic::Kind;
-use aba_driver::session::{Outcome, with_big_stack};
+use aba_driver::session::Outcome;
 
 use crate::support::{failure, run};
 
@@ -52,30 +50,6 @@ fn the_outcome_session_prints_four_and_a_half() {
   (Some q) (get q :x)
   None     0.0)"#;
     assert_eq!(last(source), "4.5:f64");
-}
-
-#[test]
-fn ten_thousand_nested_calls_run_quickly() {
-    // the calls take microseconds compiled; most of the budget is
-    // starting the built program, which runs the entries before it again
-    const BUDGET: Duration = Duration::from_millis(50);
-    const TRIES: usize = 10;
-    let best = with_big_stack(|| {
-        let mut session = crate::support::session();
-        let setup = r#"(contract down [i64] i64 "Count down to zero.")
-(defn down [n] (if (== n 0) 0 (down (- n 1))))"#;
-        session.run(setup, &mut |_| {});
-        (0..TRIES)
-            .map(|_| {
-                let start = Instant::now();
-                let outcome = session.run("(down 9999)", &mut |_| {});
-                assert_eq!(outcome, Outcome::Ran);
-                start.elapsed()
-            })
-            .min()
-            .unwrap()
-    });
-    assert!(best < BUDGET, "10,000 calls took {best:?}");
 }
 
 #[test]

@@ -316,9 +316,6 @@ impl Body<'_, '_> {
                     && var.kind == Kind::Place
                     && !shape::is_plain_copy(&var.value_type)
             });
-        for (slot, _) in &taken_globals {
-            self.emitter.note_taken_global(*slot);
-        }
         // A closure that takes something it captures is made with `move`, and the
         // rest is captured by hand: borrowed first, as a closure without `move`
         // would. Any other closure is left to Rust.

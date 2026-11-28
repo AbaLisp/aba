@@ -204,45 +204,6 @@ fn a_function_that_gives_a_borrow_drops_its_own_values() {
 
 // A fn kept in a top-level name still uses what it names
 
-#[test]
-fn a_name_a_kept_fn_uses_may_be_cleared() {
-    // the name goes; the fn that was kept still works, as the Rust it is
-    // keeps its function and the static it reads
-    let cases = [
-        // a fn sent on a top-level channel
-        r#"(contract Thunk (alias (fn [] usize)) "A fn of nothing.")
-@static
-(def a [1 2 3])
-(def jobs:Chan<Thunk> (chan 4))
-(contract mk [] (fn [] usize) "A fn that reads a.")
-(defn mk [] (fn [] (len a)))
-(send! jobs (mk))
-(clear mk)"#,
-        // a named function pushed onto a top-level vector
-        r#"(contract Thunk (alias (fn [] usize)) "A fn of nothing.")
-@static
-(def a [1 2 3])
-(contract reads [] usize "Reads a.")
-(defn reads [] (len a))
-(var ks:Vector<Thunk> [])
-(push! ks reads)
-(clear reads)"#,
-    ];
-    for case in cases {
-        printed(case);
-    }
-    // a name that holds no fn keeps nothing in use
-    let lines = printed(
-        r#"(contract one [] i64 "One.")
-(defn one [] 1)
-(var total 0)
-(set! total (+ total (one)))
-(clear one)
-(println (show total))"#,
-    );
-    assert_eq!(lines, ["1"]);
-}
-
 // A value lent to change is the call's alone while the call runs
 
 #[test]

@@ -14,7 +14,7 @@ pub const LINK_FOLDER: &str = "// aba links from: ";
 pub const LINK_LIBRARY: &str = "// aba links library: ";
 
 fn twin_name(name: &str) -> String {
-    format!("C_{}", names::type_ident(name))
+    format!("C_{}", names::ident(name))
 }
 
 /// The Rust type C's `c` is held in.
@@ -93,7 +93,6 @@ pub fn c_function_text(rust_name: &str, link: &Link, function: &FnType) -> Strin
         symbol,
         params,
         ret,
-        blocking,
     } = link
     else {
         return String::new();
@@ -174,14 +173,6 @@ pub fn c_function_text(rust_name: &str, link: &Link, function: &FnType) -> Strin
     let call = callbacks.into_iter().rev().fold(call, |call, index| {
         format!("rt::with_c_callback(&CALLBACK_{index}, state_pointer_{index}, || {{ {call} }})")
     });
-    let called = match blocking {
-        true => format!(
-            "let called = rt::Unshared(move || unsafe {{ {call} }});\n    let result = rt::blocking(called);"
-        ),
-        false => {
-            format!("rt::flush();\n    let result = unsafe {{ {call} }};\n    rt::note_errno();")
-        }
-    };
     parameters.push("here: rt::Here".to_string());
     // The C function is reached by its address, not declared as a Rust
     // function: std declares some C functions itself, as `open`, with types of
@@ -192,7 +183,7 @@ pub fn c_function_text(rust_name: &str, link: &Link, function: &FnType) -> Strin
     );
     format!(
         "{link_line}unsafe extern \"C\" {{\n    #[link_name = {symbol:?}]\n    static {declared}: u8;\n}}\n\
-         fn {rust_name}({}){result} {{\n    let function: {function_type} = unsafe {{ std::mem::transmute(std::ptr::addr_of!({declared}) as *const ()) }};\n    {}\n    {called}\n    {}\n}}\n",
+         fn {rust_name}({}){result} {{\n    let function: {function_type} = unsafe {{ std::mem::transmute(std::ptr::addr_of!({declared}) as *const ()) }};\n    {}\n    rt::flush();\n    let result = unsafe {{ {call} }};\n    rt::note_errno();\n    {}\n}}\n",
         parameters.join(", "),
         before.join("\n    "),
         from_c(ret, "result")
@@ -260,7 +251,7 @@ pub fn c_struct_text(of: &Type, layout: &CStruct) -> String {
     let Type::Struct(definition) = of else {
         return String::new();
     };
-    let name = names::type_ident(definition.family());
+    let name = names::ident(definition.family());
     let twin = twin_name(&layout.name);
     let mut twin_fields: Vec<String> = Vec::with_capacity(layout.fields.len());
     let mut to_twin: Vec<String> = Vec::with_capacity(layout.fields.len());
@@ -341,11 +332,7 @@ fn read_bytes(c: &CType, at: &str) -> String {
                     read_bytes(inner, &format!("({at} + {offset})"))
                 ));
             }
-            format!(
-                "{} {{ {} }}",
-                names::type_ident(&layout.name),
-                fields.join(", ")
-            )
+            format!("{} {{ {} }}", names::ident(&layout.name), fields.join(", "))
         }
         CType::Array(item, length) => format!(
             "std::array::from_fn::<_, {length}, _>(|index| {})",

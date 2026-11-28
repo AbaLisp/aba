@@ -892,11 +892,11 @@ fn an_arm_that_takes_no_part_still_has_the_whole_value() {
   (if whole
     (match s Slot/Empty s _ s)
     (match s (Slot/Full n) (do (eat n) Slot/Empty) Slot/Empty s)))
-(def kept (keep-or-eat (Slot/Full (Noisy :name "kept")) true))
-(println "between")
-(def gone (keep-or-eat (Slot/Full (Noisy :name "eaten")) false))
-(println "end")
-(clear kept)"#,
+(do
+  (def kept (keep-or-eat (Slot/Full (Noisy :name "kept")) true))
+  (println "between")
+  (def gone (keep-or-eat (Slot/Full (Noisy :name "eaten")) false))
+  (println "end"))"#,
     );
     assert_eq!(
         lines,

@@ -14,7 +14,7 @@ use aba_core::types::{CStruct, CType, FnType, Link, Mode, Param, Type, TypeText,
 /// every program links: `@(extern "Rust" "rt" "rt::println")`.
 const RUNTIME_CRATE: &str = "rt";
 
-const RUST_EXTERN_HELP: &str = "write @(extern \"Rust\" \"rt\" \"rt::println\") for Aba's runtime, or @(extern \"Rust\" \"crate version\" \"crate::function\")";
+const RUST_EXTERN_HELP: &str = "write @(extern \"Rust\" \"rt\" \"rt::println\") for Aba's runtime, or @(extern \"Rust\" dependency \"function\") with a named dependency";
 
 fn runtime_function(path: &str, span: Span) -> Result<String, Diagnostic> {
     let name = path.strip_prefix("rt::").unwrap_or("");
@@ -205,9 +205,6 @@ impl Checker {
                 help,
             ));
         }
-        if link.blocking {
-            return Err(bad(link.span, ":blocking is for a C function", help));
-        }
         if !contract.params.is_empty() || !contract.sources.is_empty() {
             return Err(bad(
                 link.span,
@@ -288,13 +285,6 @@ impl Checker {
                 at,
                 "`:size` is for a C struct",
                 "put @(extern \"C\" :size N) on a struct's contract",
-            ));
-        }
-        if link.blocking && link.abi != "C" {
-            return Err(bad(
-                link.span,
-                "only a C function can be :blocking",
-                "a native that finishes later gives a Chan<T> instead",
             ));
         }
         if link.callback_context.is_some() && link.abi != "C" {
@@ -381,7 +371,6 @@ impl Checker {
             symbol: symbol.clone(),
             params: c_params,
             ret: c_ret,
-            blocking: link.blocking,
         };
         Ok((function, link))
     }
@@ -396,16 +385,10 @@ impl Checker {
         if link.named_dependency
             && let [_, path] = link.args.as_slice()
         {
-            return self.check_crate_function(params, ret, path.clone(), None, span);
+            return self.check_crate_function(params, ret, path.clone(), span);
         }
-        let (native, from_crate) = match link.args.as_slice() {
-            // A function of Aba's runtime, which is built with aba, so it
-            // has no version: the path says which one.
-            [from_crate, path] if from_crate == RUNTIME_CRATE => {
-                (runtime_function(path, link.span)?, None)
-            }
-            // A crate from crates.io: the crate and its version, and the function's path.
-            [from_crate, path] => (path.clone(), Some(from_crate.clone())),
+        let native = match link.args.as_slice() {
+            [runtime, path] if runtime == RUNTIME_CRATE => runtime_function(path, link.span)?,
             _ => {
                 return Err(bad(
                     link.span,
@@ -414,9 +397,6 @@ impl Checker {
                 ));
             }
         };
-        if let Some(from_crate) = from_crate {
-            return self.check_crate_function(params, ret, native, Some(from_crate), span);
-        }
         let cannot = |ty: &Type, at: Span| {
             Diagnostic::error(Code::UnknownType, format!("`{ty}` cannot cross to Rust"))
                 .at(at)
@@ -466,14 +446,7 @@ impl Checker {
             owns: false,
             once: false,
         };
-        Ok((
-            function,
-            Link::Rust {
-                name: native,
-                from_crate: None,
-                exact: false,
-            },
-        ))
+        Ok((function, Link::Runtime { name: native }))
     }
 
     /// A contract bound to a function of a crate from crates.io. Its values cross
@@ -483,14 +456,11 @@ impl Checker {
         params: &[ParamText],
         ret: &TypeText,
         path: String,
-        from_crate: Option<String>,
         span: Span,
     ) -> Result<(FnType, Link), Diagnostic> {
         let params = self.params_of(params, &[])?;
         let ret = self.resolve(ret, span)?;
-        if from_crate.is_none() {
-            self.check_borrow_sources(&params, &ret, span)?;
-        }
+        self.check_borrow_sources(&params, &ret, span)?;
         let function = FnType {
             params,
             ret,
@@ -499,11 +469,6 @@ impl Checker {
             owns: false,
             once: false,
         };
-        let link = Link::Rust {
-            name: path,
-            exact: from_crate.is_none(),
-            from_crate,
-        };
-        Ok((function, link))
+        Ok((function, Link::Rust { path }))
     }
 }

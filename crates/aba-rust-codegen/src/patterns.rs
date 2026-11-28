@@ -191,11 +191,7 @@ impl Body<'_, '_> {
             ),
             Type::Enum(definition) => {
                 let case = &definition.cases[case as usize].0;
-                format!(
-                    "{}::{}",
-                    names::type_ident(&definition.name),
-                    names::ident(case)
-                )
+                format!("{}::{}", names::ident(&definition.name), names::ident(case))
             }
             Type::Variant(definition) => {
                 let cases = self.emitter.cases(of);

@@ -47,28 +47,6 @@ fn a_channel_or_a_dread_of_a_type_parameter_is_made_for_its_type() {
     assert_eq!(lines, ["7", "text", "(Some 7)"]);
 }
 
-// A type cannot be cleared while a trait or an impl still uses it
-
-#[test]
-fn a_type_a_trait_or_an_impl_uses_cannot_be_cleared() {
-    let cases = [
-        // a trait's contract takes one
-        r#"(contract P (struct [x:i64]) "A P.")
-(contract Q (struct [n:i64]) "A Q.")
-(trait Foo "Uses a P." (contract foo [Self P] i64 "Reads x of the P."))
-(impl Foo Q (defn foo [q p] (+ (get p :x) (get q :n))))
-(clear P)"#,
-        // an impl is for a type built from it
-        r#"(contract P (struct [x:i64]) "A P.")
-(trait Sum "Sums." (contract sum [Self] usize "Adds."))
-(impl Sum Vector<P> (defn sum [v] (len v)))
-(clear P)"#,
-    ];
-    for case in cases {
-        rejected(case, Code::ClearWhileUsed);
-    }
-}
-
 // A name the language uses for a type is not a struct's to take
 
 #[test]
@@ -265,19 +243,6 @@ fn the_question_and_bang_rules_hold_without_a_contract() {
 
 // A name an impl's function calls is in use
 
-#[test]
-fn a_name_an_impl_calls_cannot_be_cleared() {
-    rejected(
-        r#"(contract helper [i64] i64 "Adds one.")
-(defn helper [n] (+ n 1))
-(contract Q (struct [n:i64]) "A Q.")
-(trait Foo "Calls helper." (contract foo [Self] i64 "Calls helper."))
-(impl Foo Q (defn foo [q] (helper (get q :n))))
-(clear helper)"#,
-        Code::ClearWhileUsed,
-    );
-}
-
 // What is built in is not an impl's to replace
 
 #[test]
@@ -419,32 +384,6 @@ fn a_show_or_repr_written_later_is_used_by_code_checked_before_it() {
         printed[4],
         ["(Pair :a <Res> :n 1)", "[<Res>]", "a Res, shown"]
     );
-}
-
-#[test]
-fn a_cleared_type_made_again_does_not_show_the_old_way() {
-    let result = crate::support::run_steps(&[
-        r#"(contract Res (struct [id:i64]) "A resource.")
-(println (show (Res :id 1)))"#,
-        r#"(impl Show Res (defn show [r] "the old way"))"#,
-        r#"(println (show (Res :id 1)))"#,
-        "(clear Res)",
-        r#"(contract Res (struct [id:i64]) "A resource, made again.")
-(println (show (Res :id 2)))"#,
-    ]);
-    for step in &result {
-        assert_eq!(
-            step.outcome,
-            aba_driver::session::Outcome::Ran,
-            "{}",
-            step.text
-        );
-    }
-    let printed: Vec<String> = result
-        .iter()
-        .flat_map(|step| crate::support::printed_lines(&step.events))
-        .collect();
-    assert_eq!(printed, ["(Res :id 1)", "the old way", "(Res :id 2)"]);
 }
 
 #[test]

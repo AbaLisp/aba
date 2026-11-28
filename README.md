@@ -52,8 +52,8 @@ distance. If the file is missing, it handles the original Rust I/O error
 and prints a fallback message. The executable runs directly on the host
 without Aba or the Rust toolchain.
 
-File scripts use `i32` for unconstrained integer literals and `f64` for
-unconstrained floating-point literals. Use `[1 2]` for a fixed array,
+File scripts and `aba --eval` default to `i32` for unconstrained integers
+and `f64` for unconstrained floating-point literals. Use `[1 2]` for a fixed array,
 `![1 2]` for a vector, and `(tuple 1 true)` for a mixed-type tuple.
 Read an element with `(at xs index)` or use `(get xs index)` to handle
 absence. Quoted UTF-8 text is read-only.

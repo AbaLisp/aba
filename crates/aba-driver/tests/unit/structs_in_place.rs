@@ -696,50 +696,6 @@ fn closures_keep_what_they_capture_in_place_as_before() {
 }
 
 #[test]
-fn top_level_structs_are_set_cleared_and_dropped_as_before() {
-    let ran = crate::support::run_steps(&[
-        r#"(contract Tag (struct [n:i64]) "T.")"#,
-        r#"(impl Drop Tag (defn drop! [t] (println (show (get t :n)))))"#,
-        r#"(contract P (struct [a:i64 t:Tag]) "P.")"#,
-        r#"(var p (P :a 1 :t (Tag :n 5)))"#,
-        r#"(get p :a)"#,
-        r#"(clear p)"#,
-        r#"(var p 7)"#,
-        r#"p"#,
-        r#"(contract Q (struct [x:i64 y:i64 z:i64]) "Q.")"#,
-        r#"(def q (Q :x 1 :y 2 :z 3))"#,
-        r#"(def after 9)"#,
-        r#"(show [(get q :z) after])"#,
-        r#"(clear q)"#,
-        r#"(def q (Q :x 4 :y 5 :z 6))"#,
-        r#"(show [(get q :y) after])"#,
-    ]);
-    let got: Vec<(Outcome, String)> = ran
-        .iter()
-        .map(|run| (run.outcome, run.text.replace('\n', " / ")))
-        .collect();
-    let want = [
-        (Outcome::Ran, r#"(contract Tag (struct [n:i64]))"#),
-        (Outcome::Ran, r#"(impl Drop Tag)"#),
-        (Outcome::Ran, r#"(contract P (struct [a:i64 t:Tag]))"#),
-        (Outcome::Ran, r#"p:P"#),
-        (Outcome::Ran, r#"1:i64"#),
-        (Outcome::Ran, r#"5"#),
-        (Outcome::Ran, r#"p:i64"#),
-        (Outcome::Ran, r#"7:i64"#),
-        (Outcome::Ran, r#"(contract Q (struct [x:i64 y:i64 z:i64]))"#),
-        (Outcome::Ran, r#"q:Q"#),
-        (Outcome::Ran, r#"after:i64"#),
-        (Outcome::Ran, r#""[3 9]":str"#),
-        (Outcome::Ran, r#""#),
-        (Outcome::Ran, r#"q:Q"#),
-        (Outcome::Ran, r#""[5 9]":str"#),
-    ];
-    let want: Vec<(Outcome, String)> = want.iter().map(|(o, t)| (*o, t.to_string())).collect();
-    assert_eq!(got, want);
-}
-
-#[test]
 fn top_level_structs_are_kept_as_their_fields_as_before() {
     let source = r#"@(derive Equal Copy) (contract Point (struct [x:i64 y:i64]) "A point.")
 (contract Tag (struct [n:i64]) "Says when it goes.")

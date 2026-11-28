@@ -11,7 +11,4 @@
 (defn set-g! [w] (put! w :who g))
 (var w (W :who a))
 (set-g! w)
-(clear set-g!)
-(clear g)
-(println "g is cleared")
 (println (get (get w :who) :name))

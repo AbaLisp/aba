@@ -959,7 +959,7 @@ impl<'emitter, 'program> Body<'emitter, 'program> {
                 from_bytes,
                 ..
             } => {
-                let twin = format!("C_{}", names::type_ident(&layout.name));
+                let twin = format!("C_{}", names::ident(&layout.name));
                 let inner = self.code(value).to_borrow();
                 let text = match from_bytes {
                     true => format!("{twin}_from_bytes({inner})"),
@@ -1040,11 +1040,7 @@ impl<'emitter, 'program> Body<'emitter, 'program> {
             Const::None => "None".to_string(),
             Const::Enum(definition, case) => {
                 let case = &definition.cases[*case as usize].0;
-                format!(
-                    "{}::{}",
-                    names::type_ident(&definition.name),
-                    names::ident(case)
-                )
+                format!("{}::{}", names::ident(&definition.name), names::ident(case))
             }
             Const::Variant(definition, case) => {
                 let of = Type::Variant(definition.clone());

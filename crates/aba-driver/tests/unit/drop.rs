@@ -6,7 +6,7 @@ use aba_core::errors::codes::Code;
 use aba_core::errors::diagnostic::{Colour, Kind};
 use aba_driver::session::{Outcome, Session, with_big_stack};
 
-use crate::support::{failure, run, run_steps};
+use crate::support::{failure, run};
 
 /// A type whose drop says its name.
 const NOISY: &str = r#"(contract Noisy (struct [name:str]) "Says when it goes.")
@@ -117,7 +117,7 @@ fn a_holder_drops_itself_then_what_it_holds() {
 }
 
 #[test]
-fn top_level_values_drop_when_the_program_ends_or_are_cleared() {
+fn top_level_values_drop_when_the_program_ends() {
     let ran = with_big_stack(|| {
         let mut session = Session::new();
         let mut events = Vec::new();
@@ -135,12 +135,6 @@ fn top_level_values_drop_when_the_program_ends_or_are_cleared() {
     });
     assert_eq!(ran.0, Outcome::Ran, "{}", ran.2);
     assert_eq!(ran.1, ["last", "drop b", "drop a"]);
-    let steps = run_steps(&[NOISY, "(def g (Noisy :name \"g\"))", "(clear g)"]);
-    assert!(
-        crate::support::printed_lines(&steps[2].events).contains(&"drop g".to_string()),
-        "{}",
-        steps[2].text
-    );
 }
 
 #[test]
@@ -269,10 +263,11 @@ fn a_name_read_in_an_argument_before_one_that_leaves_drops_once() {
 fn what_a_paused_dread_holds_drops_when_the_dread_goes() {
     // as Rust drops a future it never polls again: its live locals drop
     let printed = printed(
-        r#"(def d (dread (fn [] (def n (Noisy :name "top")) (yield) nil)))
-(resume d)
-(clear d)
-(println "cleared")
+        r#"(do
+  (def d (dread (fn [] (def n (Noisy :name "top")) (yield) nil)))
+  (resume d)
+  nil)
+(println "paused")
 (contract inner [] nil "Pauses one call deep.")
 (defn inner [] (def m (Noisy :name "deep")) (yield) nil)
 (contract f [] nil "A dread made and paused in a function.")
@@ -289,7 +284,7 @@ fn what_a_paused_dread_holds_drops_when_the_dread_goes() {
         printed,
         [
             "drop top",
-            "cleared",
+            "paused",
             "drop deep",
             "drop outer",
             "end",

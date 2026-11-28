@@ -35,7 +35,7 @@ impl Compiler {
         wanted: Option<&str>,
     ) -> Result<Prepared, (Diagnostic, bool)> {
         let resolve = &|name: &str| self.macro_key(name);
-        let form = if self.gathering_file {
+        let form = if self.mode.uses_script_rules() {
             self.macros.expand_with_sites(form, resolve, sites)
         } else {
             self.macros.expand(form, resolve)

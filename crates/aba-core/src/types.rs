@@ -243,16 +243,11 @@ pub enum Link {
         symbol: String,
         params: Vec<CType>,
         ret: CType,
-        /// `:blocking`: called on a thread of its own.
-        blocking: bool,
     },
-    /// A Rust function: one Aba's runtime gives, by name, or one from a
-    /// crates.io crate, by its path, with crate and version: `strsim 0.11`.
-    Rust {
-        name: String,
-        from_crate: Option<String>,
-        exact: bool,
-    },
+    /// A function supplied by Aba's runtime.
+    Runtime { name: String },
+    /// A Rust function from a named dependency or the standard library.
+    Rust { path: String },
 }
 
 /// A type parameter and the traits it is bound to: `T:Equal+Show`.
@@ -1043,66 +1038,6 @@ impl Type {
             // `Box<Ref<mut T>>` holds one as surely as a vector of them
             Type::Struct(def) => def.generic.given().any(Type::holds_mut_borrow),
             Type::Variant(def) => def.generic.given().any(Type::holds_mut_borrow),
-            _ => false,
-        }
-    }
-
-    /// Whether this type is, or is built from, the type named `name`, or a copy
-    /// of a generic one such as `Stack<i64>` for `Stack`.
-    pub fn mentions(&self, name: &str, types: &Types) -> bool {
-        self.mentions_in(name, types, &mut Vec::new())
-    }
-
-    fn mentions_in(&self, name: &str, types: &Types, seen: &mut Vec<String>) -> bool {
-        let named = |def_name: &str, family: &str| def_name == name || family == name;
-        match self {
-            Type::Struct(def) => {
-                if named(&def.name, def.family()) {
-                    return true;
-                }
-                if seen.contains(&def.name) {
-                    return false;
-                }
-                seen.push(def.name.clone());
-                let fields = types.fields(def).unwrap_or_default();
-                fields
-                    .iter()
-                    .any(|field| field.mentions_in(name, types, seen))
-            }
-            Type::Variant(def) => {
-                if named(&def.name, def.family()) {
-                    return true;
-                }
-                if seen.contains(&def.name) {
-                    return false;
-                }
-                seen.push(def.name.clone());
-                let cases = types.cases(def).unwrap_or_default();
-                cases
-                    .iter()
-                    .flatten()
-                    .any(|held| held.mentions_in(name, types, seen))
-            }
-            Type::Enum(def) => def.name == name,
-            Type::Handle(def) => def.name == name,
-            Type::Tuple(items) => items.iter().any(|item| item.mentions(name, types)),
-            Type::Array(item, _)
-            | Type::Vector(item)
-            | Type::Option(item)
-            | Type::Chan(item)
-            | Type::Items(item)
-            | Type::Dread(item) => item.mentions_in(name, types, seen),
-            Type::Result(ok, err) => {
-                ok.mentions_in(name, types, seen) || err.mentions_in(name, types, seen)
-            }
-            Type::Ref { inner, .. } => inner.mentions_in(name, types, seen),
-            Type::Function(function) => {
-                function
-                    .params
-                    .iter()
-                    .any(|p| p.ty.mentions_in(name, types, seen))
-                    || function.ret.mentions_in(name, types, seen)
-            }
             _ => false,
         }
     }

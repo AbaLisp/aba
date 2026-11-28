@@ -36,6 +36,7 @@ fn a_rust_extern_names_the_runtime_function_it_binds() {
         "@(extern \"Rust\" \"println\") (contract println [str] nil)",
         "@(extern \"Rust\" \"rt\" \"println\") (contract println [str] nil)",
         "@(extern \"Rust\" \"rt\" \"rt::\") (contract println [str] nil)",
+        "@(extern \"Rust\" \"strsim 0.11\" \"strsim::levenshtein\") (contract edits [str str] usize)",
     ] {
         assert_eq!(failure(unsaid).kind, Kind::Error(Code::BadForm), "{unsaid}");
     }
@@ -46,7 +47,7 @@ fn c_function_imports_require_header_contracts() {
     for annotation in [
         r#"@(extern "C")"#,
         r#"@(extern "C" "libm")"#,
-        r#"@[unsafe (extern "C" "libm" "cos" :blocking)]"#,
+        r#"@[unsafe (extern "C" "libm" "cos")]"#,
         r#"@[unsafe (extern "C" math "cos")]"#,
     ] {
         let source = format!("{annotation}\n(contract cos [f64] f64)");
@@ -64,4 +65,14 @@ fn an_unknown_foreign_language_is_rejected() {
     let error = failure(r#"@(extern "Cobol") (contract f [] i64)"#);
     assert_eq!(error.kind, Kind::Error(Code::BadForm));
     assert!(error.headline.contains("Cobol"));
+}
+
+#[test]
+fn c_extern_rejects_unknown_options() {
+    let error = failure(
+        r#"@[unsafe (extern "C" native "absolute" :blocking)]
+(contract c-abs (c-function))"#,
+    );
+    assert_eq!(error.kind, Kind::Error(Code::BadForm));
+    assert_eq!(error.headline, "unknown extern option `:blocking`");
 }

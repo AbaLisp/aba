@@ -22,7 +22,6 @@ use crate::names;
 use crate::printer::{self, Unnamed};
 use crate::runtime;
 use crate::shape;
-use crate::tree;
 
 /// One thing a program holds, in the order the checker accepted them.
 enum Item {
@@ -36,8 +35,6 @@ enum Item {
         slot: Slot,
         name: String,
         path: String,
-        from_crate: Option<String>,
-        exact: bool,
         function: Rc<FnType>,
         span: Span,
     },
@@ -83,21 +80,6 @@ enum Item {
         node: Node,
         locals: Vec<Bound>,
         shown_as: Option<String>,
-    },
-    /// What a session's `(clear name)` took out: a function nothing
-    /// names. It keeps its place, so the places after it stay.
-    Gone,
-    /// A session's `(clear name)` of a top-level value: the value is
-    /// dropped here.
-    Drop {
-        slot: Slot,
-        /// Where the clear is written, for rustc's word on the drop.
-        span: Span,
-    },
-    /// A session's `(clear Name)` of a type: the name is free for another
-    /// type from here on.
-    Forget {
-        name: String,
     },
     /// An impl: the trait, the type as Aba writes it, and each function.
     Impl {
@@ -287,36 +269,18 @@ impl Program {
                         declared: info.ty.clone(),
                     });
                 }
-                if let (
-                    Some(Link::Rust {
-                        name: path,
-                        from_crate,
-                        exact,
-                    }),
-                    Some(slot),
-                    Type::Function(function),
-                ) = (&info.link, info.slot, &info.ty)
-                    && (*exact || from_crate.is_some())
+                if let (Some(Link::Rust { path }), Some(slot), Type::Function(function)) =
+                    (&info.link, info.slot, &info.ty)
                 {
                     self.items.push(Item::CrateFunction {
                         slot,
                         name: name.to_string(),
                         path: path.clone(),
-                        from_crate: from_crate.clone(),
-                        exact: *exact,
                         function: Rc::clone(function),
                         span,
                     });
                 }
-                if let (
-                    Some(Link::Rust {
-                        name,
-                        from_crate: None,
-                        exact: false,
-                    }),
-                    Some(slot),
-                ) = (&info.link, info.slot)
-                {
+                if let (Some(Link::Runtime { name }), Some(slot)) = (&info.link, info.slot) {
                     self.items.push(Item::Native {
                         slot,
                         name: name.clone(),
@@ -406,23 +370,18 @@ impl Program {
     /// The structs and variants that hold themselves with nothing in
     /// between that Rust keeps elsewhere, by family name.
     fn boxed_families(&self, emitter: &Emitter) -> HashSet<String> {
-        names::start_types();
         let mut holds: HashMap<String, Vec<String>> = HashMap::new();
         for item in &self.items {
             let (family, held) = match item {
                 Item::Type(NewType::Struct(definition)) => {
                     let of = Type::Struct(Rc::clone(definition));
-                    (names::type_ident(definition.family()), emitter.fields(&of))
+                    (names::ident(definition.family()), emitter.fields(&of))
                 }
                 Item::Type(NewType::Variant(definition)) => {
                     let of = Type::Variant(Rc::clone(definition));
                     let cases = emitter.cases(&of);
                     let held: Vec<Type> = cases.into_iter().flatten().collect();
-                    (names::type_ident(definition.family()), held)
-                }
-                Item::Forget { name } => {
-                    names::forget_type(name);
-                    continue;
+                    (names::ident(definition.family()), held)
                 }
                 _ => continue,
             };
@@ -511,13 +470,7 @@ impl Program {
                     };
                     emitter.globals.insert(*slot, global);
                 }
-                Item::Type(_)
-                | Item::Run { .. }
-                | Item::Impl { .. }
-                | Item::Drop { .. }
-                | Item::Gone
-                | Item::Generic { .. }
-                | Item::Forget { .. } => {}
+                Item::Type(_) | Item::Run { .. } | Item::Impl { .. } | Item::Generic { .. } => {}
             }
         }
     }
@@ -525,12 +478,8 @@ impl Program {
     /// The impls a user wrote that Rust has a trait for, by the type's
     /// name as Aba writes it.
     fn user_impls(&self, emitter: &Emitter) -> HashMap<String, UserImpls> {
-        names::start_types();
         let mut found: HashMap<String, UserImpls> = HashMap::new();
         for item in &self.items {
-            if let Item::Forget { name } = item {
-                names::forget_type(name);
-            }
             let Item::Impl {
                 trait_name,
                 type_name,
@@ -539,7 +488,7 @@ impl Program {
             else {
                 continue;
             };
-            let entry = found.entry(names::type_ident(type_name)).or_default();
+            let entry = found.entry(names::ident(type_name)).or_default();
             for method in methods {
                 let path = emitter.function_path(method.slot);
                 match (trait_name.as_str(), method.name.as_str()) {
@@ -560,66 +509,6 @@ impl Program {
         found
     }
 
-    /// Takes a session's `(clear name)`, written at `span`: the top-level values
-    /// in `slots` are dropped here, and a type of that name is forgotten.
-    pub fn clear(&mut self, name: &str, slots: &[Slot], span: Span) {
-        self.c_exports
-            .retain(|export| !slots.contains(&export.slot));
-        let dropped: Vec<Slot> = slots
-            .iter()
-            .copied()
-            .filter(|slot| {
-                self.items
-                    .iter()
-                    .any(|item| matches!(item, Item::Value { slot: held, .. } if held == slot))
-            })
-            .collect();
-        for slot in dropped {
-            self.items.push(Item::Drop { slot, span });
-        }
-        // A function nothing calls is not written any more: what it
-        // names is then free of it.
-        for index in 0..self.items.len() {
-            let Item::Function { slot, .. } = &self.items[index] else {
-                continue;
-            };
-            let slot = *slot;
-            if slots.contains(&slot) && !self.is_named_elsewhere(slot, index) {
-                self.items[index] = Item::Gone;
-            }
-        }
-        let is_type = self.items.iter().any(|item| match item {
-            Item::Type(NewType::Struct(definition)) => definition.family() == name,
-            Item::Type(NewType::Variant(definition)) => definition.family() == name,
-            Item::Type(NewType::Enum(definition)) => definition.name == name,
-            Item::Type(NewType::Handle(definition)) => definition.name == name,
-            _ => false,
-        });
-        if is_type {
-            self.items.push(Item::Forget {
-                name: name.to_string(),
-            });
-        }
-    }
-
-    /// Whether anything but the item at index `own` names the top-level slot.
-    fn is_named_elsewhere(&self, slot: Slot, own: usize) -> bool {
-        let names = |node: &Node| {
-            let mut named: HashSet<Slot> = HashSet::new();
-            tree::globals_named(node, &mut named);
-            named.contains(&slot)
-        };
-        self.items.iter().enumerate().any(|(index, item)| {
-            index != own
-                && match item {
-                    Item::Function { function, .. } => names(&function.body),
-                    Item::Value { node, .. } | Item::Run { node, .. } => names(node),
-                    Item::Impl { methods, .. } => methods.iter().any(|method| method.slot == slot),
-                    _ => false,
-                }
-        })
-    }
-
     /// How many things the program holds. A session notes it before an
     /// entry, to say where the entry starts.
     pub fn len(&self) -> usize {
@@ -638,7 +527,7 @@ impl Program {
         added.into_iter().any(|item| {
             matches!(
                 item,
-                Item::Value { .. } | Item::Run { .. } | Item::Drop { .. } | Item::CFunction { .. }
+                Item::Value { .. } | Item::Run { .. } | Item::CFunction { .. }
             )
         })
     }
@@ -689,7 +578,6 @@ impl Program {
         let mut main_lines: Vec<String> = Vec::new();
         // Generic functions' bodies, checked apart from the program.
         let mut generics = String::new();
-        names::start_types();
         // Each C function is linked whether or not it is called, so one
         // its library does not have is found before anything runs.
         let c_functions: Vec<String> = self
@@ -719,10 +607,7 @@ impl Program {
         }
         for (index, item) in self.items.iter().enumerate() {
             let is_live = run.starts_at().is_some_and(|starts_at| index >= starts_at);
-            let runs_code = matches!(
-                item,
-                Item::Value { .. } | Item::Run { .. } | Item::Drop { .. }
-            );
+            let runs_code = matches!(item, Item::Value { .. } | Item::Run { .. });
             if run.starts_at() == Some(index) {
                 main_lines.push("rt::mute(false);".to_string());
             }
@@ -731,7 +616,7 @@ impl Program {
             }
             match item {
                 Item::Type(NewType::Struct(definition)) => {
-                    let name = names::type_ident(definition.family());
+                    let name = names::ident(definition.family());
                     let user = user.get(&name).unwrap_or(&none);
                     text.push_str(&declarations::struct_text(&emitter, definition, user));
                     if let Some(layout) = emitter.c_layout(definition) {
@@ -741,7 +626,7 @@ impl Program {
                     }
                 }
                 Item::Type(NewType::Variant(definition)) => {
-                    let name = names::type_ident(definition.family());
+                    let name = names::ident(definition.family());
                     let user = user.get(&name).unwrap_or(&none);
                     text.push_str(&declarations::variant_text(&emitter, definition, user));
                 }
@@ -754,7 +639,7 @@ impl Program {
                         .as_deref()
                         .or(definition.c_pointer.then_some("rt::Ptr"));
                     if let Some(path) = path {
-                        let name = names::type_ident(&definition.name);
+                        let name = names::ident(&definition.name);
                         text.push_str(&format!("type {name} = {path};\n"));
                     }
                 }
@@ -791,15 +676,6 @@ impl Program {
                     // Woven abaisms run once the form has done its part.
                     main_lines.push("rt::run_ready();".to_string());
                 }
-                Item::Drop { slot, span } => {
-                    // A value every function can reach is kept to the end,
-                    // and one a dread took is the dread's to drop.
-                    if emitter.is_local_of_main(*slot) && !emitter.is_taken_global(*slot) {
-                        let name = emitter.global_var(*slot, true).text;
-                        main_lines.push(emitter.mark(*span, &format!("drop({name});")));
-                    }
-                }
-                Item::Forget { name } => names::forget_type(name),
                 Item::CFunction {
                     slot,
                     link,
@@ -815,22 +691,17 @@ impl Program {
                 Item::CrateFunction {
                     slot,
                     path,
-                    from_crate,
-                    exact,
                     function,
                     span,
                     ..
                 } => {
-                    if let Some(from_crate) = from_crate {
-                        text.push_str(&format!("{}{from_crate}\n", crates::CRATE_LINE));
-                    }
                     let name = emitter.function_path(*slot);
                     // What rustc finds in it is where the contract does
                     // not say what the crate's function takes or gives.
-                    let function_text = crates::crate_function_text(&name, path, function, *exact);
+                    let function_text = crates::crate_function_text(&name, path, function);
                     text.push_str(&emitter.mark(*span, &function_text));
                 }
-                Item::Native { .. } | Item::Impl { .. } | Item::Gone | Item::Declared { .. } => {}
+                Item::Native { .. } | Item::Impl { .. } | Item::Declared { .. } => {}
             }
         }
         // An entry that starts after everything adds nothing to run.
@@ -1190,8 +1061,8 @@ fn function_text(emitter: &Emitter, name: &str, function: &FnNode) -> String {
 /// through an `Option`, `Result` or `Array`, not a `Vector`, which Rust keeps elsewhere.
 fn families_in_place(value_type: &Type, found: &mut Vec<String>) {
     match value_type {
-        Type::Struct(definition) => found.push(names::type_ident(definition.family())),
-        Type::Variant(definition) => found.push(names::type_ident(definition.family())),
+        Type::Struct(definition) => found.push(names::ident(definition.family())),
+        Type::Variant(definition) => found.push(names::ident(definition.family())),
         Type::Option(item) | Type::Array(item, _) => families_in_place(item, found),
         Type::Result(ok, err) => {
             families_in_place(ok, found);

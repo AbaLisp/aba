@@ -15,7 +15,7 @@ pub(crate) fn fixture() -> &'static Path {
         )
         .expect("copy the fixture's public header");
         let built = Command::new("cc")
-            .args(["-shared", "-fPIC", "-pthread", "-O0", "-o"])
+            .args(["-shared", "-fPIC", "-o"])
             .arg(dir.join("libcfix.so"))
             .arg(&source)
             .status()

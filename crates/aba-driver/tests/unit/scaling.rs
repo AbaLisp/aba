@@ -66,31 +66,6 @@ fn checking_a_use_of_a_struct_does_not_walk_every_field_inside_it_again() {
     );
 }
 
-/// A function with a long body, `name`, under `contract`, and `rounds`
-/// rounds of clearing a name nothing uses and then calling the function.
-fn clear_then_call(contract: &str, rounds: usize) -> (String, String) {
-    const LINES: usize = 1_500;
-    let body = "(+ x x x x x x x x x x)\n".repeat(LINES);
-    let function = format!("{contract}\n(defn long [t x]\n{body}x)\n(long 1 1)");
-    let cycles = "(def unused 1)\n(clear unused)\n(long 1 1)\n".repeat(rounds);
-    (function, cycles)
-}
-
-#[test]
-fn clearing_a_name_a_generic_function_does_not_use_keeps_its_copies() {
-    const ROUNDS: usize = 30;
-    // checking the long body again each round is tens of times slower
-    const MOST_TIMES_SLOWER: u32 = 4;
-    let (function, cycles) = clear_then_call("(contract long [i64 i64] i64 \"L.\")", ROUNDS);
-    let plain = quickest(&function, &cycles);
-    let (function, cycles) = clear_then_call("(contract long<T> [T i64] i64 \"L.\")", ROUNDS);
-    let generic = quickest(&function, &cycles);
-    assert!(
-        generic <= plain * MOST_TIMES_SLOWER,
-        "{plain:?} with a plain function, {generic:?} with a generic one"
-    );
-}
-
 /// A function that builds a vector of `items` items by handing it from
 /// call to call, each adding one, and the form that builds forty of them.
 fn handed_on(items: usize) -> (String, String) {

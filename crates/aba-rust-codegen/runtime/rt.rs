@@ -1074,8 +1074,6 @@ mod rt {
         running: bool,
         /// Waiting on a channel, to be woken by it.
         blocked: bool,
-        /// Waiting on a blocking C call, to be woken when it returns.
-        in_call: bool,
         /// In the queue of abaisms ready to run.
         ready: bool,
         /// Which of its waits it is in: a channel that kept it from an
@@ -1128,7 +1126,6 @@ mod rt {
                     done: false,
                     running: false,
                     blocked: false,
-                    in_call: false,
                     ready: false,
                     wait: 0,
                     woven,
@@ -1341,33 +1338,6 @@ mod rt {
             flags.ready = true;
         }
         locked(&READY).push_back(Arc::clone(task));
-        settle();
-    }
-
-    /// How many blocking C calls are running on threads of their own.
-    static IN_FLIGHT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-
-    /// Told whenever a blocking call ends or an abaism becomes ready, so
-    /// code that cannot pause, waiting for either, goes on.
-    static SETTLED: (Mutex<u64>, Condvar) = (Mutex::new(0), Condvar::new());
-
-    fn settle() {
-        *locked(&SETTLED.0) += 1;
-        SETTLED.1.notify_all();
-    }
-
-    fn wait_settled(done: &dyn Fn() -> bool) {
-        let mut seen = locked(&SETTLED.0);
-        loop {
-            let ready = !locked(&READY).is_empty();
-            if done() || ready || IN_FLIGHT.load(Ordering::SeqCst) == 0 {
-                return;
-            }
-            seen = SETTLED
-                .1
-                .wait(seen)
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
-        }
     }
 
     /// Runs the test the program was started with, by its Aba name, as `aba test` asks.
@@ -1560,12 +1530,7 @@ mod rt {
                 for one in on {
                     one.channel.queue(one.sending, Waiter::Unpaused);
                 }
-                let mut stepped = step();
-                // A blocking call that ends may make an abaism ready.
-                if !stepped && IN_FLIGHT.load(Ordering::SeqCst) > 0 {
-                    wait_settled(&|| false);
-                    stepped = true;
-                }
+                let stepped = step();
                 for one in on {
                     one.channel.leave(one.sending);
                 }
@@ -1737,59 +1702,6 @@ mod rt {
         ChanItems { channel }
     }
 
-    // ---- Rust crates ----
-
-    /// A value a Rust function gave, as Aba's type `A`.
-    pub trait IntoAba<A> {
-        fn into_aba(self) -> A;
-    }
-
-    macro_rules! number_into_aba {
-        ($($ty:ty),*) => {$(
-            impl IntoAba<$ty> for $ty {
-                fn into_aba(self) -> $ty {
-                    self
-                }
-            }
-        )*};
-    }
-    number_into_aba!(i8, i16, i32, i64, i128, isize, u8, u16, u32, u64, u128, usize, f32, f64);
-    impl IntoAba<bool> for bool {
-        fn into_aba(self) -> bool {
-            self
-        }
-    }
-    impl IntoAba<char> for char {
-        fn into_aba(self) -> char {
-            self
-        }
-    }
-    impl IntoAba<String> for String {
-        fn into_aba(self) -> String {
-            self
-        }
-    }
-    impl IntoAba<String> for &str {
-        fn into_aba(self) -> String {
-            self.to_string()
-        }
-    }
-    impl<A, R: IntoAba<A>> IntoAba<Option<A>> for Option<R> {
-        fn into_aba(self) -> Option<A> {
-            self.map(IntoAba::into_aba)
-        }
-    }
-    impl<A, R: IntoAba<A>> IntoAba<Vec<A>> for Vec<R> {
-        fn into_aba(self) -> Vec<A> {
-            self.into_iter().map(IntoAba::into_aba).collect()
-        }
-    }
-    impl<A, R: IntoAba<A>, E: std::fmt::Display> IntoAba<Result<A, String>> for Result<R, E> {
-        fn into_aba(self) -> Result<A, String> {
-            self.map(IntoAba::into_aba).map_err(|error| error.to_string())
-        }
-    }
-
     // ---- C ----
 
     impl Show for Ptr {
@@ -1837,133 +1749,6 @@ mod rt {
     /// `(errno)`.
     pub fn errno() -> i32 {
         ERRNO.with(std::cell::Cell::get)
-    }
-
-    /// A value that goes to another thread although Rust cannot see that it may: a blocking
-    /// C call and what it gives, which the thread that made the call waits for.
-    pub struct Unshared<T>(pub T);
-    // SAFETY: the thread that gives one waits until the other is done.
-    unsafe impl<T> Send for Unshared<T> {}
-
-    impl<R, F: FnOnce() -> R> Unshared<F> {
-        fn call(self) -> R {
-            (self.0)()
-        }
-    }
-
-    /// Used when `ABA_THREADS` does not say: a whole number from 1 up.
-    const DEFAULT_CALLS: usize = 64;
-
-    static CALLS: (Mutex<usize>, Condvar) = (Mutex::new(0), Condvar::new());
-
-    fn most_calls() -> usize {
-        static MOST: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
-        *MOST.get_or_init(|| {
-            std::env::var("ABA_THREADS")
-                .ok()
-                .and_then(|value| value.trim().parse::<usize>().ok())
-                .filter(|most| *most >= 1)
-                .unwrap_or(DEFAULT_CALLS)
-        })
-    }
-
-    fn take_call_room() {
-        let mut running = locked(&CALLS.0);
-        while *running >= most_calls() {
-            running = CALLS
-                .1
-                .wait(running)
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
-        }
-        *running += 1;
-    }
-
-    fn give_call_room() {
-        *locked(&CALLS.0) -= 1;
-        CALLS.1.notify_one();
-    }
-
-    /// Runs a C call marked `:blocking` on a thread of its own. An abaism or a dread that
-    /// makes it pauses until it returns. With no thread to be had, the call runs here.
-    pub fn blocking<R, F: FnOnce() -> R>(call: Unshared<F>) -> R {
-        take_call_room();
-        let finished = Arc::new(AtomicBool::new(false));
-        let task = current();
-        let job = Mutex::new(Some(call));
-        let run_job = || {
-            let call = locked(&job).take().expect("the call runs once");
-            let result = Unshared(call.call());
-            (result, errno_now())
-        };
-        IN_FLIGHT.fetch_add(1, Ordering::SeqCst);
-        let (result, errno) = std::thread::scope(|scope| {
-            let flag = Arc::clone(&finished);
-            let waiter = task.clone();
-            let started = std::thread::Builder::new().spawn_scoped(scope, move || {
-                let ended = run_job();
-                // Room is given back as the call returns: the caller may be
-                // a paused abaism that waits on others to run first.
-                give_call_room();
-                let woken = match &waiter {
-                    Some(task) => {
-                        let mut flags = locked(&task.flags);
-                        flag.store(true, Ordering::SeqCst);
-                        let woken = flags.in_call;
-                        flags.in_call = false;
-                        flags.blocked = flags.blocked && !woken;
-                        woken && flags.woven
-                    }
-                    None => {
-                        flag.store(true, Ordering::SeqCst);
-                        false
-                    }
-                };
-                IN_FLIGHT.fetch_sub(1, Ordering::SeqCst);
-                if let Some(task) = waiter.filter(|_| woken) {
-                    make_ready(&task);
-                }
-                settle();
-                ended
-            });
-            let thread = match started {
-                Ok(thread) => thread,
-                Err(_) => {
-                    IN_FLIGHT.fetch_sub(1, Ordering::SeqCst);
-                    let ended = run_job();
-                    give_call_room();
-                    return ended;
-                }
-            };
-            match &task {
-                Some(task) => loop {
-                    {
-                        let mut flags = locked(&task.flags);
-                        if finished.load(Ordering::SeqCst) {
-                            break;
-                        }
-                        flags.blocked = true;
-                        flags.in_call = true;
-                    }
-                    pause_current(task);
-                },
-                None => {
-                    while !finished.load(Ordering::SeqCst) {
-                        if !step() {
-                            wait_settled(&|| finished.load(Ordering::SeqCst));
-                        }
-                    }
-                }
-            }
-            match thread.join() {
-                Ok(ended) => ended,
-                Err(_) => {
-                    flush();
-                    std::process::exit(101);
-                }
-            }
-        });
-        ERRNO.with(|kept| kept.set(errno));
-        result.0
     }
 
     // ---- the natives of aba/io ----

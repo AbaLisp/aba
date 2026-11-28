@@ -70,7 +70,6 @@ pub struct Emitter<'program> {
     pub needs_lockfile: Cell<bool>,
     unbuilt: RefCell<Vec<String>>,
     renamed: RefCell<Vec<Renamed>>,
-    taken_globals: RefCell<HashSet<Slot>>,
 }
 
 /// A name this crate made in Rust, and the Aba name it stands for.
@@ -100,18 +99,7 @@ impl<'program> Emitter<'program> {
             needs_lockfile: Cell::new(false),
             unbuilt: RefCell::new(Vec::new()),
             renamed: RefCell::new(Vec::new()),
-            taken_globals: RefCell::new(HashSet::new()),
         }
-    }
-
-    /// Notes that a fn given to a dread took the top-level value in `slot`.
-    pub fn note_taken_global(&self, slot: Slot) {
-        self.taken_globals.borrow_mut().insert(slot);
-    }
-
-    /// Whether a fn given to a dread took the top-level value in `slot`.
-    pub fn is_taken_global(&self, slot: Slot) -> bool {
-        self.taken_globals.borrow().contains(&slot)
     }
 
     /// The Aba places marked so far, in the order of their numbers.
@@ -203,7 +191,7 @@ impl<'program> Emitter<'program> {
 
     /// Whether values of the type are held through a `Box`.
     pub fn is_boxed(&self, value_type: &Type) -> bool {
-        family_of(value_type).is_some_and(|family| self.boxed.contains(&names::type_ident(family)))
+        family_of(value_type).is_some_and(|family| self.boxed.contains(&names::ident(family)))
     }
 
     /// The Rust type that holds a struct's fields or a variant's cases: its
@@ -211,8 +199,8 @@ impl<'program> Emitter<'program> {
     pub fn body_name(&self, value_type: &Type) -> String {
         let family = family_of(value_type).unwrap_or("unknown");
         match self.is_boxed(value_type) {
-            true => format!("{}Body", names::type_ident(family)),
-            false => names::type_ident(family),
+            true => format!("{}Body", names::ident(family)),
+            false => names::ident(family),
         }
     }
 
@@ -227,7 +215,7 @@ impl<'program> Emitter<'program> {
     /// A value of the type, from the Rust that makes its fields or case.
     pub fn wrap_body(&self, value_type: &Type, body: &str) -> String {
         match (self.is_boxed(value_type), family_of(value_type)) {
-            (true, Some(family)) => format!("{}(Box::new({body}))", names::type_ident(family)),
+            (true, Some(family)) => format!("{}(Box::new({body}))", names::ident(family)),
             _ => body.to_string(),
         }
     }

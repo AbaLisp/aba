@@ -8,7 +8,6 @@ mod audit_run5;
 mod audit_run6;
 mod audit_types;
 mod bits;
-mod blocking;
 mod borrow_holes;
 mod bytes;
 mod c_structs;

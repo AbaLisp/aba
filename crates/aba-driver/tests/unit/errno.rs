@@ -1,6 +1,5 @@
 //! `(errno)`: the error number the last C call left, as C's `errno`. It is
-//! read on the thread that made the call, so a `:blocking` call, which runs
-//! on another thread, brings its own back.
+//! captured immediately after the call returns.
 
 use aba_core::errors::codes::Code;
 use aba_core::errors::diagnostic::Kind;
@@ -25,18 +24,16 @@ fn errno_is_zero_before_any_c_call() {
 }
 
 #[test]
-fn errno_is_captured_from_direct_and_blocking_calls() {
+fn errno_is_captured_from_a_c_call() {
     let dependency = c_fixture_dependency();
-    for option in ["", " :blocking"] {
-        let source = format!(
-            r#"{dependency}
-@[unsafe (extern "C" native "open_read_only"{option})]
+    let source = format!(
+        r#"{dependency}
+@[unsafe (extern "C" native "open_read_only")]
 (contract c-open (c-function))
 (unsafe (c-open "/no/such/file"))
 (errno)"#
-        );
-        assert_eq!(last(&source), NO_SUCH_FILE);
-    }
+    );
+    assert_eq!(last(&source), NO_SUCH_FILE);
 }
 
 #[test]

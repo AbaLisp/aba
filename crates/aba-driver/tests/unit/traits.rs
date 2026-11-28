@@ -109,10 +109,6 @@ fn trait_rules_are_checked_before_anything_runs() {
             Code::UnknownName,
         ),
         (with(&[POINT, "(impl Copy Point)"]), Code::BadForm),
-        (
-            with(&[POINT, AREA, impl_point, "(clear Area)"]),
-            Code::ClearWhileUsed,
-        ),
     ]);
 }
 
@@ -216,13 +212,10 @@ fn comp_is_built_from_compare() {
             "true:bool",
         ),
     ]);
-    assert_codes(&[
-        (
-            with(&[POINT, "(< (Point :x 1.0 :y 2.0) (Point :x 1.0 :y 2.0))"]),
-            Code::MissingTrait,
-        ),
-        ("(clear Order)".to_string(), Code::BadForm),
-    ]);
+    assert_codes(&[(
+        with(&[POINT, "(< (Point :x 1.0 :y 2.0) (Point :x 1.0 :y 2.0))"]),
+        Code::MissingTrait,
+    )]);
 }
 
 #[test]

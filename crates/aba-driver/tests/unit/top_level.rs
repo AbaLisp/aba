@@ -9,7 +9,7 @@ use aba_core::errors::codes::Code;
 use aba_core::errors::diagnostic::Kind;
 use aba_driver::session::Outcome;
 
-use crate::support::{failure, run, run_steps};
+use crate::support::{failure, run};
 
 const AT: &str = r#"(contract at! [mut Vector<i64> usize] Ref<mut i64> "Item i, to change.")
 (defn at! [v i] (get v i))"#;
@@ -211,22 +211,6 @@ fn a_function_cannot_name_a_top_level_def() {
     );
 }
 
-#[test]
-fn clearing_a_function_leaves_the_static_it_read() {
-    let steps = run_steps(&[
-        "@static\n(def x [1 2 3])",
-        r#"(contract f [] usize "Reads x.")
-(defn f [] (len x))"#,
-        "(f)",
-        "(clear f)",
-        "(len x)",
-    ]);
-    for step in &steps {
-        assert_eq!(step.outcome, Outcome::Ran, "{}", step.text);
-    }
-    assert_eq!(steps[4].text, "3:usize");
-}
-
 // Each way a call once reached a top-level var its caller had borrowed.
 // All were accepted, and stopped only by a panic as they ran
 
@@ -322,9 +306,8 @@ fn a_borrow_of_a_top_level_var_lives_across_calls() {
 (defn double [n] (* n 2))
 (contract run [(fn [i64] i64) i64] i64 "Calls its argument.")
 (defn run [k n] (k n))
-(def r (at! v 2))
-(set! r (run double 4))
-(clear r)
+(do (def r (at! v 2))
+    (set! r (run double 4)))
 (println (show v))"#
     ));
     assert!(text.ends_with("[1 2 8]"), "{text}");

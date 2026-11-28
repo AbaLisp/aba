@@ -10,7 +10,4 @@
 (defn look [] g)
 (var r:Ref<Noisy> a)
 (set! r (look))
-(clear look)
-(clear g)
-(println "g is cleared")
 (println (get r :name))

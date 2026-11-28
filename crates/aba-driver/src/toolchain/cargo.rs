@@ -4,39 +4,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use super::json::Json;
-use aba_rust_codegen::{CRATE_LINE, Dependency, dependency_alias as alias};
+use aba_rust_codegen::{Dependency, dependency_alias as alias};
 
 #[path = "../../../aba-rust-codegen/runtime/lock.rs"]
 mod lock;
-
-/// A crate a program uses: its name as Rust writes it, and the version.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Wanted {
-    pub name: String,
-    pub version: String,
-}
-
-/// The crates the Rust of a program says it uses.
-pub fn wanted_in(rust: &str) -> Vec<Wanted> {
-    let mut wanted: Vec<Wanted> = Vec::new();
-    for line in rust.lines() {
-        let Some(spec) = line.strip_prefix(CRATE_LINE) else {
-            continue;
-        };
-        let mut parts = spec.split_whitespace();
-        let (Some(name), version) = (parts.next(), parts.next()) else {
-            continue;
-        };
-        let one = Wanted {
-            name: name.to_string(),
-            version: version.unwrap_or("*").to_string(),
-        };
-        if !wanted.contains(&one) {
-            wanted.push(one);
-        }
-    }
-    wanted
-}
 
 /// A crate built, ready for rustc: the name a program writes it by, and
 /// its library.
@@ -81,21 +52,12 @@ pub(crate) struct CargoBuild<'a> {
 }
 
 impl CargoBuild<'_> {
-    fn project(&self, wanted: &[Wanted], named: &[Dependency]) -> std::io::Result<()> {
+    fn project(&self, named: &[Dependency]) -> std::io::Result<()> {
         use std::fmt::Write;
         std::fs::create_dir_all(self.folder)?;
         let mut manifest = String::from(
             "[package]\nname = \"aba-script-deps\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\n[workspace]\n\n[lib]\npath = \"lib.rs\"\n\n[dependencies]\n",
         );
-        for entry in wanted {
-            writeln!(
-                manifest,
-                "{} = {}",
-                toml_string(&entry.name),
-                toml_string(&entry.version)
-            )
-            .unwrap();
-        }
         let mut exports = String::new();
         for (index, dependency) in named.iter().enumerate() {
             let alias = alias(index);
@@ -112,8 +74,7 @@ impl CargoBuild<'_> {
             let settings = settings.join(", ");
             let duplicates = named
                 .iter()
-                .any(|other| other.package == dependency.package && other != dependency)
-                || wanted.iter().any(|other| other.name == dependency.package);
+                .any(|other| other.package == dependency.package && other != dependency);
             if duplicates {
                 // Cargo may resolve two aliases to the same package ID. It allows
                 // that across different manifest edges, but not within one manifest.
@@ -173,8 +134,8 @@ impl CargoBuild<'_> {
         command.output()
     }
 
-    pub fn build(&self, wanted: &[Wanted], named: &[Dependency]) -> std::io::Result<Linked> {
-        self.project(wanted, named)?;
+    pub fn build(&self, named: &[Dependency]) -> std::io::Result<Linked> {
+        self.project(named)?;
         let resolved = self.folder.join(RESOLVED_LOCK);
         let cached_lock = self.cache.join(RESOLVED_LOCK);
         if let Some(saved) = self.lock {
@@ -230,9 +191,6 @@ impl CargoBuild<'_> {
                     .member("manifest_path")
                     .and_then(Json::as_text)
                     .is_some_and(|path| Path::new(path) == self.folder.join("Cargo.toml"));
-            let is_legacy = wanted
-                .iter()
-                .any(|entry| entry.name.replace('-', "_") == rust_name);
             let library = message
                 .member("filenames")
                 .map(Json::items)
@@ -247,7 +205,7 @@ impl CargoBuild<'_> {
                 {
                     dependencies.push(parent.to_path_buf());
                 }
-                if (is_root && !named.is_empty()) || is_legacy {
+                if is_root && !named.is_empty() {
                     crates.push(Built {
                         name: rust_name,
                         library,

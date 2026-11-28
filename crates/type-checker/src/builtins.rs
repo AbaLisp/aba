@@ -594,25 +594,7 @@ pub const BUILTINS: [(&str, &str); 36] = [
 ];
 
 /// The session's commands: they act on a live session and are not part of the language.
-pub const COMMANDS: [(&str, &str); 3] = [
-    (
-        "clear",
-        concat!(
-            "Remove a name you defined, and its contract, so you can define it\n",
-            "again, even with another type.\n",
-            "\n",
-            "    (def x 5)\n",
-            "    (clear x)\n",
-            "    (def x \"five\")\n",
-            "    x   # \"five\"\n",
-            "\n",
-            "Defining a name twice is an error that says to clear it first. Code\n",
-            "that used the old name keeps the old one. Built-ins cannot be cleared.\n",
-            "Write it on its own, not inside another form.\n",
-            "\n",
-            "Rust: no such command; the nearest is shadowing: let x = \"five\";",
-        ),
-    ),
+pub const COMMANDS: [(&str, &str); 2] = [
     (
         "doc",
         concat!(

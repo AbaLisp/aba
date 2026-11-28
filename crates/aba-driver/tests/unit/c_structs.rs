@@ -118,11 +118,6 @@ fn only_plain_c_data_goes_in_a_c_struct() {
 (contract P (struct [a:i32]) "No.")"#,
             Code::BadForm,
         ),
-        (
-            r#"@(extern "C" :blocking)
-(contract P (struct [a:i32]) "No.")"#,
-            Code::BadForm,
-        ),
         // plain data: wrap it in an Aba struct to own what it holds
         (
             r#"@(extern "C")

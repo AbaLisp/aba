@@ -289,11 +289,7 @@ impl Body<'_, '_> {
                         .cases
                         .iter()
                         .map(|(case, _)| {
-                            format!(
-                                "{}::{}",
-                                names::type_ident(&definition.name),
-                                names::ident(case)
-                            )
+                            format!("{}::{}", names::ident(&definition.name), names::ident(case))
                         })
                         .collect(),
                     _ => Vec::new(),

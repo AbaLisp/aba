@@ -26,8 +26,3 @@ aba-core = { path = "../aba-core" }
 aba-rust-codegen = { path = "../aba-rust-codegen" }
 type-checker = { path = "../type-checker" }
 nu-ansi-term = "0.50"
-
-[dev-dependencies]
-# serial_test lets the tests that read the process-wide pending-results
-# counter run without another promise-making test moving it underneath them
-serial_test = "4"

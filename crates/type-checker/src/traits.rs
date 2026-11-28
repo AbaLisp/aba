@@ -48,8 +48,6 @@ pub struct ImplInfo {
     /// The types it gives a generic trait: `[i64]` for `Iter<i64>`.
     pub trait_args: Vec<Type>,
     pub slots: Vec<(String, Slot)>,
-    /// The top-level names its functions use, so `clear` can refuse.
-    pub uses: BTreeSet<String>,
 }
 
 /// One impl for every instance of a generic type: `(impl Show Stack<T>
@@ -81,8 +79,6 @@ pub struct ImplPlan {
     pub type_name: String,
     pub head: String,
     pub methods: Vec<(String, Slot, Rc<FnNode>)>,
-    /// The top-level names its functions use.
-    pub uses: BTreeSet<String>,
 }
 
 fn method(name: &str, params: Vec<Type>, ret: Type, doc: &str) -> Method {
@@ -528,14 +524,13 @@ impl Checker {
             .iter()
             .map(|p| (p.name.clone(), Type::Param(p.clone())))
             .collect();
-        let uses = std::cell::RefCell::new(BTreeSet::new());
         let checked = functions.iter().zip(&slots).try_fold(
             Vec::new(),
             |mut methods, ((name, (function, at, default)), (_, slot))| {
                 let method = def
                     .method(name)
                     .expect("functions follow the trait's contracts");
-                let (node, used) = self.check_impl_fn(
+                let (node, _) = self.check_impl_fn(
                     method,
                     &ty,
                     &names,
@@ -544,7 +539,6 @@ impl Checker {
                     trait_name,
                     &trait_args,
                 )?;
-                uses.borrow_mut().extend(used);
                 methods.push((name.clone(), *slot, node));
                 Ok(methods)
             },
@@ -579,7 +573,6 @@ impl Checker {
             type_name,
             head,
             methods,
-            uses: uses.into_inner(),
         }))
     }
 

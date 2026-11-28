@@ -16,7 +16,6 @@ pub enum Code {
     MutArgumentNotVar,
     SetNotVar,
     AlreadyDefined,
-    ClearWhileUsed,
     TypeMismatch,
     UntypedParameter,
     UnknownItemType,
@@ -40,8 +39,11 @@ pub enum Code {
     VarInFunction,
 }
 
-/// Every code, in the order of its number: the first is `E0001`.
-const ALL: [Code; 34] = [
+/// E0013 is retired. Keep the numbers of the later diagnostics stable.
+const RETIRED_ID: usize = 13;
+
+/// Every code, in the order of its number.
+const ALL: [Code; 33] = [
     Code::WrongArgumentType,
     Code::UnknownName,
     Code::WrongArgumentCount,
@@ -54,7 +56,6 @@ const ALL: [Code; 34] = [
     Code::MutArgumentNotVar,
     Code::SetNotVar,
     Code::AlreadyDefined,
-    Code::ClearWhileUsed,
     Code::TypeMismatch,
     Code::UntypedParameter,
     Code::UnknownItemType,
@@ -86,13 +87,18 @@ impl Code {
     /// The code as shown: `E` and four digits, e.g. `E0001`.
     pub fn id(self) -> String {
         let index = ALL.iter().position(|code| *code == self).unwrap_or(0);
-        format!("E{:04}", index + 1)
+        let number = index + 1;
+        format!("E{:04}", number + usize::from(number >= RETIRED_ID))
     }
 
     /// The code for `E0001`, or `None` when no code has that id.
     pub fn parse(id: &str) -> Option<Code> {
         let number: usize = id.strip_prefix('E')?.parse().ok()?;
-        ALL.get(number.checked_sub(1)?).copied()
+        if number == RETIRED_ID {
+            return None;
+        }
+        ALL.get(number.checked_sub(1 + usize::from(number > RETIRED_ID))?)
+            .copied()
     }
 
     /// The long explanation `(explain CODE)` prints: what the error means, a
@@ -176,11 +182,13 @@ Fixed:
     (defn double [n] (* n 2))
 
 Wrong, as strsim::levenshtein gives usize:
-    @(extern \"Rust\" \"strsim 0.11\" \"strsim::levenshtein\")
+    (depends-on distance {:crate \"strsim\" :version \"0.11\"})
+    @(extern \"Rust\" distance \"levenshtein\")
     (contract edits [str str] u64 \"One-letter edits.\")
 
 Fixed:
-    @(extern \"Rust\" \"strsim 0.11\" \"strsim::levenshtein\")
+    (depends-on distance {:crate \"strsim\" :version \"0.11\"})
+    @(extern \"Rust\" distance \"levenshtein\")
     (contract edits [str str] usize \"One-letter edits.\")"
             }
             Code::PredicateNotBool => {
@@ -228,8 +236,7 @@ Fixed:
     (set! count 1)"
             }
             Code::AlreadyDefined => {
-                "A name can be defined only once. (clear name) frees it
-so it can be defined again.
+                "A name can be defined only once in the same scope.
 
 Wrong:
     (def a 1)
@@ -237,19 +244,7 @@ Wrong:
 
 Fixed:
     (def a 1)
-    (clear a)
-    (def a 2)"
-            }
-            Code::ClearWhileUsed => {
-                "A name cannot be cleared while another definition uses it. Clear
-that one first.
-
-Wrong:
-    (clear double)        # quad calls double
-
-Fixed:
-    (clear quad)
-    (clear double)"
+    (def b 2)"
             }
             Code::TypeMismatch => {
                 "A value has a different type from the one this place needs: an if

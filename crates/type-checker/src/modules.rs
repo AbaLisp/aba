@@ -68,7 +68,7 @@ impl Checker {
             .map(|(name, _)| name.clone())
             .collect();
         for name in owned {
-            self.apply_clear(&name);
+            self.forget_definition(&name);
             self.owners.remove(&name);
             self.exports.remove(&name);
         }

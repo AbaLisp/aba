@@ -1,4 +1,4 @@
-//! Session commands: `clear`, `doc` and `explain`. They act on a live
+//! Session commands: `doc` and `explain`. They act on a live
 //! session, so they go at the top level of anything a session runs, and
 //! nowhere else.
 
@@ -10,7 +10,7 @@ use aba_driver::session::{Event, Outcome, with_big_stack};
 
 use crate::support::{failure, run, run_steps};
 
-const COMMANDS: [&str; 3] = ["clear", "doc", "explain"];
+const COMMANDS: [&str; 2] = ["doc", "explain"];
 
 fn folder(test: &str, files: &[(&str, &str)]) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("aba-commands-{test}-{}", std::process::id()));
@@ -37,11 +37,7 @@ fn run_main(dir: PathBuf) -> (Outcome, Vec<Event>, String) {
 
 #[test]
 fn a_command_inside_another_form_is_refused() {
-    let sources = [
-        "(do (doc def))",
-        "(def a (explain E0001))",
-        "(if true (clear a) nil)",
-    ];
+    let sources = ["(do (doc def))", "(def a (explain E0001))"];
     for source in sources {
         let error = failure(source);
         assert_eq!(error.kind, Kind::Error(Code::BadForm), "{source}");
@@ -62,8 +58,6 @@ fn a_command_with_the_wrong_shape_says_how_to_write_it() {
     let cases = [
         ("(doc)", "`doc` takes one name", "(doc double)"),
         ("(doc a b)", "`doc` takes one name", "(doc double)"),
-        ("(clear)", "`clear` takes one name", "(clear double)"),
-        ("(clear a b)", "`clear` takes one name", "(clear double)"),
         (
             "(explain)",
             "`explain` takes one error code",
@@ -132,7 +126,7 @@ fn doc_of_a_name_with_no_contract_or_no_doc_says_so() {
 
 #[test]
 fn a_file_can_use_every_command() {
-    let main = "(def a 1)\n(doc def)\n(explain E0001)\n(clear a)\n(def a 2)\n(println (show a))";
+    let main = "(def a 1)\n(doc def)\n(explain E0001)\n(println (show a))";
     let (outcome, events, text) = run_main(folder("file", &[("main.aba", main)]));
     assert_eq!(outcome, Outcome::Ran, "{text}");
     let doc_of_def = run("(doc def)").events.remove(0);
@@ -143,12 +137,20 @@ fn a_file_can_use_every_command() {
         )),
         "{text}"
     );
-    assert_eq!(events.last(), Some(&Event::Printed("2\n".to_string())));
+    assert_eq!(events.last(), Some(&Event::Printed("1\n".to_string())));
+}
+
+#[test]
+fn clear_is_an_ordinary_name() {
+    assert_eq!(failure("(clear a)").kind, Kind::Error(Code::UnknownName));
+    let run = run("(def clear 7) clear");
+    assert_eq!(run.outcome, Outcome::Ran, "{}", run.text);
+    assert!(run.text.ends_with("7:i64"), "{}", run.text);
 }
 
 #[test]
 fn a_contract_file_refuses_a_command() {
-    for command in ["(doc def)", "(explain E0001)", "(clear new)"] {
+    for command in ["(doc def)", "(explain E0001)"] {
         let contracts = format!("(contract new [] Vector<i64> \"An empty queue.\")\n{command}");
         let dir = folder(
             "contract-file",
@@ -175,7 +177,7 @@ fn a_contract_file_refuses_a_command() {
 
 #[test]
 fn commands_are_the_sessions_not_forms_of_the_language() {
-    for command in ["doc", "explain", "clear"] {
+    for command in COMMANDS {
         assert!(
             !type_checker::FORMS.iter().any(|(name, _)| *name == command),
             "{command} is listed as a form"

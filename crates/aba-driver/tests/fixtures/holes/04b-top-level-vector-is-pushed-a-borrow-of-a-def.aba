@@ -9,7 +9,4 @@
 (defn look [] g)
 (var rs:Vector<Ref<Noisy>> [])
 (push! rs (look))
-(clear look)
-(clear g)
-(println "g is cleared")
 (each [r rs] (println (get r :name)))

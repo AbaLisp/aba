@@ -68,7 +68,7 @@ pub struct Compiler {
     modules: ModuleLoading,
     macros: Macros,
     annotations: Annotations,
-    gathering_file: bool,
+    mode: CompileMode,
     expansions: Vec<macros::Expansion>,
     rust_dependencies: HashMap<(usize, String), String>,
     c_dependencies: HashMap<(usize, String), CBinding>,
@@ -86,6 +86,28 @@ pub struct Compiler {
     /// What the forms of the entry being taken say without running: a
     /// contract's head, a name bound. Each is shown once its form has run.
     pub(crate) said: Vec<Said>,
+}
+
+#[derive(Clone, Copy)]
+enum CompileMode {
+    File,
+    Eval,
+    Session,
+}
+
+impl CompileMode {
+    fn uses_script_rules(self) -> bool {
+        matches!(self, Self::File | Self::Eval)
+    }
+
+    fn checker(self) -> Checker {
+        let mut checker = Checker::default();
+        if self.uses_script_rules() {
+            checker.default_integer = Type::I32;
+            checker.v1_scripts = true;
+        }
+        checker
+    }
 }
 
 /// Something a form says without running, and where the form ends in the
@@ -118,14 +140,14 @@ fn contract_name(expr: &Expr) -> String {
 }
 
 impl Compiler {
-    fn new(roots: Vec<PathBuf>, loader: impl SourceLoader + 'static, script: bool) -> Self {
-        let mut compiler = Self {
+    fn new(roots: Vec<PathBuf>, loader: impl SourceLoader + 'static, mode: CompileMode) -> Self {
+        Self {
             sources: Sources::new(),
-            checker: Checker::default(),
+            checker: mode.checker(),
             modules: ModuleLoading::new(roots, loader),
             macros: Macros::default(),
             annotations: Annotations::default(),
-            gathering_file: script,
+            mode,
             expansions: Vec::new(),
             rust_dependencies: HashMap::new(),
             c_dependencies: HashMap::new(),
@@ -136,18 +158,11 @@ impl Compiler {
             program: Some(aba_rust_codegen::Program::new()),
             entered: Vec::new(),
             said: Vec::new(),
-        };
-        if script {
-            compiler.checker.default_integer = Type::I32;
-            compiler.checker.v1_scripts = true;
-        } else {
-            compiler.checker.slot_width = None;
         }
-        compiler
     }
 
     pub fn for_sources(roots: Vec<PathBuf>, loader: impl SourceLoader + 'static) -> Self {
-        Self::new(roots, loader, true)
+        Self::new(roots, loader, CompileMode::File)
     }
 
     pub fn for_files() -> Self {
@@ -155,11 +170,15 @@ impl Compiler {
     }
 
     pub(crate) fn for_evaluation(roots: Vec<PathBuf>) -> Self {
-        Self::new(roots, FileSources, false)
+        Self::new(roots, FileSources, CompileMode::Eval)
+    }
+
+    pub(crate) fn for_session(roots: Vec<PathBuf>) -> Self {
+        Self::new(roots, FileSources, CompileMode::Session)
     }
 
     fn reset_program(&mut self) {
-        self.checker = Checker::default();
+        self.checker = self.mode.checker();
         self.macros = Macros::default();
         self.annotations = Annotations::default();
         self.modules.reset();
@@ -170,12 +189,6 @@ impl Compiler {
         self.early_run.clear();
         self.program = Some(aba_rust_codegen::Program::new());
         self.artifacts = NativeArtifacts::default();
-        if self.gathering_file {
-            self.checker.default_integer = Type::I32;
-            self.checker.v1_scripts = true;
-        } else {
-            self.checker.slot_width = None;
-        }
     }
 
     pub(crate) fn reset_evaluation(&mut self) {
@@ -355,7 +368,7 @@ impl Compiler {
         // the forms that ran ahead of their place
         let mut early: Vec<usize> = Vec::new();
         // a form of the entry itself, not of a module it imports
-        let entry = !self.gathering_file && !self.modules.is_importing();
+        let entry = !matches!(self.mode, CompileMode::File) && !self.modules.is_importing();
         for (index, form) in aba_core::reader::forms(source, id).enumerate() {
             let form = form.expect("the same text read the same way a moment ago");
             if limit.is_some_and(|limit| index >= limit) {
@@ -508,7 +521,7 @@ impl Compiler {
             Ok(Prepared::Ignored) => unreachable!("only lookahead skips prepared forms"),
             Err((error, _)) => return Err(Stop::panic(self.with_macro_template(error))),
         };
-        if self.gathering_file
+        if self.mode.uses_script_rules()
             && self.modules.in_local_import()
             && let ExprKind::Def {
                 value,
@@ -574,7 +587,7 @@ impl Compiler {
         checked: &Checked,
         events: &mut dyn FnMut(Event),
     ) -> Result<(), Stop> {
-        let imported_action = self.gathering_file
+        let imported_action = self.mode.uses_script_rules()
             && self.modules.is_importing()
             && matches!(checked.plan, Plan::Value { .. });
         if imported_action {
@@ -676,14 +689,6 @@ impl Compiler {
                     ));
                 }
             },
-            // The program drops the value where the clear is, and rustc says whether it may.
-            Command::Clear(name, at) => {
-                let stored = self.checker.stored_name(&name);
-                let slots = self.checker.clear(&name, at).map_err(Stop::panic)?;
-                if let Some(program) = &mut self.program {
-                    program.clear(&stored, &slots, at);
-                }
-            }
         }
         Ok(())
     }

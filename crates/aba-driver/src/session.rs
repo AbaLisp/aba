@@ -65,8 +65,16 @@ impl Session {
     /// A session whose `aba/` imports are found in `roots`, tried in
     /// order. Nothing is loaded until something is imported.
     pub fn with_library(roots: Vec<PathBuf>) -> Session {
+        Self::new_with_compiler(Compiler::for_session(roots))
+    }
+
+    pub(crate) fn for_evaluation() -> Session {
+        Self::new_with_compiler(Compiler::for_evaluation(stdlib::roots()))
+    }
+
+    fn new_with_compiler(compiler: Compiler) -> Session {
         Self {
-            compiler: Compiler::for_evaluation(roots),
+            compiler,
             offline: false,
             history: Vec::new(),
             work_folder: None,

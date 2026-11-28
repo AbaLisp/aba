@@ -131,10 +131,7 @@ fn holds_a_drop(emitter: &Emitter, value_type: &Type, seen: &mut HashSet<String>
             holds_a_drop(emitter, &ok, seen) || holds_a_drop(emitter, &err, seen)
         }
         Type::Struct(definition) => {
-            if emitter
-                .dropped
-                .contains(&names::type_ident(definition.family()))
-            {
+            if emitter.dropped.contains(&names::ident(definition.family())) {
                 return true;
             }
             if !seen.insert(definition.name.clone()) {
@@ -147,10 +144,7 @@ fn holds_a_drop(emitter: &Emitter, value_type: &Type, seen: &mut HashSet<String>
                 .any(|field| holds_a_drop(emitter, field, seen))
         }
         Type::Variant(definition) => {
-            if emitter
-                .dropped
-                .contains(&names::type_ident(definition.family()))
-            {
+            if emitter.dropped.contains(&names::ident(definition.family())) {
                 return true;
             }
             if !seen.insert(definition.name.clone()) {
@@ -321,7 +315,7 @@ fn impls_text(
 pub fn struct_text(emitter: &Emitter, definition: &Rc<StructDef>, user: &UserImpls) -> String {
     let of = Type::Struct(Rc::clone(definition));
     let fields = emitter.fields(&of);
-    let name = names::type_ident(definition.family());
+    let name = names::ident(definition.family());
     let body_name = emitter.body_name(&of);
     let parts = headers(&definition.sources, &definition.generic, "rt::Show");
     let shared = shared_params(&definition.generic);
@@ -399,7 +393,7 @@ pub fn struct_text(emitter: &Emitter, definition: &Rc<StructDef>, user: &UserImp
 pub fn variant_text(emitter: &Emitter, definition: &Rc<VariantDef>, user: &UserImpls) -> String {
     let of = Type::Variant(Rc::clone(definition));
     let cases = emitter.cases(&of);
-    let name = names::type_ident(definition.family());
+    let name = names::ident(definition.family());
     let body_name = emitter.body_name(&of);
     let parts = headers(&definition.sources, &definition.generic, "rt::Show");
     let shared = shared_params(&definition.generic);
@@ -503,7 +497,7 @@ pub fn variant_text(emitter: &Emitter, definition: &Rc<VariantDef>, user: &UserI
 
 /// An enum of plain names as Rust: each case has its number.
 pub fn enum_text(definition: &EnumDef) -> String {
-    let name = names::type_ident(&definition.name);
+    let name = names::ident(&definition.name);
     let shown_as = shown_name(&definition.name);
     let mut declared: Vec<String> = Vec::with_capacity(definition.cases.len());
     let mut arms: Vec<String> = Vec::with_capacity(definition.cases.len());

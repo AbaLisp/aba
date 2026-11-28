@@ -29,7 +29,8 @@ fn an_aba_program_calls_a_function_of_a_crate_from_crates_io() {
     std::fs::write(
         &file,
         r#"(use aba/def) (use aba/io)
-@(extern "Rust" "strsim 0.11" "strsim::levenshtein")
+(depends-on distance {:crate "strsim" :version "0.11"})
+@(extern "Rust" distance "levenshtein")
 (contract edits [str str] usize "How many one-letter edits turn one text into the other.")
 (println (show (edits "kitten" "sitting")))
 "#,
@@ -61,20 +62,18 @@ fn a_crate_function_contract_with_another_number_type_is_refused_at_the_contract
     let errors = refusal_of(
         "crate-gives",
         r#"(use aba/def) (use aba/io) (use aba/compare)
-@(extern "Rust" "strsim 0.11" "strsim::levenshtein")
+(depends-on distance {:crate "strsim" :version "0.11"})
+@(extern "Rust" distance "levenshtein")
 (contract edits [str str] u64 "How many one-letter edits turn one text into the other.")
 (println (show (edits "kitten" "sitting")))
 "#,
     );
     let mismatch = format!("error[{}]", Code::ContractMismatch.id());
     assert!(errors.contains(&mismatch), "{errors}");
-    assert!(errors.contains("distance.aba:3:1"), "{errors}");
-    assert!(errors.contains("`u64`"), "{errors}");
-    assert!(
-        errors.contains("`strsim::levenshtein` gives `usize`"),
-        "{errors}"
-    );
-    assert!(errors.contains("help: write `usize`"), "{errors}");
+    assert!(errors.contains("distance.aba:4:1"), "{errors}");
+    assert!(errors.contains("[str str] u64"), "{errors}");
+    assert!(errors.contains("levenshtein"), "{errors}");
+    assert!(errors.contains("does not match"), "{errors}");
     assert!(!errors.contains("compare.aba"), "{errors}");
     assert!(!errors.contains("fault in Aba"), "{errors}");
 }
@@ -84,19 +83,18 @@ fn a_crate_function_contract_with_another_parameter_type_is_refused_at_the_contr
     let errors = refusal_of(
         "crate-takes",
         r#"(use aba/def) (use aba/io) (use aba/compare)
-@(extern "Rust" "strsim 0.11" "strsim::levenshtein")
+(depends-on distance {:crate "strsim" :version "0.11"})
+@(extern "Rust" distance "levenshtein")
 (contract edits [str i64] usize "How many one-letter edits turn one text into the other.")
 (println (show (edits "kitten" 7)))
 "#,
     );
     let mismatch = format!("error[{}]", Code::ContractMismatch.id());
     assert!(errors.contains(&mismatch), "{errors}");
-    assert!(errors.contains("distance.aba:3:1"), "{errors}");
-    assert!(errors.contains("`i64`"), "{errors}");
-    assert!(
-        errors.contains("`strsim::levenshtein` takes `&str`"),
-        "{errors}"
-    );
+    assert!(errors.contains("distance.aba:4:1"), "{errors}");
+    assert!(errors.contains("[str i64] usize"), "{errors}");
+    assert!(errors.contains("levenshtein"), "{errors}");
+    assert!(errors.contains("does not match"), "{errors}");
     assert!(!errors.contains("fault in Aba"), "{errors}");
 }
 

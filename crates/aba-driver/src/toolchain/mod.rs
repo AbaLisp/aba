@@ -180,19 +180,17 @@ impl Rustc {
 
     fn cargo(
         &self,
-        rust: &str,
         named: &[aba_rust_codegen::Dependency],
         needs_lockfile: bool,
         work_folder: &Path,
         options: BuildOptions<'_>,
         update: bool,
     ) -> io::Result<Option<crates::Linked>> {
-        let wanted = crates::wanted_in(rust);
-        if wanted.is_empty() && named.is_empty() && options.lock.is_none() && !needs_lockfile {
+        if named.is_empty() && options.lock.is_none() && !needs_lockfile {
             return Ok(None);
         }
         let folder = work_folder.join("dependencies");
-        let key = format!("{wanted:?} {named:?}");
+        let key = format!("{named:?}");
         let cache = std::path::absolute(
             kept::crates_folder(&key, &self.path).unwrap_or_else(|| folder.clone()),
         )?;
@@ -205,7 +203,7 @@ impl Rustc {
             lock: options.lock,
             update,
         }
-        .build(&wanted, named)
+        .build(named)
         .map(Some)
     }
 
@@ -220,14 +218,7 @@ impl Rustc {
             offline,
             lock: Some(lock),
         };
-        self.cargo(
-            &emitted.rust,
-            &emitted.dependencies,
-            true,
-            work_folder,
-            options,
-            true,
-        )?;
+        self.cargo(&emitted.dependencies, true, work_folder, options, true)?;
         Ok(())
     }
 
@@ -240,7 +231,7 @@ impl Rustc {
         make: Make,
         options: BuildOptions<'_>,
     ) -> io::Result<Built> {
-        let linked = self.cargo(rust, named, needs_lockfile, work_folder, options, false)?;
+        let linked = self.cargo(named, needs_lockfile, work_folder, options, false)?;
         // Cargo checks local crate changes and the saved resolution on each build.
         let libraries: Vec<_> = rust
             .lines()

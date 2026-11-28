@@ -1,6 +1,5 @@
 //! What a checked top-level form does when it runs.
 
-use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use aba_core::errors::span::Span;
@@ -98,9 +97,6 @@ pub enum Plan {
         locals: Vec<Bound>,
         /// How batch evaluation displays the result.
         repr: Rc<Hook>,
-        /// The top-level names it uses, which a dread it makes may still
-        /// use after it ends.
-        uses: BTreeSet<String>,
     },
 }
 
