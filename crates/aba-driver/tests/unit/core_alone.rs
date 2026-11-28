@@ -61,11 +61,9 @@ fn no_macro_is_there_without_an_import() {
 }
 
 #[test]
-fn an_unknown_prelude_macro_says_which_module_has_it() {
+fn an_unknown_defn_points_to_core_function_syntax() {
     let (_, text) = run(&["(defn f [] 1)"]);
-    assert!(text.contains("(use aba/stdlib)"), "{text}");
-    let (_, text) = run(&["(when true 1)"]);
-    assert!(text.contains("(use aba/stdlib)"), "{text}");
+    assert!(text.contains("(def NAME (fn [...] ...))"), "{text}");
 }
 
 #[test]

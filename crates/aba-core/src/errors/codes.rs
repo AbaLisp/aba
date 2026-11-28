@@ -110,9 +110,12 @@ impl Code {
 
 Wrong:
     (contract double [i64] i64 \"Double a number.\")
+    (def double (fn [n] (* n 2)))
     (double \"two\")
 
 Fixed:
+    (contract double [i64] i64 \"Double a number.\")
+    (def double (fn [n] (* n 2)))
     (double 2)"
             }
             Code::UnknownName => {
@@ -131,42 +134,41 @@ Fixed:
 lists.
 
 Wrong:
-    (double 1 2)
+    (len [1] [2])
 
 Fixed:
-    (double 1)"
+    (len [1])"
             }
             Code::UnknownType => {
-                "A type name is not one Aba knows. The base types are i64, u64, f64,
-char, bool, nil and str; the others are Array, Vector, Option, Result and
-the structs, enums and variants a contract defines.
+                "Aba could not resolve a type name. Check its spelling, or check that
+its declaration is in scope. Use (doc NAME) for a built-in type.
 
 Wrong:
-    (def n:i32 1)
+    (def n:int 1)
 
 Fixed:
-    (def n:i64 1)"
+    (def n:i32 1)"
             }
             Code::NotInV0 => {
-                "The form is part of the Aba design but not built yet, such as loop or
-quote. (doc NAME) explains each form that is built.
+                "Aba recognizes this form but has no implementation for it.
+Use (doc NAME) to look up a supported form.
 
 Wrong:
-    (loop (print 1))
+    (quote 42)
 
 Fixed:
-    (while true (print 1))"
+    42"
             }
             Code::MissingContract => {
                 "A top-level name holding a function needs a contract, which gives
 its types and its docs.
 
 Wrong:
-    (defn double [n] (* n 2))
+    (def double (fn [n] (* n 2)))
 
 Fixed:
     (contract double [i64] i64 \"Double a number.\")
-    (defn double [n] (* n 2))"
+    (def double (fn [n] (* n 2)))"
             }
             Code::ContractMismatch => {
                 "A definition does not match its contract: a different number of
@@ -176,10 +178,11 @@ contract must name the types the Rust function takes and gives.
 
 Wrong:
     (contract double [i64] i64 \"Double a number.\")
-    (defn double [a b] (* a 2))
+    (def double (fn [a b] (* a 2)))
 
 Fixed:
-    (defn double [n] (* n 2))
+    (contract double [i64] i64 \"Double a number.\")
+    (def double (fn [n] (* n 2)))
 
 Wrong, as strsim::levenshtein gives usize:
     (depends-on distance {:crate \"strsim\" :version \"0.11\"})
@@ -216,11 +219,11 @@ Fixed:
 name made with var.
 
 Wrong:
-    (def items [1])
+    (def items ![1])
     (push! items 2)
 
 Fixed:
-    (var items [1])
+    (var items ![1])
     (push! items 2)"
             }
             Code::SetNotVar => {
@@ -255,25 +258,25 @@ Wrong:
     (if 1 \"yes\" \"no\")
 
 Fixed:
-    (if (= 1 1) \"yes\" \"no\")"
+    (if (== 1 1) \"yes\" \"no\")"
             }
             Code::UntypedParameter => {
                 "A fn with no contract must give each parameter a type.
 
 Wrong:
-    (let [square (fn [x] (* x x))] (square 3))
+    ((fn [x] (* x x)) 3)
 
 Fixed:
-    (let [square (fn [x:i64] (* x x))] (square 3))"
+    ((fn [x:i32] (* x x)) 3)"
             }
             Code::UnknownItemType => {
                 "An empty vector gives no hint of what it will hold, so say it.
 
 Wrong:
-    (var items [])
+    (var items ![])
 
 Fixed:
-    (var items:Vector<i64> [])"
+    (var items:Vector<i32> ![])"
             }
             Code::UnexpectedClose => {
                 "A closing bracket has no matching opening bracket of its shape.
@@ -303,14 +306,14 @@ Fixed:
     (def name \"Ada\")"
             }
             Code::BadLiteral => {
-                "A number is too big for u64 or too small for i64, or a string has an
+                "A number exceeds the supported literal range, or a string has an
 escape Aba does not know. Escapes are \\n, \\t, \\\" and \\\\.
 
 Wrong:
-    (def big 99999999999999999999)
+    (def big:u128 340282366920938463463374607431768211456)
 
 Fixed:
-    (def big 9223372036854775807)"
+    (def big:u128 340282366920938463463374607431768211455)"
             }
             Code::UnknownCode => {
                 "explain takes an error code that exists, like E0001.
@@ -326,12 +329,12 @@ Fixed:
 name, or passed to an own parameter. After that the old name is empty.
 
 Wrong:
-    (var items [1 2])
+    (var items ![1 2])
     (def kept items)
     (len items)
 
 Fixed:
-    (var items [1 2])
+    (var items ![1 2])
     (def kept items)
     (len kept)
 
@@ -340,22 +343,22 @@ away at all: its owner still has it. Take it with own, or ask for a copy.
 
 Wrong:
     (contract keep [Vector<i64>] Vector<i64> \"Gives it back.\")
-    (defn keep [v] v)
+    (def keep (fn [v] v))
 
 Fixed:
     (contract keep [Vector<i64>] Vector<i64> \"Gives back a copy.\")
-    (defn keep [v] (clone v))"
+    (def keep (fn [v] (clone v)))"
             }
             Code::MatchNotExhaustive => {
                 "A match must say what happens for every case, so nothing slips
 through. Add the missing case, or _ for everything else.
 
 Wrong:
-    (match (get items 0)
+    (match (get [1 2] 0)
       (Some x) x)
 
 Fixed:
-    (match (get items 0)
+    (match (get [1 2] 0)
       (Some x) x
       None     0)"
             }
@@ -364,20 +367,22 @@ Fixed:
 leaving early. As the last form it says nothing.
 
 Wrong:
-    (defn double [n] (return (* n 2)))
+    (contract double [i32] i32)
+    (def double (fn [n] (return (* n 2))))
 
 Fixed:
-    (defn double [n] (* n 2))"
+    (contract double [i32] i32)
+    (def double (fn [n] (* n 2)))"
             }
             Code::MissingTrait => {
-                "An operator works only on types that have its trait: == and != need
-Equal, < > <= >= need Comp.
+                "An operator works only on types that implement its trait. For example,
+== requires Equal and < requires Comp.
 
 Wrong:
-    (< \"apple\" \"pear\")
+    (< [1] [2])
 
 Fixed:
-    (< (len \"apple\") (len \"pear\"))"
+    (< (len [1]) (len [1 2]))"
             }
             Code::CopyNotAllowed => {
                 "@(derive Copy) makes a struct copy like a number, so every field
@@ -397,15 +402,19 @@ Wrong:
     (break)
 
 Fixed:
-    (while true (break))"
+    (loop (break))"
             }
             Code::UnknownField => {
                 "A struct has only the fields its contract lists.
 
 Wrong:
+    (contract Point (struct [x:i32]))
+    (def point (Point :x 1))
     (get point :z)
 
 Fixed:
+    (contract Point (struct [x:i32]))
+    (def point (Point :x 1))
     (get point :x)"
             }
             Code::LiteralOutOfRange => {
@@ -425,35 +434,31 @@ different, or at nothing. Finish with the borrow first; a borrow ends at
 its last use. A borrow kept longer than its contract says is this too.
 
 Wrong:
-    (var items [1 2])
-    (do (def a (first items))
-        (push! items 3)
-        a)
+    (var items ![\"one\"])
+    (def first (at items 0))
+    (push! items \"two\")
+    (len first)
 
 Fixed:
-    (var items [1 2])
-    (do (def a (first items))
-        (print a)
-        (push! items 3))"
+    (var items ![\"one\"])
+    (def first (at items 0))
+    (len first)
+    (push! items \"two\")"
             }
             Code::BadBorrow => {
-                "A function whose contract returns a Ref must give back part of one of
-its parameters: the parameter itself, a field of it, or an item of it.
-Anything else would point at nothing once the function returns.
+                "When more than one parameter can lend a returned borrow, the
+contract must name its source.
 
 Wrong:
-    (contract five [i64] Ref<i64> \"A five.\")
-    (defn five [n] 5)
+    (contract first [Vector<str> Vector<str>] Ref<str>)
 
 Fixed:
-    (contract same [i64] Ref<i64> \"The number itself, not copied.\")
-    (defn same [n] n)"
+    (contract first [^left Vector<str> Vector<str>] Ref<^left str>)
+    (def first (fn [left right] (at left 0)))"
             }
             Code::TooDeep => {
-                "Aba stops at a size nothing written by hand reaches: forms nested more
-than 10,000 deep, a type nested more than 64 deep, or a macro whose
-expansion grows past 100,000 forms. Past these it would run out of stack or
-memory instead of giving an error.
+                "Aba limits how deeply forms and types can nest and how large macro
+expansions can grow. Check that each recursive expansion terminates.
 
 Wrong:
     (defmacro m [x] `(m [,x ,x]))
@@ -461,22 +466,18 @@ Wrong:
 
 Fixed:
     (defmacro twice [x] `(do ,x ,x))
-    (twice (print 1))"
+    (twice (+ 1 2))"
             }
             Code::AmbiguousName => {
                 "Two modules brought in with use both export the name, so it could
 mean either. Aba picks neither: import them with a prefix and say which.
 
 Wrong:
-    (use aba/strings)
-    (use paths)
-    (join \"a\" \"b\")
+    Calling join without a qualifier when two loaded modules supply it.
 
 Fixed:
-    (import aba/strings)
-    (import paths)
-    (strings/join [\"a\" \"b\"] \", \")
-    (paths/join \"a\" \"b\")"
+    Load the modules with import and qualify join with the intended
+    module name or alias."
             }
             Code::VarInFunction => {
                 "A function cannot name a top-level def or var. Each belongs to the
@@ -489,20 +490,20 @@ read.
 Wrong:
     (var count 0)
     (contract bump! [] nil \"Counts one more.\")
-    (defn bump! [] (set! count (+ count 1)) nil)
+    (def bump! (fn [] (set! count (+ count 1)) nil))
     (bump!)
 
 Fixed:
     (var count 0)
-    (contract bump! [mut i64] nil \"Counts one more.\")
-    (defn bump! [n] (set! n (+ n 1)) nil)
+    (contract bump! [mut i32] nil \"Counts one more.\")
+    (def bump! (fn [n] (set! n (+ n 1)) nil))
     (bump! count)
 
 Also fixed, for a value that does not change:
     @static
-    (def rate 3)
+    (def rate:i64 3)
     (contract tax [i64] i64 \"Three times n.\")
-    (defn tax [n] (* n rate))"
+    (def tax (fn [n] (* n rate)))"
             }
         }
     }

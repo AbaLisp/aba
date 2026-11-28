@@ -1,7 +1,7 @@
 //! Finding what a name refers to, telling the borrow checker how it is
 //! used, and what to say when nothing has the name.
 
-use crate::builtins::{BUILTINS, COMMANDS, FORMS, LIBRARY_MACROS, TYPES, is_builtin};
+use crate::builtins::{BUILTINS, COMMANDS, FORMS, TYPES, is_builtin};
 use crate::checker::{Checker, typed, written};
 use crate::scope::{Scope, Use};
 use aba_core::errors::ambiguous::Ambiguous;
@@ -79,8 +79,9 @@ impl Checker {
         if COMMANDS.iter().any(|(command, _)| *command == name) {
             return format!("`{name}` is a session command; (doc {name}) shows how to use it");
         }
-        if let Some((_, module)) = LIBRARY_MACROS.iter().find(|(m, _)| *m == name) {
-            return format!("`{name}` is a macro in {module}: write (use {module}) first");
+        if name == "defn" {
+            return "write a contract and define the function with (def NAME (fn [...] ...))"
+                .to_string();
         }
         if TYPES.iter().any(|(ty, _)| *ty == name) {
             return format!("`{name}` is a type; write it after a name, as n:{name}");

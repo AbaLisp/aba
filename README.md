@@ -1,9 +1,9 @@
 # Aba
 
-A small typed Lisp that compiles to Rust. Every function has a contract
-that says its types and what it does. Aba writes your program as Rust, and
-rustc checks it, borrows and all, before it runs. An error rustc finds is
-shown at the Aba line that caused it, in plain words.
+A small typed Lisp that compiles to Rust. A named top-level function has a
+contract that declares its types and can document what it does. Aba writes
+your program as Rust, and rustc checks it, borrows and all, before it runs.
+An error rustc finds is shown at the Aba line that caused it, in plain words.
 
 ## Install
 
@@ -16,23 +16,29 @@ You need three things first:
 Clone Aba and run `make deploy`:
 
 ```bash
-git clone https://git.utdgame.dev/aba-lang/aba.git
+git clone https://github.com/AbaLisp/aba.git
 cd aba
 make deploy
 ```
 
-This puts `aba` in `~/.local/bin`.
+This installs the compiler and its runtime, with `aba` in `~/.local/bin`.
+Try it without any additional libraries:
+
+```bash
+~/.local/bin/aba --eval '(+ 2 3)'
+# 5:i32
+```
+
 `make deploy system` installs under `/usr/local` instead, with sudo. To
 update, pull the repository and run `make deploy` again.
 
 ## Run the setup example
 
-From a checkout, build the driver with Cargo and run the example in a
+From the checkout, use the installed compiler to run the example in a
 temporary directory. The example declares its runtime functions inline.
 
 ```bash
-cargo build -p aba-driver
-aba_bin="$PWD/target/debug/aba"
+aba_bin="$HOME/.local/bin/aba"
 scratch="$(mktemp -d)"
 cp examples/setup.aba "$scratch/"
 cd "$scratch"
@@ -46,7 +52,8 @@ rm config.txt
 ```
 
 `check` validates the contracts, Rust signatures, and borrows without
-running the setup actions. The script reads its UTF-8 configuration,
+running the setup actions. It can download and build the Rust dependencies
+declared by the script. The script reads its UTF-8 configuration,
 calls the safe Rust function `strsim::levenshtein`, and prints the edit
 distance. If the file is missing, it handles the original Rust I/O error
 and prints a fallback message. The executable runs directly on the host
@@ -84,21 +91,25 @@ file exists, put public and foreign-exported contracts there. Use
 `@(export [c])` to expose an eligible function through the C ABI and
 `@[public (export [c])]` when callers need both interfaces.
 
-Libraries can define annotations that expand to built-in entries:
+Define an annotation that expands to built-in entries:
 
 ```lisp
-@public
 (defannotation smoke-test :on [function-contract] [] `[test])
+@smoke-test
+(contract check-config [] nil)
+(def check-config (fn [] nil))
 ```
 
-Import the library and apply the annotation to a function contract. The
-annotation has the same effect as `@test` when running `aba test`.
-Define a convention in the contract file when declarations there need it.
+The annotation has the same effect as `@test` when running `aba test`.
+Define it in the contract file when declarations there need it.
 
 ## Module search and runtime functions
 
-`aba` looks for modules first in the folders listed in `ABA_PATH`, then in
-`lib/aba` beside its own `bin` folder.
+Module imports work with a fresh install. Aba ships without a standard
+library. Use `import` to load your own Aba files with qualified names, or
+`use` to bring their public names into scope. Local paths are relative to
+the source file that imports them. For paths starting with `aba/`, the
+compiler searches `ABA_PATH`, then `lib/aba` beside its own `bin` folder.
 A script can call a runtime function without importing a library module by
 declaring its contract inline.
 
@@ -134,8 +145,21 @@ resolution. Direct execution of a built executable has no source
 lockfile to save.
 
 V1 targets host-native system scripts and safe Rust interop.
-Concurrency forms are prototype features. Run Aba scripts, including any Rust
+Run Aba scripts, including any Rust
 dependencies they build, with the same trust you would give shell scripts.
+
+## Coming soon
+
+Concurrency is planned beyond V1:
+
+- Language-level threads.
+- Cooperative tasks started with `weave`.
+- Typed channels for sending and receiving values, with `select` for waiting
+  on multiple channels.
+- Dreads that can pause with `yield` and continue with `resume`.
+
+The checkout includes experimental versions of tasks, channels, `select`,
+and dreads. Their syntax and behavior may change as they are ported.
 
 ## C imports
 
