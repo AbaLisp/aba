@@ -61,12 +61,13 @@ fn annotation_errors_report_the_effective_entry() {
         ("(defannotation source :on [contract] [] `(contract sample [] nil))\n@source (contract sample [] nil)".to_string(), "must produce a vector of built-in entries"),
         ("(defannotation test :on [contract] [] `[test])".to_string(), "already defined"),
         ("@(derive Copy Copy) (contract Point (struct [x:i64]))".to_string(), "duplicate derived trait"),
+        (format!("{convention}\n@smoke\n(contract takes-argument [i64] i64)"), "cannot be a test"),
     ];
     for (source, expected) in cases {
         let result = run(&source);
         assert_eq!(result.outcome, Outcome::Failed, "{source}");
         assert!(result.text.contains(expected), "{}", result.text);
-        if expected == "duplicate test annotation" {
+        if expected == "duplicate test annotation" || expected == "cannot be a test" {
             assert!(
                 result.text.contains("macro template at input:1:"),
                 "{}",

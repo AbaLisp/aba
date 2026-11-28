@@ -19,7 +19,7 @@ impl Checker {
     pub(crate) fn with_signature<T>(
         &self,
         name: &str,
-        public: bool,
+        public: Option<Span>,
         check: impl FnOnce() -> T,
     ) -> T {
         self.signatures
@@ -37,9 +37,9 @@ impl Checker {
         span: Span,
     ) -> Result<(), Diagnostic> {
         let signatures = self.signatures.borrow();
-        if !signatures.last().is_some_and(|(_, public)| *public) {
+        let Some((_, Some(annotation))) = signatures.last() else {
             return Ok(());
-        }
+        };
         let own = self.module().map(|module| format!("{module}/{name}"));
         let named = |stored: &str| stored == key || own.as_deref() == Some(stored);
         let public = self
@@ -56,7 +56,7 @@ impl Checker {
                     .iter()
                     .rev()
                     .find(|(stored, _)| named(stored))
-                    .map(|(_, public)| *public)
+                    .map(|(_, public)| public.is_some())
             })
             .or_else(|| {
                 self.early.borrow().iter().find_map(|(_, plan)| match plan {
@@ -69,7 +69,7 @@ impl Checker {
                 Code::BadForm,
                 format!("public signature exposes private type or trait `{name}`"),
             )
-            .at(span)
+            .at(span.with_annotation(Some(*annotation)))
             .help("use an accessible type or mark its declaration @public"));
         }
         Ok(())

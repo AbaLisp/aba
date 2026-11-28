@@ -29,7 +29,7 @@ pub struct ContractInfo {
     /// The global slot the definition will fill. A struct has none.
     pub slot: Option<Slot>,
     pub export: bool,
-    pub c_export: bool,
+    pub c_export: Option<Span>,
     pub unsafe_call: bool,
     pub test: bool,
     /// A generic function's type parameters; its type mentions them.
@@ -129,7 +129,7 @@ pub struct Checker {
     pub legacy_library_sources: HashSet<usize>,
     /// The type whose contract is being checked, which its fields may name.
     pub(crate) defining: RefCell<Vec<NewType>>,
-    pub(crate) signatures: RefCell<Vec<(String, bool)>>,
+    pub(crate) signatures: RefCell<Vec<(String, Option<Span>)>>,
     /// The type contracts after the form being checked, in its file.
     pub(crate) later: RefCell<Vec<Expr>>,
     /// The contracts of `later` this form named, checked early, by name.
@@ -273,7 +273,7 @@ impl Default for Checker {
                 head: "(contract Order (enum [Less Equal Greater]))".to_string(),
                 slot: None,
                 export: false,
-                c_export: false,
+                c_export: None,
                 unsafe_call: false,
                 test: false,
                 params: Vec::new(),
@@ -613,14 +613,15 @@ impl Checker {
         if let Some(error) = self.taken(&binder.name, binder.span) {
             return Err(error);
         }
-        let misplaced = |headline: &str, label: &str, help: &str| {
+        let misplaced = |annotation, headline: &str, label: &str, help: &str| {
             Err(Diagnostic::error(Code::BadForm, headline.to_string())
-                .at(binder.span)
+                .at(binder.span.with_annotation(annotation))
                 .label(label.to_string())
                 .help(help.to_string()))
         };
         if storage.is_static && mutable {
             return misplaced(
+                storage.static_at,
                 "a `@static` cannot change",
                 "made with var",
                 "make it with def; pass what changes in as a mut parameter",
@@ -628,6 +629,7 @@ impl Checker {
         }
         if storage.is_lazy && !storage.is_static {
             return misplaced(
+                storage.lazy_at,
                 "`@lazy` goes with `@static`",
                 "a lazy value is made on its first read, wherever that is",
                 "write both: @[static lazy]",
@@ -635,6 +637,7 @@ impl Checker {
         }
         if storage.is_static && matches!(value.kind, ExprKind::Fn(_)) {
             return misplaced(
+                storage.static_at,
                 "a function needs no `@static`",
                 "every function can call it already",
                 "leave out @static",

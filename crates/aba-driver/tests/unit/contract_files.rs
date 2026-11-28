@@ -99,6 +99,30 @@ fn an_early_type_retains_its_explicit_visibility() {
 }
 
 #[test]
+fn a_contract_file_can_define_its_own_annotation_for_a_later_type() {
+    let dir = folder(
+        "early-custom-visibility",
+        &[
+            (
+                "items.contracts.aba",
+                r#"
+@public (contract item [] Item)
+(defannotation shared :on [struct-contract] [] `[public])
+@shared (contract Item (struct [id:i64]))
+"#,
+            ),
+            ("items.aba", "(use aba/def) (defn item [] (Item :id 7))"),
+            (
+                "main.aba",
+                "(import items) (contract exposed [items/Item] nil)",
+            ),
+        ],
+    );
+    let (outcome, text, _) = run_main(dir);
+    assert_eq!(outcome, Outcome::Ran, "{text}");
+}
+
+#[test]
 fn a_contract_file_is_what_the_module_exports() {
     let body = "(use aba/def) (defn new [] [])\n(defn size [q] (len q))\n(contract helper [] i64 \"Not shared.\")\n(defn helper [] 1)";
     let dir = folder(

@@ -30,13 +30,14 @@ fn bad(span: Span, headline: impl Into<String>) -> Diagnostic {
     Diagnostic::error(Code::BadForm, headline).at(span)
 }
 
+#[derive(Clone)]
 struct Annotation {
     template: Macro,
     targets: Vec<String>,
     public: bool,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct Annotations {
     definitions: HashMap<String, Annotation>,
 }

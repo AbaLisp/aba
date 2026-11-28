@@ -149,7 +149,7 @@ impl Session {
         let emitted = program.emit_for(&self.compiler.checker.types.borrow(), run);
         if !emitted.c_export_errors.is_empty() {
             for error in emitted.c_export_errors {
-                events(Event::Failure(error));
+                events(Event::Failure(self.compiler.with_macro_template(error)));
             }
             return Left::Refused;
         }

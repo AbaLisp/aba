@@ -22,6 +22,14 @@ impl Span {
         }
     }
 
+    /// Prefer the site that introduced a generated annotation. Directly
+    /// written annotations keep the declaration's usual diagnostic site.
+    pub fn with_annotation(self, annotation: Option<Span>) -> Span {
+        annotation
+            .filter(|span| span.expansion.is_some())
+            .unwrap_or(self)
+    }
+
     /// The span from the start of `self` to the end of `other`.
     pub fn to(self, other: Span) -> Span {
         Span {

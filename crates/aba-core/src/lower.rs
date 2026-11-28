@@ -240,11 +240,11 @@ fn lower_annotated(names: &[Form], inner: &Form) -> Result<Expr, Diagnostic> {
                 let ExprKind::Contract(contract) = &mut lowered.kind else {
                     return Err(bad_form(entry.span, "a C export goes on a contract", help));
                 };
-                contract.c_export = c;
+                contract.c_export = Some(entry.span);
             }
             (FormKind::Symbol(_), "public") => match &mut lowered.kind {
-                ExprKind::Contract(contract) => contract.export = true,
-                ExprKind::Trait(trait_expr) => trait_expr.export = true,
+                ExprKind::Contract(contract) => contract.public = Some(entry.span),
+                ExprKind::Trait(trait_expr) => trait_expr.public = Some(entry.span),
                 _ => {
                     return Err(bad_form(
                         entry.span,
@@ -269,35 +269,38 @@ fn lower_annotated(names: &[Form], inner: &Form) -> Result<Expr, Diagnostic> {
                     ));
                 };
                 match name {
-                    "static" => storage.is_static = true,
-                    _ => storage.is_lazy = true,
+                    "static" => {
+                        storage.is_static = true;
+                        storage.static_at = Some(entry.span);
+                    }
+                    _ => {
+                        storage.is_lazy = true;
+                        storage.lazy_at = Some(entry.span);
+                    }
                 }
             }
-            (FormKind::Symbol(_), "unsafe") => {
-                let ExprKind::Contract(contract) = &mut lowered.kind else {
+            (FormKind::Symbol(_), "unsafe") => match &mut lowered.kind {
+                ExprKind::Contract(contract)
+                    if matches!(
+                        contract.kind,
+                        ContractKind::Function(..) | ContractKind::CHeaderFunction
+                    ) =>
+                {
+                    contract.unsafe_call = true
+                }
+                _ => {
                     return Err(bad_form(
                         entry.span,
                         "`@unsafe` goes on a function contract",
                         "mark the raw contract",
                     ));
-                };
-                if !matches!(
-                    contract.kind,
-                    ContractKind::Function(..) | ContractKind::CHeaderFunction
-                ) {
-                    return Err(bad_form(
-                        entry.span,
-                        "`@unsafe` goes on a function contract",
-                        "mark the raw contract",
-                    ));
                 }
-                contract.unsafe_call = true;
-            }
+            },
             (FormKind::Symbol(_), "test") => match &mut lowered.kind {
                 ExprKind::Contract(contract)
                     if matches!(contract.kind, ContractKind::Function(..)) =>
                 {
-                    contract.test = true;
+                    contract.test = Some(entry.span);
                 }
                 _ => {
                     return Err(bad_form(
@@ -362,6 +365,7 @@ fn derive(items: &[Form], lowered: &mut Expr, span: Span) -> Result<(), Diagnost
             example,
         ));
     }
+    contract.derive_at = Some(span);
     let mut seen = HashSet::new();
     for item in &items[1..] {
         let FormKind::Symbol(name) = &item.kind else {
@@ -1128,7 +1132,7 @@ fn lower_contract(args: &[Form], span: Span) -> Result<Expr, Diagnostic> {
         _ => return Err(bad_form(span, "a contract ends with its doc string", help)),
     };
     Ok(expr(
-        ExprKind::Contract(ContractExpr {
+        ExprKind::Contract(Box::new(ContractExpr {
             name,
             kind,
             doc,
@@ -1136,14 +1140,15 @@ fn lower_contract(args: &[Form], span: Span) -> Result<Expr, Diagnostic> {
             equal: false,
             hash: false,
             comp: false,
-            export: false,
-            c_export: false,
+            derive_at: None,
+            public: None,
+            c_export: None,
             unsafe_call: false,
-            test: false,
+            test: None,
             sources,
             params,
             link: None,
-        }),
+        })),
         span,
     ))
 }
@@ -1357,7 +1362,7 @@ fn lower_trait(args: &[Form], span: Span) -> Result<Expr, Diagnostic> {
         let lowered = lower(form)?;
         match lowered.kind {
             ExprKind::Contract(contract) if matches!(contract.kind, ContractKind::Function(..)) => {
-                contracts.push((contract, lowered.span));
+                contracts.push((*contract, lowered.span));
             }
             ExprKind::Def { binder, value, .. } if matches!(value.kind, ExprKind::Fn(_)) => {
                 if !contracts.iter().any(|(c, _)| c.name == binder.name) {
@@ -1390,7 +1395,7 @@ fn lower_trait(args: &[Form], span: Span) -> Result<Expr, Diagnostic> {
             name,
             params,
             doc,
-            export: false,
+            public: None,
             contracts,
             defaults,
         }),

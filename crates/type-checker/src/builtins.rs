@@ -1054,7 +1054,7 @@ pub const FORMS: [(&str, &str); 25] = [
             "    (queue/size (queue/new))   # 0\n",
             "    (import lib/queue :as q)   # now q/new and q/size\n",
             "\n",
-            "Only names whose contract is marked @public (Rust's pub) can be used.\n",
+            "Use @public to share contracts, traits, and custom annotation definitions.\n",
             "The path has names and / only, no .aba; .. or a leading / is an error.\n",
             "For names with no prefix, see (doc use).\n",
             "\n",

@@ -39,7 +39,7 @@ fn only_contracts(span: Span) -> Stop {
     Stop::panic(
         Diagnostic::error(Code::BadForm, "a contract file holds only contracts")
             .at(span)
-            .label("not a contract, trait or import")
+            .label("not a contract, trait, import or custom annotation definition")
             .help("put definitions in the module itself, beside this file"),
     )
 }
@@ -523,30 +523,49 @@ impl Compiler {
     }
 
     fn later_types(
-        &self,
+        &mut self,
         source: &str,
         id: aba_core::errors::span::SourceId,
         index: usize,
         name: &str,
         early: &[usize],
     ) -> Vec<(usize, Expr)> {
-        let forms = aba_core::reader::forms(source, id).enumerate();
-        let found: Vec<(usize, Expr)> = forms
+        let mut annotations = self.annotations.clone();
+        let mut sites = Vec::new();
+        let mut found = Vec::new();
+        for (at, form) in aba_core::reader::forms(source, id)
+            .enumerate()
             .skip(index + 1)
-            .filter(|(at, _)| !early.contains(at))
-            .filter_map(|(at, form)| Some((at, self.type_contract(&form.ok()?)?)))
-            .collect();
-        match found.iter().any(|(_, expr)| contract_name(expr) == name) {
-            true => found,
-            false => Vec::new(),
+        {
+            let Ok(form) = form else { break };
+            if early.contains(&at) {
+                continue;
+            }
+            // Lookahead sees definitions in source order without making them
+            // visible to normal checking before their written position.
+            if let Some((definition, entries)) = annotations::definition(&form) {
+                let _ = annotations.define(&self.checker, definition, entries);
+            } else if let Some(expr) = self.type_contract(&form, &annotations, &mut sites) {
+                found.push((at, expr));
+            }
         }
+        if found.iter().any(|(_, expr)| contract_name(expr) == name) {
+            self.expansions.extend(sites);
+            return found;
+        }
+        Vec::new()
     }
 
-    fn type_contract(&self, form: &Form) -> Option<Expr> {
+    fn type_contract(
+        &self,
+        form: &Form,
+        annotations: &Annotations,
+        sites: &mut Vec<macros::Expansion>,
+    ) -> Option<Expr> {
         if macros::is_definition(form) && !self.in_contract_file {
             return None;
         }
-        let form = self.expand_form(form, &mut Vec::new()).ok()?;
+        let form = self.expand_form(form, annotations, sites).ok()?;
         if command(&form).ok()?.is_some() {
             return None;
         }
@@ -606,19 +625,19 @@ impl Compiler {
         {
             return Err(only_contracts(expr.span));
         }
-        let public_interface = match &expr.kind {
-            ExprKind::Contract(contract) => contract.export || contract.c_export,
-            ExprKind::Trait(trait_expr) => trait_expr.export,
-            _ => false,
+        let annotation = match &expr.kind {
+            ExprKind::Contract(contract) => contract.public.or(contract.c_export),
+            ExprKind::Trait(trait_expr) => trait_expr.public,
+            _ => None,
         };
-        if public_interface && self.module_has_contract_file && !self.in_contract_file {
-            return Err(Stop::panic(
+        if annotation.is_some() && self.module_has_contract_file && !self.in_contract_file {
+            return Err(Stop::panic(self.with_macro_template(
                 Diagnostic::error(
                     Code::BadForm,
                     "public and foreign-exported declarations belong in the module's contract file",
                 )
-                .at(expr.span),
-            ));
+                .at(expr.span.with_annotation(annotation)),
+            )));
         }
         Ok(())
     }
@@ -626,11 +645,16 @@ impl Compiler {
     fn expand_form(
         &self,
         form: &Form,
+        annotations: &Annotations,
         sites: &mut Vec<macros::Expansion>,
     ) -> Result<Form, Diagnostic> {
         let resolve = &|name: &str| self.macro_key(name);
-        let expanded = self.macros.expand_with_sites(form, resolve, sites)?;
-        self.annotations.expand(expanded, &self.checker, sites)
+        let expanded = if self.gathering_file {
+            self.macros.expand_with_sites(form, resolve, sites)?
+        } else {
+            self.macros.expand(form, resolve)?
+        };
+        annotations.expand(expanded, &self.checker, sites)
     }
 
     fn run_form(&mut self, form: &Form, events: &mut dyn FnMut(Event)) -> Result<(), Stop> {
@@ -642,13 +666,10 @@ impl Compiler {
             return self.define_macro(form, events);
         }
         let mut sites = Vec::new();
-        let result = self.expand_form(form, &mut sites);
+        let result = self.expand_form(form, &self.annotations, &mut sites);
         self.expansions.extend(sites);
         let form = result.map_err(|error| Stop::panic(self.with_macro_template(error)))?;
         if let Some((definition, entries)) = annotations::definition(&form) {
-            if self.in_contract_file {
-                return Err(only_contracts(form.span));
-            }
             let name = self
                 .annotations
                 .define(&self.checker, definition, entries)
@@ -663,7 +684,7 @@ impl Compiler {
             lower(&form).map_err(|error| Stop::panic(self.with_macro_template(error)))?;
         let c_type = self
             .resolve_extern_dependency(&mut expr)
-            .map_err(Stop::panic)?;
+            .map_err(|error| Stop::panic(self.with_macro_template(error)))?;
         self.check_contract_placement(&expr)?;
         if self.gathering_file
             && self
@@ -1225,7 +1246,7 @@ impl Compiler {
         let emitted = program.emit_for(&self.checker.types.borrow(), run);
         if !emitted.c_export_errors.is_empty() {
             for error in emitted.c_export_errors {
-                events(Event::Failure(error));
+                events(Event::Failure(self.with_macro_template(error)));
             }
             return None;
         }

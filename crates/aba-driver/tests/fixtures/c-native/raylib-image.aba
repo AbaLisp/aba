@@ -7,9 +7,9 @@
                     :c-library "libraylib.so"
                     :header "raylib.h"})
 
-@(extern "C" raylib "Color")
+@[public (extern "C" raylib "Color")]
 (contract Color (c-type))
-@(extern "C" raylib "Image")
+@[public (extern "C" raylib "Image")]
 (contract NativeImage (c-type))
 
 @[unsafe (extern "C" raylib "GenImageColor")]
@@ -19,6 +19,7 @@
 @[unsafe (extern "C" raylib "UnloadImage")]
 (contract raw-unload (c-function))
 
+@public
 (contract Image (struct [native:NativeImage]))
 (impl Drop Image
   (defn drop! [image]
@@ -34,6 +35,7 @@
     (Ok (Image :native native))
     (Err "raylib did not allocate the image")))
 
+@public
 (contract Pixels<^owner> (struct [data:Ref<^owner Ptr> len:usize]))
 
 @public

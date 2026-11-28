@@ -78,7 +78,7 @@ pub struct TraitExpr {
     /// For a generic trait: `T` in `(trait Iter<T> ...)`.
     pub params: Vec<ParamDecl>,
     pub doc: Option<String>,
-    pub export: bool,
+    pub public: Option<Span>,
     pub contracts: Vec<(ContractExpr, Span)>,
     /// A `defn` after a contract: what an impl that leaves it out uses.
     pub defaults: Vec<ImplFn>,
@@ -121,12 +121,13 @@ pub struct ContractExpr {
     pub hash: bool,
     /// Derives Comp, field by field as Rust's derived `PartialOrd` does.
     pub comp: bool,
-    pub export: bool,
+    pub derive_at: Option<Span>,
+    pub public: Option<Span>,
     /// Marked `@(export [c])`: a function callable from a C library.
-    pub c_export: bool,
+    pub c_export: Option<Span>,
     pub unsafe_call: bool,
     /// Marked `@test`: a function `aba test` runs, as Rust's `#[test]`.
-    pub test: bool,
+    pub test: Option<Span>,
     /// The source names a struct holding borrows declares: `src` in
     /// `Token<^src>`.
     pub sources: Vec<String>,
@@ -209,6 +210,8 @@ pub struct Storage {
     /// `@lazy`, on a `@static`: it is made the first time it is read, as
     /// Rust's `LazyLock` is.
     pub is_lazy: bool,
+    pub static_at: Option<Span>,
+    pub lazy_at: Option<Span>,
 }
 
 #[derive(Debug, Clone)]
@@ -254,7 +257,7 @@ pub enum ExprKind {
     Match(Box<Expr>, Vec<Arm>),
     /// `select`: the cases, and the result when none is ready, `_`.
     Select(Vec<SelectCase>, Option<Box<Expr>>),
-    Contract(ContractExpr),
+    Contract(Box<ContractExpr>),
     Trait(TraitExpr),
     Impl(ImplExpr),
     Import(ImportExpr),

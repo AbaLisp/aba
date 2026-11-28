@@ -393,10 +393,11 @@ impl Macros {
         };
         let starts_lower = name.chars().next().is_some_and(|c| !c.is_uppercase());
         if !starts_lower || name.contains('/') {
+            let noun = if annotation { "annotation" } else { "macro" };
             return Err(bad(
                 form.span,
-                format!("`{name}` cannot name a {kind}"),
-                "a macro is named like a function: kebab-case, no /",
+                format!("`{name}` cannot name this {noun}"),
+                &format!("use kebab-case to name the {noun}, without /"),
             ));
         }
         let mut rest = &items[2..];
@@ -478,10 +479,17 @@ impl Macros {
             &Cell::new(MAX_MADE),
             &traced,
         );
-        sites.extend(traced.into_inner());
+        let traced = traced.into_inner();
+        let use_span = traced.first().map_or(at, |site| site.expanded);
+        sites.extend(traced);
         let expanded = settled(result?, &HashSet::new());
         match expanded.kind {
-            FormKind::Vector(entries) => Ok(entries),
+            FormKind::Vector(mut entries) => {
+                for entry in &mut entries {
+                    entry.span = use_span;
+                }
+                Ok(entries)
+            }
             _ => Err(bad(
                 expanded.span,
                 "an annotation template must produce a vector of built-in entries",

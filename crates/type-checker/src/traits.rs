@@ -249,7 +249,7 @@ enum Made {
 
 impl Checker {
     pub(super) fn check_trait(&self, expr: &TraitExpr, span: Span) -> Result<Plan, Diagnostic> {
-        self.with_signature(&expr.name, expr.export, || {
+        self.with_signature(&expr.name, expr.public, || {
             self.check_trait_signature(expr, span)
         })
     }
@@ -328,7 +328,7 @@ impl Checker {
             name: name.clone(),
             params: trait_params,
             doc: expr.doc.clone(),
-            export: expr.export,
+            export: expr.public.is_some(),
             methods,
         };
         let defaults = expr

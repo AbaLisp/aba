@@ -275,14 +275,14 @@ impl Program {
     fn add_plan(&mut self, plan: &Plan, span: Span) {
         match plan {
             Plan::Contract(name, info, new_type) => {
-                if info.c_export
-                    && let (Some(slot), Type::Function(function)) = (info.slot, &info.ty)
+                if let (Some(annotation), Some(slot), Type::Function(function)) =
+                    (info.c_export, info.slot, &info.ty)
                 {
                     self.c_exports.push(CExport {
                         slot,
                         name: name.clone(),
                         function: Rc::clone(function),
-                        span,
+                        span: span.with_annotation(Some(annotation)),
                     });
                 }
                 if let Some(new_type) = new_type {

@@ -99,6 +99,7 @@ Libraries can define annotations that expand to built-in entries:
 
 Import the library and apply the annotation to a function contract. The
 annotation has the same effect as `@test` when running `aba test`.
+Define a convention in the contract file when declarations there need it.
 
 When upgrading an existing library, change bare `@export` to `@public`
 and mark any contracts that relied on implicit public visibility. Change

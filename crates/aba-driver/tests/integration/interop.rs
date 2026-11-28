@@ -681,6 +681,28 @@ fn foreign_exports_require_valid_explicit_destinations() {
 }
 
 #[test]
+fn a_c_export_alias_reports_its_use_and_template() {
+    let errors = refusal_of(
+        "c-export-alias-unsupported",
+        r#"(use aba/def)
+(defannotation exported :on [function-contract] [] `[(export [c])])
+@exported
+(contract unsupported [] Array<i32 3>)
+(defn unsupported [] [1 2 3])
+"#,
+    );
+    assert!(
+        errors.contains("C exports cannot return `Array<i32 3>`"),
+        "{errors}"
+    );
+    assert!(errors.contains("distance.aba:3:2"), "{errors}");
+    assert!(
+        errors.contains("macro template at") && errors.contains("distance.aba:2:"),
+        "{errors}"
+    );
+}
+
+#[test]
 fn a_contract_file_separates_foreign_exports_and_aba_visibility() {
     let dir = folder("foreign-visibility");
     let contracts = dir.join("ports.contracts.aba");

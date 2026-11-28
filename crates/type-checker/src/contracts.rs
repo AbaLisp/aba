@@ -64,7 +64,7 @@ impl Checker {
         contract: &ContractExpr,
         span: Span,
     ) -> Result<Plan, Diagnostic> {
-        self.with_signature(&contract.name, contract.export, || {
+        self.with_signature(&contract.name, contract.public, || {
             self.check_contract_signature(contract, span)
         })
     }
@@ -87,7 +87,7 @@ impl Checker {
             .label("a second contract")
             .help(format!("(clear {name}) frees the name first")));
         }
-        if contract.c_export
+        if contract.c_export.is_some()
             && (!matches!(contract.kind, ContractKind::Function(..))
                 || contract.link.is_some()
                 || !contract.params.is_empty())
@@ -96,12 +96,12 @@ impl Checker {
                 Code::BadForm,
                 "only a nongeneric Aba function can be exported to C",
             )
-            .at(span));
+            .at(span.with_annotation(contract.c_export)));
         }
-        if contract.test && contract.link.is_some() {
+        if contract.test.is_some() && contract.link.is_some() {
             return Err(
                 Diagnostic::error(Code::BadForm, "an extern contract cannot be a test")
-                    .at(span)
+                    .at(span.with_annotation(contract.test))
                     .help("mark a function defined in Aba with @test"),
             );
         }
@@ -122,8 +122,8 @@ impl Checker {
                 doc: contract.doc.clone(),
                 head,
                 slot: Some(self.fresh_slot()),
-                export: contract.export,
-                c_export: false,
+                export: contract.public.is_some(),
+                c_export: None,
                 unsafe_call: contract.unsafe_call,
                 test: false,
                 params: Vec::new(),
@@ -398,10 +398,10 @@ impl Checker {
         // it passes when it returns, and fails when it panics
         let runs_alone =
             matches!(&ty, Type::Function(f) if f.params.is_empty() && f.ret == Type::Nil);
-        if contract.test && (!runs_alone || !generic.is_empty() || contract.link.is_some()) {
+        if contract.test.is_some() && (!runs_alone || !generic.is_empty()) {
             return Err(
                 Diagnostic::error(Code::BadForm, format!("`{name}` cannot be a test"))
-                    .at(span)
+                    .at(span.with_annotation(contract.test))
                     .label("a test takes nothing and gives nil")
                     .help(format!(
                         "@test\n(contract {name} [] nil \"What it shows.\")"
@@ -413,10 +413,10 @@ impl Checker {
             doc: contract.doc.clone(),
             head,
             slot,
-            export: contract.export,
+            export: contract.public.is_some(),
             c_export: contract.c_export,
             unsafe_call: contract.unsafe_call,
-            test: contract.test,
+            test: contract.test.is_some(),
             params: generic,
             link: None,
         };
@@ -436,6 +436,7 @@ impl Checker {
         span: Span,
     ) -> Result<(), Diagnostic> {
         let name = &contract.name;
+        let span = span.with_annotation(contract.derive_at);
         if contract.copy && !ty.is_copy() {
             return Err(Diagnostic::error(
                 Code::CopyNotAllowed,
