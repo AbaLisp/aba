@@ -5,9 +5,9 @@ use std::collections::HashMap;
 use aba_core::errors::codes::Code;
 use aba_core::errors::diagnostic::Diagnostic;
 use aba_core::errors::span::Span;
-use aba_core::lower::{annotation_name, builtin_annotation, lower};
+use aba_core::lower::{annotation_name, apply_annotations, builtin_annotation, lower};
 use aba_core::macros::{Expansion, Macro, Macros};
-use aba_core::trees::ast::{ContractKind, ExprKind};
+use aba_core::trees::ast::{ContractKind, Expr, ExprKind};
 use aba_core::trees::form::{Form, FormKind};
 use type_checker::Checker;
 
@@ -55,11 +55,8 @@ pub(crate) fn definition(form: &Form) -> Option<(&Form, &[Form])> {
     }
 }
 
-fn target_kinds(form: &Form) -> Result<&'static [&'static str], Diagnostic> {
-    if is_definition(form) {
-        return Ok(&["annotation-definition"]);
-    }
-    Ok(match lower(form)?.kind {
+fn target_kinds(expr: &Expr) -> &'static [&'static str] {
+    match &expr.kind {
         ExprKind::Contract(contract) => match contract.kind {
             ContractKind::Function(..) | ContractKind::CHeaderFunction => {
                 &["contract", "function-contract"]
@@ -79,7 +76,21 @@ fn target_kinds(form: &Form) -> Result<&'static [&'static str], Diagnostic> {
         ExprKind::Trait(_) => &["trait"],
         ExprKind::Def { mutable: false, .. } => &["def"],
         _ => &[],
-    })
+    }
+}
+
+pub(crate) struct Expanded {
+    pub(crate) form: Form,
+    lowered_target: Option<Expr>,
+}
+
+impl Expanded {
+    pub(crate) fn lower(self) -> Result<Expr, Diagnostic> {
+        match (self.lowered_target, &self.form.kind) {
+            (Some(target), FormKind::Annotated(entries, _)) => apply_annotations(target, entries),
+            _ => lower(&self.form),
+        }
+    }
 }
 
 impl Annotations {
@@ -142,9 +153,12 @@ impl Annotations {
         form: Form,
         checker: &Checker,
         sites: &mut Vec<Expansion>,
-    ) -> Result<Form, Diagnostic> {
+    ) -> Result<Expanded, Diagnostic> {
         let FormKind::Annotated(mut entries, mut target) = form.kind else {
-            return Ok(form);
+            return Ok(Expanded {
+                form,
+                lowered_target: None,
+            });
         };
         while let FormKind::Annotated(inner_entries, inner_target) = target.kind {
             entries.extend(inner_entries);
@@ -154,6 +168,7 @@ impl Annotations {
         let public = |key: &str| self.definitions.get(key).is_some_and(|found| found.public);
         let mut expanded = Vec::with_capacity(entries.len());
         let mut kinds = None;
+        let mut lowered_target = None;
         for entry in entries {
             let Some(name) = annotation_name(&entry) else {
                 return Err(bad(entry.span, "an annotation needs a name"));
@@ -182,7 +197,14 @@ impl Annotations {
             let kinds = match kinds {
                 Some(kinds) => kinds,
                 None => {
-                    let allowed = target_kinds(&target)?;
+                    let allowed: &'static [&'static str] = if is_definition(&target) {
+                        &["annotation-definition"]
+                    } else {
+                        let expr = lower(&target)?;
+                        let allowed = target_kinds(&expr);
+                        lowered_target = Some(expr);
+                        allowed
+                    };
                     kinds = Some(allowed);
                     allowed
                 }
@@ -213,9 +235,12 @@ impl Annotations {
                 expanded.push(produced);
             }
         }
-        Ok(Form {
-            kind: FormKind::Annotated(expanded, target),
-            span: form.span,
+        Ok(Expanded {
+            form: Form {
+                kind: FormKind::Annotated(expanded, target),
+                span: form.span,
+            },
+            lowered_target,
         })
     }
 }

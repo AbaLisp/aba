@@ -12,6 +12,7 @@ pub mod driver;
 mod events;
 pub mod execution;
 pub mod file_build;
+mod generated_build;
 pub mod output;
 pub mod session;
 pub mod source;

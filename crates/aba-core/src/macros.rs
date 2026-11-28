@@ -502,6 +502,11 @@ impl Macros {
         self.table.insert(key, found);
     }
 
+    pub fn forget_module(&mut self, module: &str) {
+        self.table
+            .retain(|key, _| key.rsplit_once('/').map(|(owner, _)| owner) != Some(module));
+    }
+
     /// The form with every macro call in it expanded. `resolve` finds the
     /// macro a call's head names, from where the form is written.
     pub fn expand(&self, form: &Form, resolve: Resolve) -> Result<Form, Diagnostic> {

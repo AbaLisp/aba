@@ -1,16 +1,16 @@
 //! Gathers Aba source, checks it, and produces generated Rust.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use aba_core::errors::ambiguous::Ambiguous;
 use aba_core::errors::codes::Code;
 use aba_core::errors::diagnostic::{Colour, Diagnostic};
 use aba_core::errors::span::{Sources, Span};
-use aba_core::lower::{Command, command, lower};
+use aba_core::lower::Command;
 use aba_core::macros::{self, Macros};
-use aba_core::trees::ast::{ContractKind, Expr, ExprKind, ImportExpr};
-use aba_core::trees::form::{Form, FormKind};
+use aba_core::trees::ast::{ContractKind, Expr, ExprKind};
+use aba_core::trees::form::Form;
 use aba_core::types::Type;
 use type_checker::{BUILTINS, COMMANDS, Checked, Checker, FORMS, Plan};
 
@@ -22,7 +22,11 @@ use crate::source::{FileSources, SourceLoader};
 use crate::stdlib;
 use crate::toolchain::c::{Header, NativeArtifacts, RecordId};
 
-const EXTENSION: &str = "aba";
+mod declarations;
+mod modules;
+
+use declarations::Prepared;
+use modules::ModuleLoading;
 
 /// The diagnostic is boxed so a result stays small.
 pub(crate) enum Stop {
@@ -35,13 +39,11 @@ impl Stop {
     }
 }
 
-fn only_contracts(span: Span) -> Stop {
-    Stop::panic(
-        Diagnostic::error(Code::BadForm, "a contract file holds only contracts")
-            .at(span)
-            .label("not a contract, trait, import or custom annotation definition")
-            .help("put definitions in the module itself, beside this file"),
-    )
+fn contract_file_error(span: Span) -> Diagnostic {
+    Diagnostic::error(Code::BadForm, "a contract file holds only contracts")
+        .at(span)
+        .label("not a contract, trait, import or custom annotation definition")
+        .help("put definitions in the module itself, beside this file")
 }
 
 /// Generated code and the native inputs that its linker may still need.
@@ -63,18 +65,9 @@ impl CompiledSource {
 pub struct Compiler {
     pub(crate) sources: Sources,
     pub(crate) checker: Checker,
-    /// The folder imports are read from, for each file running; innermost last.
-    pub(crate) dirs: Vec<PathBuf>,
-    loaded: HashSet<String>,
-    /// A path means one file wherever it is imported from.
-    module_files: HashMap<String, PathBuf>,
-    file_modules: HashMap<PathBuf, String>,
-    /// The modules running now, to catch an import in a circle.
-    loading: Vec<(String, String)>,
+    modules: ModuleLoading,
     macros: Macros,
     annotations: Annotations,
-    in_contract_file: bool,
-    module_has_contract_file: bool,
     gathering_file: bool,
     expansions: Vec<macros::Expansion>,
     rust_dependencies: HashMap<(usize, String), String>,
@@ -85,8 +78,6 @@ pub struct Compiler {
     check_failed: bool,
     /// Type contracts that ran with the last form, ahead of their place in the file.
     early_run: Vec<String>,
-    roots: Vec<PathBuf>,
-    pub(crate) loader: Box<dyn SourceLoader>,
     /// Set while a program is gathered to be written as Rust: each form
     /// the checker accepts is added to it, and nothing runs.
     pub(crate) program: Option<aba_rust_codegen::Program>,
@@ -126,38 +117,14 @@ fn contract_name(expr: &Expr) -> String {
     }
 }
 
-fn written_contract_name(mut form: &Form) -> Option<&str> {
-    while let FormKind::Annotated(_, target) = &form.kind {
-        form = target;
-    }
-    let FormKind::List(items) = &form.kind else {
-        return None;
-    };
-    let [head, name, ..] = items.as_slice() else {
-        return None;
-    };
-    match (&head.kind, &name.kind) {
-        (FormKind::Symbol(head), FormKind::Symbol(name)) if head == "contract" => {
-            Some(name.split_once('<').map_or(name, |(name, _)| name))
-        }
-        _ => None,
-    }
-}
-
 impl Compiler {
     fn new(roots: Vec<PathBuf>, loader: impl SourceLoader + 'static, script: bool) -> Self {
         let mut compiler = Self {
             sources: Sources::new(),
             checker: Checker::default(),
-            dirs: vec![PathBuf::from(".")],
-            loaded: HashSet::new(),
-            module_files: HashMap::new(),
-            file_modules: HashMap::new(),
-            loading: Vec::new(),
+            modules: ModuleLoading::new(roots, loader),
             macros: Macros::default(),
             annotations: Annotations::default(),
-            in_contract_file: false,
-            module_has_contract_file: false,
             gathering_file: script,
             expansions: Vec::new(),
             rust_dependencies: HashMap::new(),
@@ -166,8 +133,6 @@ impl Compiler {
             artifacts: NativeArtifacts::default(),
             check_failed: false,
             early_run: Vec::new(),
-            roots,
-            loader: Box::new(loader),
             program: Some(aba_rust_codegen::Program::new()),
             entered: Vec::new(),
             said: Vec::new(),
@@ -197,11 +162,7 @@ impl Compiler {
         self.checker = Checker::default();
         self.macros = Macros::default();
         self.annotations = Annotations::default();
-        self.loaded.clear();
-        self.module_files.clear();
-        self.file_modules.clear();
-        self.loading.clear();
-        self.in_contract_file = false;
+        self.modules.reset();
         self.rust_dependencies.clear();
         self.c_dependencies.clear();
         self.c_types.clear();
@@ -235,23 +196,6 @@ impl Compiler {
         }
     }
 
-    pub(crate) fn enter_file(&mut self, path: &Path, text: &str) -> usize {
-        let id = self.sources.add_named(text, &path.display().to_string());
-        // `aba main.aba` has an empty parent. A native module's file must
-        // not be a bare name, which the system would look for in its own
-        // library folders before this one.
-        let dir = match path.parent() {
-            Some(dir) if !dir.as_os_str().is_empty() => dir.to_path_buf(),
-            _ => PathBuf::from("."),
-        };
-        self.dirs.push(dir);
-        id
-    }
-
-    pub(crate) fn leave_file(&mut self) {
-        self.dirs.pop();
-    }
-
     fn collect_dependencies(&mut self, source: &str, id: usize) -> Result<(), Stop> {
         for form in aba_core::reader::forms(source, id) {
             let form = form.map_err(Stop::panic)?;
@@ -272,11 +216,7 @@ impl Compiler {
             let mut dependency = match declared {
                 Declared::Rust(dependency) => dependency,
                 Declared::C(dependency) => {
-                    let directory = self
-                        .dirs
-                        .last()
-                        .map(PathBuf::as_path)
-                        .unwrap_or(Path::new("."));
+                    let directory = self.directory();
                     let header = dependency.resolve(directory).map_err(|why| {
                         Stop::panic(Diagnostic::error(Code::BadForm, why).at(form.span))
                     })?;
@@ -292,13 +232,9 @@ impl Compiler {
                 }
             };
             if let Some(path) = dependency.path.as_mut() {
-                let directory = self
-                    .dirs
-                    .last()
-                    .map(PathBuf::as_path)
-                    .unwrap_or(Path::new("."));
+                let directory = self.directory();
                 let joined = directory.join(&*path);
-                *path = self.loader.canonicalize(&joined).map_err(|error| {
+                *path = self.modules.canonicalize(&joined).map_err(|error| {
                     Stop::panic(
                         Diagnostic::error(
                             Code::BadForm,
@@ -406,67 +342,6 @@ impl Compiler {
             .map_or(0, aba_rust_codegen::Program::len)
     }
 
-    /// The text and file of `name`, the library module `module` or its contract file:
-    /// read only from the root that serves `module`.
-    fn library_source(&self, module: &str, name: &str) -> Option<(String, PathBuf)> {
-        let root = stdlib::root_of_with(&self.roots, module, &|path| self.loader.is_file(path))?;
-        let file = root.join(format!("{name}.{EXTENSION}"));
-        let text = self.loader.read(&file).ok()?;
-        Some((text, file))
-    }
-
-    pub(crate) fn read_script(&self, path: &Path, events: &mut dyn FnMut(Event)) -> Option<String> {
-        match self.loader.read(path) {
-            Ok(text) => Some(text),
-            Err(error) => {
-                let failure = Diagnostic::error(
-                    Code::UnknownName,
-                    format!("cannot read `{}`", path.display()),
-                )
-                .help(error.to_string());
-                events(Event::Failure(failure));
-                None
-            }
-        }
-    }
-
-    fn run_script_with_contracts(
-        &mut self,
-        path: &Path,
-        text: &str,
-        name: &str,
-        id: usize,
-        events: &mut dyn FnMut(Event),
-    ) -> Outcome {
-        let file = path.with_extension("contracts.aba");
-        let contracts = match self.loader.read(&file) {
-            Ok(contracts) => contracts,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                return self.gather_source(text, id, events);
-            }
-            Err(error) => {
-                events(Event::Failure(
-                    Diagnostic::error(Code::BadForm, format!("cannot read `{}`", file.display()))
-                        .help(error.to_string()),
-                ));
-                return Outcome::Failed;
-            }
-        };
-        let folder = file.parent().map(Path::to_path_buf).unwrap_or_default();
-        let contracts = Some((contracts, file.display().to_string(), folder));
-        let span = Span::new(id, 0, 0);
-        let old = std::mem::replace(&mut self.module_has_contract_file, true);
-        let result = self.run_contracted(name, contracts, text, name, span, events);
-        self.module_has_contract_file = old;
-        match result {
-            Ok(()) => Outcome::Ran,
-            Err(Stop::Panic(diagnostic)) => {
-                events(Event::Failure(*diagnostic));
-                Outcome::Failed
-            }
-        }
-    }
-
     /// A form that names a type whose contract comes later is checked with that contract,
     /// which then runs ahead of its place: two types may hold each other.
     pub(crate) fn run_forms(
@@ -480,7 +355,7 @@ impl Compiler {
         // the forms that ran ahead of their place
         let mut early: Vec<usize> = Vec::new();
         // a form of the entry itself, not of a module it imports
-        let entry = !self.gathering_file && self.loading.is_empty();
+        let entry = !self.gathering_file && !self.modules.is_importing();
         for (index, form) in aba_core::reader::forms(source, id).enumerate() {
             let form = form.expect("the same text read the same way a moment ago");
             if limit.is_some_and(|limit| index >= limit) {
@@ -568,15 +443,11 @@ impl Compiler {
             if macros::is_definition(&form) {
                 continue;
             }
-            let Ok(form) = self.expand_macros(&form, &mut sites) else {
-                continue;
-            };
-            let requested = written_contract_name(&form) == Some(name);
-            match self.type_contract(form, &annotations, &mut sites) {
-                Ok(Some(expr)) => found.push((at, expr)),
-                Err(Stop::Panic(error)) if requested => {
+            match self.prepare_form(&form, &annotations, &mut sites, Some(name)) {
+                Ok(Prepared::Expression { expr, .. }) => found.push((at, expr)),
+                Err((error, true)) => {
                     self.expansions.extend(sites);
-                    return Err(Stop::panic(self.with_macro_template(*error)));
+                    return Err(Stop::panic(self.with_macro_template(error)));
                 }
                 _ => {}
             }
@@ -586,41 +457,6 @@ impl Compiler {
             return Ok(found);
         }
         Ok(Vec::new())
-    }
-
-    fn type_contract(
-        &self,
-        form: Form,
-        annotations: &Annotations,
-        sites: &mut Vec<macros::Expansion>,
-    ) -> Result<Option<Expr>, Stop> {
-        let form = annotations
-            .expand(form, &self.checker, sites)
-            .map_err(Stop::panic)?;
-        let mut expr = lower(&form).map_err(Stop::panic)?;
-        if matches!(&expr.kind, ExprKind::Contract(contract) if matches!(contract.kind, ContractKind::CHeaderType | ContractKind::CHeaderFunction))
-        {
-            return Ok(None);
-        }
-        self.resolve_extern_dependency(&mut expr)
-            .map_err(Stop::panic)?;
-        let ExprKind::Contract(contract) = &expr.kind else {
-            return Ok(None);
-        };
-        let defines = matches!(
-            contract.kind,
-            ContractKind::Struct(_)
-                | ContractKind::Variant(_)
-                | ContractKind::Enum(_)
-                | ContractKind::Alias(_)
-                | ContractKind::Handle
-                | ContractKind::RustType
-        );
-        if !defines {
-            return Ok(None);
-        }
-        self.check_contract_placement(&expr)?;
-        Ok(Some(expr))
     }
 
     pub(crate) fn with_macro_template(&self, diagnostic: Diagnostic) -> Diagnostic {
@@ -645,81 +481,35 @@ impl Compiler {
         diagnostic.note(note)
     }
 
-    fn check_contract_placement(&self, expr: &Expr) -> Result<(), Stop> {
-        if self.in_contract_file
-            && !matches!(
-                expr.kind,
-                ExprKind::Contract(_) | ExprKind::Trait(_) | ExprKind::Import(_)
-            )
-        {
-            return Err(only_contracts(expr.span));
-        }
-        let annotation = match &expr.kind {
-            ExprKind::Contract(contract) => contract.public.or(contract.c_export),
-            ExprKind::Trait(trait_expr) => trait_expr.public,
-            _ => None,
-        };
-        if annotation.is_some() && self.module_has_contract_file && !self.in_contract_file {
-            return Err(Stop::panic(self.with_macro_template(
-                Diagnostic::error(
-                    Code::BadForm,
-                    "public and foreign-exported declarations belong in the module's contract file",
-                )
-                .at(expr.span.with_annotation(annotation)),
-            )));
-        }
-        Ok(())
-    }
-
-    fn expand_macros(
-        &self,
-        form: &Form,
-        sites: &mut Vec<macros::Expansion>,
-    ) -> Result<Form, Diagnostic> {
-        let resolve = &|name: &str| self.macro_key(name);
-        if self.gathering_file {
-            self.macros.expand_with_sites(form, resolve, sites)
-        } else {
-            self.macros.expand(form, resolve)
-        }
-    }
-
     fn run_form(&mut self, form: &Form, events: &mut dyn FnMut(Event)) -> Result<(), Stop> {
         self.check_failed = false;
         if dependencies::declaration(form).is_some() {
             return Ok(());
         }
-        if macros::is_definition(form) && !self.in_contract_file {
+        if macros::is_definition(form) && !self.modules.in_contract_file() {
             return self.define_macro(form, events);
         }
         let mut sites = Vec::new();
-        let result = self
-            .expand_macros(form, &mut sites)
-            .and_then(|form| self.annotations.expand(form, &self.checker, &mut sites));
+        let prepared = self.prepare_form(form, &self.annotations, &mut sites, None);
         self.expansions.extend(sites);
-        let form = result.map_err(|error| Stop::panic(self.with_macro_template(error)))?;
-        if let Some((definition, entries)) = annotations::definition(&form) {
-            let name = self
-                .annotations
-                .define(&self.checker, definition, entries)
-                .map_err(|error| Stop::panic(self.with_macro_template(error)))?;
-            events(Event::Contract(format!("(defannotation {name})")));
-            return Ok(());
-        }
-        if let Some(command) = command(&form).map_err(Stop::panic)? {
-            return self.run_command(command, form.span, events);
-        }
-        let mut expr =
-            lower(&form).map_err(|error| Stop::panic(self.with_macro_template(error)))?;
-        let c_type = self
-            .resolve_extern_dependency(&mut expr)
-            .map_err(|error| Stop::panic(self.with_macro_template(error)))?;
-        self.check_contract_placement(&expr)?;
+        let (mut expr, c_type) = match prepared {
+            Ok(Prepared::Expression { expr, c_type }) => (expr, c_type),
+            Ok(Prepared::AnnotationDefinition(form)) => {
+                let (definition, entries) =
+                    annotations::definition(&form).expect("a prepared annotation definition");
+                let name = self
+                    .annotations
+                    .define(&self.checker, definition, entries)
+                    .map_err(|error| Stop::panic(self.with_macro_template(error)))?;
+                events(Event::Contract(format!("(defannotation {name})")));
+                return Ok(());
+            }
+            Ok(Prepared::Command(command, span)) => return self.run_command(command, span, events),
+            Ok(Prepared::Ignored) => unreachable!("only lookahead skips prepared forms"),
+            Err((error, _)) => return Err(Stop::panic(self.with_macro_template(error))),
+        };
         if self.gathering_file
-            && self
-                .loading
-                .last()
-                .is_some_and(|(_, name)| !name.starts_with("aba/"))
+            && self.modules.in_local_import()
             && let ExprKind::Def {
                 value,
                 mutable,
@@ -785,7 +575,7 @@ impl Compiler {
         events: &mut dyn FnMut(Event),
     ) -> Result<(), Stop> {
         let imported_action = self.gathering_file
-            && !self.loading.is_empty()
+            && self.modules.is_importing()
             && matches!(checked.plan, Plan::Value { .. });
         if imported_action {
             // Checking the action may have instantiated a shared generic that a
@@ -799,7 +589,10 @@ impl Compiler {
             program.add(checked, span);
         }
         match &checked.plan {
-            Plan::Contract(_, info, _) => events(Event::Contract(info.head.clone())),
+            Plan::Contract(key, info, _) => {
+                self.modules.record_contract(key, info);
+                events(Event::Contract(info.head.clone()));
+            }
             Plan::GenericImpl(generic) => events(Event::Contract(generic.head.clone())),
             Plan::Impl(plan) => events(Event::Contract(plan.head.clone())),
             Plan::Define { name, info, .. } => {
@@ -854,8 +647,8 @@ impl Compiler {
         span: Span,
         events: &mut dyn FnMut(Event),
     ) -> Result<(), Stop> {
-        if self.in_contract_file {
-            return Err(only_contracts(span));
+        if self.modules.in_contract_file() {
+            return Err(Stop::panic(contract_file_error(span)));
         }
         match command {
             Command::Doc(name, at) => {
@@ -950,261 +743,6 @@ impl Compiler {
         ))
     }
 
-    fn import(
-        &mut self,
-        import: &ImportExpr,
-        span: Span,
-        events: &mut dyn FnMut(Event),
-    ) -> Result<(), Stop> {
-        let path = &import.path;
-        let key = if self.gathering_file {
-            self.module_file(path)
-                .map_or_else(|| path.clone(), |file| file.to_string_lossy().into_owned())
-        } else {
-            self.one_file_one_module(path, span)?;
-            path.clone()
-        };
-        if !self.loaded.contains(&key) {
-            if let Some(start) = self.loading.iter().position(|(loading, _)| loading == &key) {
-                let chain: Vec<&str> = self.loading[start..]
-                    .iter()
-                    .map(|(_, name)| name.as_str())
-                    .chain(std::iter::once(path.as_str()))
-                    .collect();
-                return Err(Stop::panic(
-                    Diagnostic::error(Code::BadForm, format!("`{path}` imports itself"))
-                        .at(span)
-                        .label("an import in a circle")
-                        .note(chain.join(" imports "))
-                        .help("move what both need into a third module"),
-                ));
-            }
-            let contracts = self.contracts_source(path);
-            let body = match (self.module_source(path, span), &contracts) {
-                // a contract file may come before its module is written
-                (Err(_), Some((_, _, dir))) => {
-                    (String::new(), format!("{path}.{EXTENSION}"), dir.clone())
-                }
-                (body, _) => body?,
-            };
-            let (text, name, dir) = body;
-            self.loading.push((key.clone(), path.clone()));
-            self.dirs.push(dir);
-            let outer = self.checker.enter_module(Some(key.clone()));
-            // a module imported from a contract file is ordinary code
-            let in_contract_file = std::mem::replace(&mut self.in_contract_file, false);
-            let had_contract_file =
-                std::mem::replace(&mut self.module_has_contract_file, contracts.is_some());
-            let result = self.run_contracted(path, contracts, &text, &name, span, events);
-            self.module_has_contract_file = had_contract_file;
-            self.in_contract_file = in_contract_file;
-            self.checker.enter_module(outer);
-            self.dirs.pop();
-            self.loading.pop();
-            if let Err(stop) = result {
-                self.checker.forget_module(&key);
-                self.annotations.forget_module(&key);
-                if let Some(file) = self.module_files.remove(path) {
-                    self.file_modules.remove(&file);
-                }
-                return Err(stop);
-            }
-            self.loaded.insert(key.clone());
-        }
-        self.checker.add_import(&key, import.prefix.as_deref());
-        Ok(())
-    }
-
-    /// The file a module path names, when it is a file of the program's own.
-    fn module_file(&self, path: &str) -> Option<PathBuf> {
-        if path.starts_with("aba/") {
-            return None;
-        }
-        let dir = self.dirs.last().cloned().unwrap_or_default();
-        self.loader
-            .canonicalize(&dir.join(format!("{path}.{EXTENSION}")))
-            .ok()
-    }
-
-    /// A path is read from the importing file's folder, so one path can name two files, and
-    /// two paths one file. The first import of a path says which file it is.
-    fn one_file_one_module(&mut self, path: &str, span: Span) -> Result<(), Stop> {
-        let Some(file) = self.module_file(path) else {
-            return Ok(());
-        };
-        if let Some(first) = self.module_files.get(path)
-            && *first != file
-        {
-            return Err(Stop::panic(
-                Diagnostic::error(
-                    Code::AlreadyDefined,
-                    format!("two files are the module `{path}`"),
-                )
-                .at(span)
-                .label(format!("here it is {}", file.display()))
-                .note(format!("it was first {}", first.display()))
-                .help("give one of them another name, or import both from one folder"),
-            ));
-        }
-        if let Some(module) = self.file_modules.get(&file)
-            && module != path
-        {
-            return Err(Stop::panic(
-                Diagnostic::error(
-                    Code::AlreadyDefined,
-                    format!("{} is already the module `{module}`", file.display()),
-                )
-                .at(span)
-                .label(format!("here it would be `{path}` too"))
-                .help(format!(
-                    "import it by one path everywhere: (import {module})"
-                )),
-            ));
-        }
-        self.module_files.insert(path.to_string(), file.clone());
-        self.file_modules.insert(file, path.to_string());
-        Ok(())
-    }
-
-    /// A module's contract file, then its forms, then the check that it
-    /// defines every function its contract file promised.
-    fn run_contracted(
-        &mut self,
-        path: &str,
-        contracts: Option<(String, String, PathBuf)>,
-        text: &str,
-        name: &str,
-        span: Span,
-        events: &mut dyn FnMut(Event),
-    ) -> Result<(), Stop> {
-        let mut promised = Vec::new();
-        if let Some((contracts, shown, _)) = contracts {
-            let before: HashSet<String> = self.checker.contracts.keys().cloned().collect();
-            let id = self.sources.add_named(&contracts, &shown);
-            if path.starts_with("aba/") {
-                self.checker.legacy_library_sources.insert(id);
-            }
-            // restored, not cleared: a contract file may import a module
-            // whose own contract file runs inside it
-            let outer = std::mem::replace(&mut self.in_contract_file, true);
-            let ran = self.run_module(&contracts, id, events);
-            self.in_contract_file = outer;
-            ran?;
-            promised = self
-                .checker
-                .contracts
-                .iter()
-                .filter(|(key, info)| {
-                    !before.contains(*key)
-                        && info.link.is_none()
-                        && matches!(info.ty, Type::Function(_))
-                })
-                .map(|(key, _)| key.clone())
-                .collect();
-            promised.sort();
-        }
-        let id = self.sources.add_named(text, name);
-        if path.starts_with("aba/") {
-            self.checker.legacy_library_sources.insert(id);
-        }
-        self.run_module(text, id, events)?;
-        let missing: Vec<String> = promised
-            .iter()
-            .filter(|key| {
-                !self.checker.globals.contains_key(*key)
-                    && !self.checker.generics.contains_key(*key)
-            })
-            .map(|key| format!("`{}`", key.rsplit('/').next().unwrap_or(key)))
-            .collect();
-        if missing.is_empty() {
-            return Ok(());
-        }
-        Err(Stop::panic(
-            Diagnostic::error(
-                Code::BadForm,
-                format!("`{path}` does not define all its contracts"),
-            )
-            .at(span)
-            .label("imported here")
-            .note(format!("missing: {}", missing.join(", ")))
-            .help(format!("write each with defn in {name}")),
-        ))
-    }
-
-    /// `queue.contracts.aba` beside `queue.aba`: its text, the name errors show, and its folder.
-    fn contracts_source(&self, path: &str) -> Option<(String, String, PathBuf)> {
-        let dir = self.dirs.last().cloned().unwrap_or_default();
-        let key = format!("{path}.contracts");
-        let (text, file) = if path.starts_with("aba/") {
-            self.library_source(path, &key)?
-        } else {
-            let file = dir.join(format!("{key}.{EXTENSION}"));
-            (self.loader.read(&file).ok()?, file)
-        };
-        let folder = file.parent().map(Path::to_path_buf).unwrap_or_default();
-        Some((text, file.display().to_string(), folder))
-    }
-
-    fn run_module(
-        &mut self,
-        text: &str,
-        id: aba_core::errors::span::SourceId,
-        events: &mut dyn FnMut(Event),
-    ) -> Result<(), Stop> {
-        // as a file: one that does not read runs nothing, and its forms are
-        // read again one at a time as they run
-        if let Some(Err(error)) = aba_core::reader::forms(text, id).find(Result::is_err) {
-            return Err(Stop::panic(error));
-        }
-        let mut printed = |event: Event| {
-            if matches!(event, Event::Printed(_)) {
-                events(event);
-            }
-        };
-        self.run_forms(text, id, None, &mut printed)
-    }
-
-    /// A module's text, the name errors show it under, and the folder its imports are read from.
-    fn module_source(&mut self, path: &str, span: Span) -> Result<(String, String, PathBuf), Stop> {
-        let dir = self.dirs.last().cloned().unwrap_or_default();
-        let missing = |label: String| {
-            Stop::panic(
-                Diagnostic::error(Code::UnknownName, format!("no module `{path}`"))
-                    .at(span)
-                    .label(label)
-                    .help("check the path: / goes between folders, and .aba is left off"),
-            )
-        };
-        if path.starts_with("aba/") {
-            let (text, file) = self.library_source(path, path).ok_or_else(|| {
-                let tried: Vec<String> =
-                    self.roots.iter().map(|r| r.display().to_string()).collect();
-                let tried = match tried.is_empty() {
-                    true => "no library folders".to_string(),
-                    false => format!("looked in: {}", tried.join(", ")),
-                };
-                Stop::panic(
-                    Diagnostic::error(Code::UnknownName, format!("no module `{path}`"))
-                        .at(span)
-                        .label("not on the library path")
-                        .note(tried)
-                        .help(format!(
-                            "check the name, or set {} to the folder that holds aba/",
-                            stdlib::PATH_VAR
-                        )),
-                )
-            })?;
-            let folder = file.parent().map(Path::to_path_buf).unwrap_or_default();
-            return Ok((text, file.display().to_string(), folder));
-        }
-        let file = dir.join(format!("{path}.{EXTENSION}"));
-        let folder = file.parent().map(Path::to_path_buf).unwrap_or_default();
-        match self.loader.read(&file) {
-            Ok(text) => Ok((text, file.display().to_string(), folder)),
-            Err(_) => Err(missing(format!("nothing at {}", file.display()))),
-        }
-    }
-
     /// The event as the user sees it, without a final newline.
     pub fn render(&self, event: &Event, colour: Colour) -> String {
         match event {
@@ -1265,8 +803,7 @@ impl Compiler {
     ) -> Option<CompiledSource> {
         self.reset_program();
         let id = self.enter_file(path, source);
-        let outcome =
-            self.run_script_with_contracts(path, source, &path.display().to_string(), id, events);
+        let outcome = self.run_script_with_contracts(path, source, id, events);
         self.leave_file();
         let program = self.program.take()?;
         if outcome == Outcome::Failed {

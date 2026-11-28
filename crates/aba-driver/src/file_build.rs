@@ -5,7 +5,6 @@ use std::path::{Path, PathBuf};
 use aba_core::errors::{
     codes::Code,
     diagnostic::{Colour, Diagnostic},
-    span::Span,
 };
 
 use crate::{
@@ -129,7 +128,7 @@ impl FileBuild {
         let Some(header) = emitted.take_c_header() else {
             events(Event::Failure(
                 Diagnostic::error(Code::BadForm, "the file has no C exports")
-                    .help("mark an Aba function contract @(export \"C\")"),
+                    .help("mark an Aba function contract @(export [c])"),
             ));
             return None;
         };
@@ -151,65 +150,33 @@ impl FileBuild {
         source: &CompiledSource,
         events: &mut dyn FnMut(Event),
     ) -> (Outcome, Option<PathBuf>, Places) {
+        // Keep the source and its native linker inputs alive through the build.
         let emitted = source.generated();
-        let mut fail = |headline: String, help: &str| {
-            let failure = Diagnostic::error(Code::BadForm, headline).help(help);
-            events(Event::Failure(failure));
-            (Outcome::Failed, None, Places::default())
-        };
-        if let Some(what) = emitted.unbuilt.first() {
-            return fail(
-                format!("aba cannot write {what} as Rust yet"),
-                "this part of the language is not built for rustc yet",
-            );
-        }
-        let Some(rustc) = crate::toolchain::Rustc::find() else {
-            return fail(
-                "rustc was not found".to_string(),
-                "install Rust from https://rustup.rs, or name a rustc with ABA_RUSTC",
-            );
-        };
         let saved_lock = dependencies::saved_lock(path);
-        let lock = match saved_lock.try_exists() {
-            Ok(true) => Some(saved_lock.as_path()),
-            Ok(false) => None,
-            Err(error) => {
-                return fail(
+        let prepare = || {
+            let lock = saved_lock.try_exists().map_err(|error| {
+                Diagnostic::error(
+                    Code::BadForm,
                     format!("cannot inspect `{}`", saved_lock.display()),
-                    &error.to_string(),
-                );
-            }
+                )
+                .help(error.to_string())
+            })?;
+            let options = crate::toolchain::BuildOptions {
+                offline: self.offline,
+                lock: lock.then_some(saved_lock.as_path()),
+            };
+            Ok((work_folder, options))
         };
-        let options = crate::toolchain::BuildOptions {
-            offline: self.offline,
-            lock,
-        };
-        let built = match rustc.build_source(source, work_folder, make, options) {
-            Ok(built) => built,
-            Err(error) => return fail("rustc could not be run".to_string(), &error.to_string()),
-        };
-        let refusals = match built {
-            crate::toolchain::Built::Checked => return (Outcome::Ran, None, Places::default()),
-            crate::toolchain::Built::Program(program) => {
+        match crate::generated_build::build(&self.compiler, emitted, make, prepare, events) {
+            Ok(Some(program)) => {
                 let places = Places {
                     numbered: emitted.numbered.clone(),
                     frames: emitted.frames.clone(),
                 };
-                return (Outcome::Ran, Some(program), places);
+                (Outcome::Ran, Some(program), places)
             }
-            crate::toolchain::Built::Refused(refusals) => refusals,
-        };
-        let sources = &self.compiler.sources;
-        let snippet = |span: Span| -> Option<String> {
-            let text = sources.text(span.source).get(span.start..span.end)?;
-            // One line of it is enough to say where.
-            let line = text.lines().next()?.trim();
-            Some(line.to_string())
-        };
-        for refusal in &refusals {
-            let failure = aba_rust_codegen::diagnostic(refusal, emitted, &snippet);
-            events(Event::Failure(self.compiler.with_macro_template(failure)));
+            Ok(None) => (Outcome::Ran, None, Places::default()),
+            Err(()) => (Outcome::Failed, None, Places::default()),
         }
-        (Outcome::Failed, None, Places::default())
     }
 }

@@ -308,7 +308,7 @@ fn a_module_that_failed_can_be_imported_again_once_fixed() {
         &[
             (
                 "half.aba",
-                "@public\n(contract one i64 \"One.\")\n(def one 1)\n(+ one \"x\")",
+                "@public\n(contract one i64 \"One.\")\n(def one 1)\n(defmacro stale [] `7)\n(+ one \"x\")",
             ),
             ("main.aba", "(import half)"),
             ("again.aba", "(import half)\n(println (show half/one))"),
@@ -329,9 +329,23 @@ fn a_module_that_failed_can_be_imported_again_once_fixed() {
         let second = session.run_file(&again, &mut |event| {
             printed.push(event);
         });
-        (first, second, crate::support::printed_lines(&printed))
+        let stale_macro = session.run("(half/stale)", &mut |_| {});
+        (
+            first,
+            second,
+            crate::support::printed_lines(&printed),
+            stale_macro,
+        )
     });
-    assert_eq!(runs, (Outcome::Failed, Outcome::Ran, vec!["1".to_string()]));
+    assert_eq!(
+        runs,
+        (
+            Outcome::Failed,
+            Outcome::Ran,
+            vec!["1".to_string()],
+            Outcome::Failed
+        )
+    );
 }
 
 #[test]
@@ -552,4 +566,21 @@ fn one_file_cannot_be_two_modules() {
     );
     assert_eq!(kind, Kind::Error(Code::AlreadyDefined), "{text}");
     assert!(text.contains("already the module"), "{text}");
+}
+
+#[test]
+fn a_failed_import_does_not_run_part_of_the_module() {
+    let dir = folder(
+        "failed-import-actions",
+        &[
+            (
+                "partial.aba",
+                "(println \"from failed import\") (+ 1 \"bad\")",
+            ),
+            ("main.aba", "(println \"from entry\") (import partial)"),
+        ],
+    );
+    let run = run_main(&dir);
+    assert_eq!(run.outcome, Outcome::Failed);
+    assert_eq!(run.printed, ["from entry"], "{:?}", run.failure);
 }

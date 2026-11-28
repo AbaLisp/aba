@@ -145,3 +145,43 @@ fn owned_text_helper_collisions_are_reported_at_the_export_contract() {
         }
     }
 }
+
+#[test]
+fn a_rejected_export_does_not_reserve_its_c_symbol_or_record_name() {
+    let dir = std::env::temp_dir().join(format!("aba-c-export-rejected-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("names.aba"),
+        r#"(use aba/def)
+@(extern "C") (contract Point-X (struct [x:i32]))
+@(extern "C") (contract Point_X (struct [y:i32]))
+@(export [c])
+(contract same-name [Point-X] Array<i32 2>)
+(defn same-name [point] [1 2])
+@(export [c])
+(contract same_name [] i32)
+(defn same_name [] 42)
+@(export [c])
+(contract valid [Point_X] i32)
+(defn valid [point] (get point :y))
+"#,
+    )
+    .unwrap();
+
+    for args in [vec!["check"], vec!["build", "--lib"]] {
+        let output = Command::new(env!("CARGO_BIN_EXE_aba"))
+            .current_dir(&dir)
+            .args(args)
+            .args(["--offline", "names.aba"])
+            .output()
+            .unwrap();
+        let errors = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "{errors}");
+        assert!(
+            errors.contains("C exports cannot return `Array<i32 2>`"),
+            "{errors}"
+        );
+        assert!(!errors.contains("more than one C export"), "{errors}");
+        assert!(!errors.contains("C exports cannot take"), "{errors}");
+    }
+}

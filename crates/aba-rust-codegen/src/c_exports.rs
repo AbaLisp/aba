@@ -2,19 +2,36 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
+use std::rc::Rc;
+
+use aba_core::errors::{codes::Code, diagnostic::Diagnostic, span::Span};
+use aba_core::trees::resolved::Slot;
 
 use aba_core::types::{CType, FnType, Mode, Param, StructDef, Type, TypeId, Types};
 
+use crate::emitter::Emitter;
 use crate::{externs, names, shape};
+
+pub(crate) struct CExport {
+    pub(crate) slot: Slot,
+    pub(crate) name: String,
+    pub(crate) function: Rc<FnType>,
+    pub(crate) span: Span,
+}
 
 /// The C header declarations known to a library.
 pub(crate) struct Header<'a> {
     types: &'a Types,
     records: HashMap<String, TypeId>,
-    definitions: Vec<String>,
+    definitions: Vec<(Registration, String)>,
     supports: HashSet<&'static str>,
     extra_rust: String,
     prototypes: Vec<String>,
+}
+
+enum Registration {
+    Record(String),
+    Support(&'static str),
 }
 
 pub(crate) struct ExportCode {
@@ -66,7 +83,7 @@ impl Parameters {
 }
 
 impl<'a> Header<'a> {
-    pub(crate) fn new(types: &'a Types) -> Self {
+    fn new(types: &'a Types) -> Self {
         Self {
             types,
             records: HashMap::new(),
@@ -80,23 +97,55 @@ impl<'a> Header<'a> {
     /// Adds shared header declarations and Rust entry points once per library.
     pub(crate) fn support(&mut self, name: &'static str, header: &str, rust: &str) {
         if self.supports.insert(name) {
-            self.definitions.push(header.to_string());
+            self.definitions
+                .push((Registration::Support(name), header.to_string()));
             self.extra_rust.push_str(rust);
         }
     }
 
-    pub(crate) fn add(&mut self, prototype: String) {
-        self.prototypes.push(prototype);
+    /// Commits only the registrations made by a valid foreign export.
+    fn plan(
+        &mut self,
+        index: usize,
+        symbol: &str,
+        path: &str,
+        function: &FnType,
+    ) -> Result<String, String> {
+        let definitions = self.definitions.len();
+        let extra_rust = self.extra_rust.len();
+        match export(self, index, symbol, path, function) {
+            Ok(code) => {
+                self.prototypes.push(code.prototype);
+                Ok(code.rust)
+            }
+            Err(error) => {
+                for (registration, _) in self.definitions.drain(definitions..) {
+                    match registration {
+                        Registration::Record(name) => {
+                            self.records.remove(&name);
+                        }
+                        Registration::Support(name) => {
+                            self.supports.remove(name);
+                        }
+                    }
+                }
+                self.extra_rust.truncate(extra_rust);
+                Err(error)
+            }
+        }
     }
 
     pub(crate) fn has_support(&self, name: &str) -> bool {
         self.supports.contains(name)
     }
 
-    pub(crate) fn finish(self) -> (String, String) {
+    fn finish(self) -> (String, String) {
         let header = format!(
             "#pragma once\n#include <stddef.h>\n#include <stdint.h>\n\n{}{}\n",
-            self.definitions.concat(),
+            self.definitions
+                .into_iter()
+                .map(|(_, text)| text)
+                .collect::<String>(),
             self.prototypes.join("\n")
         );
         (header, self.extra_rust)
@@ -148,13 +197,14 @@ impl<'a> Header<'a> {
             writeln!(declaration, "    {member};").unwrap();
         }
         writeln!(declaration, "}} {name};\n").unwrap();
-        self.records.insert(name, definition.id);
-        self.definitions.push(declaration);
+        self.records.insert(name.clone(), definition.id);
+        self.definitions
+            .push((Registration::Record(name), declaration));
         Some(CType::Struct(layout))
     }
 }
 
-pub(crate) fn symbol(name: &str) -> String {
+fn symbol(name: &str) -> String {
     format!("aba_{}", names::ident(name))
 }
 
@@ -266,7 +316,7 @@ pub(crate) fn c_name(ty: &CType) -> String {
 
 /// A C wrapper for an Aba function. Incoming record values become ordinary
 /// Aba records and outgoing records are converted to their C layouts.
-pub(crate) fn export(
+fn export(
     header: &mut Header<'_>,
     index: usize,
     name: &str,
@@ -297,3 +347,75 @@ pub(crate) fn export(
     );
     Ok(ExportCode { rust, prototype })
 }
+
+pub(crate) fn write(
+    exports: &[CExport],
+    emitter: &Emitter<'_>,
+    types: &Types,
+    building_library: bool,
+    rust: &mut String,
+) -> (Option<String>, Vec<Diagnostic>) {
+    if exports.is_empty() {
+        return (None, Vec::new());
+    }
+    let mut header = Header::new(types);
+    let mut symbols = HashSet::new();
+    let mut accepted = Vec::new();
+    let mut errors = Vec::new();
+    header.support("library-init", "", C_LIBRARY_INIT);
+    for (index, export) in exports.iter().enumerate() {
+        let symbol = symbol(&export.name);
+        let report = |message| {
+            Diagnostic::error(Code::BadForm, message)
+                .at(export.span)
+                .label("in this C export contract")
+        };
+        let Some(path) = emitter.user_function(export.slot) else {
+            errors.push(report(format!(
+                "C export `{}` needs an Aba function definition",
+                export.name
+            )));
+            continue;
+        };
+        if symbols.contains(&symbol) {
+            errors.push(report(format!(
+                "more than one C export would be named `{symbol}`"
+            )));
+            continue;
+        }
+        match header.plan(index, &symbol, &path, &export.function) {
+            Ok(code) => {
+                symbols.insert(symbol.clone());
+                accepted.push((symbol, export.span));
+                if building_library {
+                    rust.push_str(&emitter.mark(export.span, &code));
+                }
+            }
+            Err(message) => errors.push(report(message)),
+        }
+    }
+    for (symbol, span) in accepted {
+        if crate::c_export_text::reserves_symbol(&header, &symbol) {
+            errors.push(
+                Diagnostic::error(
+                    Code::BadForm,
+                    format!("C export `{symbol}` conflicts with an owned-text helper"),
+                )
+                .at(span)
+                .label("rename this C export"),
+            );
+        }
+    }
+    let (header, support) = header.finish();
+    if building_library {
+        rust.push_str(&support);
+    }
+    (Some(header), errors)
+}
+
+const C_LIBRARY_INIT: &str = "
+fn __aba_initialize_c_library() {
+        static INIT: std::sync::Once = std::sync::Once::new();
+        INIT.call_once(|| { rt::start(); main_of_program(); });
+}
+";

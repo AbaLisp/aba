@@ -4,14 +4,14 @@
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use aba_core::errors::{codes::Code, diagnostic::Diagnostic, span::Span};
+use aba_core::errors::{diagnostic::Diagnostic, span::Span};
 use aba_core::trees::ast::Storage;
 use aba_core::trees::resolved::{Bound, FnNode, Node, NodeKind, Slot};
 use aba_core::types::{EnumDef, FnType, Link, Type, Types};
 use type_checker::{Checked, Instances, NewType, Plan};
 
 use crate::body::{self, Body};
-use crate::c_exports;
+use crate::c_exports::{self, CExport};
 use crate::calls;
 use crate::code::{Var, Want};
 use crate::crates;
@@ -167,13 +167,6 @@ pub struct Placed {
     pub start: usize,
     pub end: usize,
     pub span: Span,
-}
-
-struct CExport {
-    slot: Slot,
-    name: String,
-    function: Rc<FnType>,
-    span: Span,
 }
 
 /// A program being gathered.
@@ -859,7 +852,13 @@ impl Program {
             "fn main() {{\nrt::run(main_of_program);\n}}\nfn main_of_program() {{\n{}\n}}\n",
             main_lines.join("\n")
         ));
-        let (c_header, c_export_errors) = self.write_c_exports(&emitter, types, run, &mut text);
+        let (c_header, c_export_errors) = c_exports::write(
+            &self.c_exports,
+            &emitter,
+            types,
+            matches!(run, Run::CLibrary),
+            &mut text,
+        );
         if !generics.is_empty() {
             text.push_str(GENERIC_CHECKS);
             text.push_str(&generics);
@@ -925,83 +924,7 @@ impl Program {
             numbered: emitter.marks(),
         }
     }
-
-    fn write_c_exports(
-        &self,
-        emitter: &Emitter<'_>,
-        types: &Types,
-        run: &Run,
-        rust: &mut String,
-    ) -> (Option<String>, Vec<Diagnostic>) {
-        if self.c_exports.is_empty() {
-            return (None, Vec::new());
-        }
-        let building_library = matches!(run, Run::CLibrary);
-        let mut header = c_exports::Header::new(types);
-        let mut symbols = HashSet::new();
-        let mut errors = Vec::new();
-        header.support("library-init", "", C_LIBRARY_INIT);
-        for (index, export) in self.c_exports.iter().enumerate() {
-            let symbol = c_exports::symbol(&export.name);
-            let report = |message| {
-                Diagnostic::error(Code::BadForm, message)
-                    .at(export.span)
-                    .label("in this C export contract")
-            };
-            if !matches!(
-                emitter.globals.get(&export.slot),
-                Some(Global::Function { .. })
-            ) {
-                errors.push(report(format!(
-                    "C export `{}` needs an Aba function definition",
-                    export.name
-                )));
-                continue;
-            }
-            if !symbols.insert(symbol.clone()) {
-                errors.push(report(format!(
-                    "more than one C export would be named `{symbol}`"
-                )));
-                continue;
-            }
-            let path = emitter.function_path(export.slot);
-            match c_exports::export(&mut header, index, &symbol, &path, &export.function) {
-                Ok(code) => {
-                    header.add(code.prototype);
-                    if building_library {
-                        rust.push_str(&emitter.mark(export.span, &code.rust));
-                    }
-                }
-                Err(message) => errors.push(report(message)),
-            }
-        }
-        for export in &self.c_exports {
-            let symbol = c_exports::symbol(&export.name);
-            if crate::c_export_text::reserves_symbol(&header, &symbol) {
-                errors.push(
-                    Diagnostic::error(
-                        Code::BadForm,
-                        format!("C export `{symbol}` conflicts with an owned-text helper"),
-                    )
-                    .at(export.span)
-                    .label("rename this C export"),
-                );
-            }
-        }
-        let (header, support) = header.finish();
-        if building_library {
-            rust.push_str(&support);
-        }
-        (Some(header), errors)
-    }
 }
-
-const C_LIBRARY_INIT: &str = "
-fn __aba_initialize_c_library() {
-        static INIT: std::sync::Once = std::sync::Once::new();
-        INIT.call_once(|| { rt::start(); main_of_program(); });
-}
-";
 
 fn shown_line(body: &mut Body, node: &Node, shown_as: &str) -> String {
     let declared = shape::normal(&node.ty);

@@ -9,7 +9,6 @@ use crate::stdlib;
 use crate::work_folder::WorkFolder;
 use aba_core::errors::codes::Code;
 use aba_core::errors::diagnostic::{Colour, Diagnostic};
-use aba_core::errors::span::Span;
 
 pub use crate::events::{Event, Outcome};
 
@@ -95,27 +94,16 @@ impl Session {
                 Some(name) => self.compiler.sources.add_named(&taken.text, name),
                 None => self.compiler.sources.add(&taken.text),
             };
-            self.compiler.dirs.push(taken.folder.clone());
+            self.compiler.enter_directory(taken.folder.clone());
             // It was taken before, so it is taken again.
             let _ = self
                 .compiler
                 .run_forms(&taken.text, id, Some(taken.forms), &mut |_| {});
-            self.compiler.dirs.pop();
+            self.compiler.leave_file();
         }
         self.compiler.entered.clear();
         self.compiler.said.clear();
         self.history = history;
-    }
-
-    fn work_folder(&mut self) -> std::io::Result<&Path> {
-        if self.work_folder.is_none() {
-            self.work_folder = Some(WorkFolder::new()?);
-        }
-        Ok(&self
-            .work_folder
-            .as_ref()
-            .expect("work folder was created")
-            .path)
     }
 
     fn show_said(&mut self, reached: usize, events: &mut dyn FnMut(Event)) {
@@ -153,73 +141,46 @@ impl Session {
             }
             return Left::Refused;
         }
-        let mut refuse = |headline: String, help: &str| {
-            let failure = Diagnostic::error(Code::BadForm, headline).help(help);
-            events(Event::Failure(failure));
-            Left::Refused
-        };
-        if let Some(what) = emitted.unbuilt.first() {
-            return refuse(
-                format!("aba cannot write {what} as Rust yet"),
-                "this part of the language is not built for rustc yet",
-            );
-        }
-        let Some(rustc) = crate::toolchain::Rustc::find() else {
-            return refuse(
-                "rustc was not found".to_string(),
-                "install Rust from https://rustup.rs, or name a rustc with ABA_RUSTC",
-            );
-        };
         let offline = self.offline;
-        let folder = match self.work_folder() {
-            Ok(folder) => folder,
-            Err(error) => {
-                return refuse(
-                    "cannot make a folder to build in".to_string(),
-                    &error.to_string(),
-                );
+        let work_folder = &mut self.work_folder;
+        let rust = &emitted.rust;
+        let prepare = move || {
+            let work_folder = work_folder;
+            if work_folder.is_none() {
+                *work_folder = Some(WorkFolder::new().map_err(|error| {
+                    Diagnostic::error(Code::BadForm, "cannot make a folder to build in")
+                        .help(error.to_string())
+                })?);
             }
+            // For whoever works on Aba itself: the Rust of each entry.
+            if let Some(shown) = std::env::var_os(crate::toolchain::SHOW_RUST_VARIABLE) {
+                let _ = std::fs::write(shown, rust);
+            }
+            let folder = &work_folder.as_ref().expect("work folder was created").path;
+            let options = crate::toolchain::BuildOptions {
+                offline,
+                lock: None,
+            };
+            Ok((folder.as_path(), options))
         };
-        // For whoever works on Aba itself: the Rust of each entry.
-        if let Some(shown) = std::env::var_os(crate::toolchain::SHOW_RUST_VARIABLE) {
-            let _ = std::fs::write(shown, &emitted.rust);
-        }
-        let options = crate::toolchain::BuildOptions {
-            offline,
-            lock: None,
-        };
-        let built = match rustc.build_emitted(&emitted, folder, make, options) {
-            Ok(built) => built,
-            Err(error) => return refuse("rustc could not be run".to_string(), &error.to_string()),
-        };
-        let program_file = match built {
-            crate::toolchain::Built::Refused(refusals) => {
-                let sources = &self.compiler.sources;
-                let snippet = |span: Span| -> Option<String> {
-                    let text = sources.text(span.source).get(span.start..span.end)?;
-                    Some(text.lines().next()?.trim().to_string())
-                };
-                for refusal in &refusals {
-                    events(Event::Failure(aba_rust_codegen::diagnostic(
-                        refusal, &emitted, &snippet,
-                    )));
+        let program_file =
+            match crate::generated_build::build(&self.compiler, &emitted, make, prepare, events) {
+                Err(()) => return Left::Refused,
+                Ok(None) => {
+                    self.show_said(usize::MAX, events);
+                    return Left::Done;
                 }
-                return Left::Refused;
-            }
-            crate::toolchain::Built::Checked => {
-                self.show_said(usize::MAX, events);
-                return Left::Done;
-            }
-            crate::toolchain::Built::Program(program_file) => program_file,
-        };
+                Ok(Some(program_file)) => program_file,
+            };
         let ran = execution::eval(&program_file, self.last_entry, &emitted);
         let output = match ran {
             Ok(output) => output,
             Err(error) => {
-                return refuse(
-                    "the program could not be started".to_string(),
-                    &error.to_string(),
-                );
+                events(Event::Failure(
+                    Diagnostic::error(Code::BadForm, "the program could not be started")
+                        .help(error.to_string()),
+                ));
+                return Left::Refused;
             }
         };
         let mut reached = 0usize;
@@ -270,7 +231,7 @@ impl Session {
             true => Left::Done,
             false => self.build_and_run(&run, events),
         };
-        let folder = self.compiler.dirs.last().cloned().unwrap_or_default();
+        let folder = self.compiler.directory().to_path_buf();
         let taken = |forms: usize| Taken {
             text: source.to_string(),
             name: name.map(str::to_string),

@@ -157,7 +157,11 @@ pub fn builtin_annotation(name: &str) -> bool {
 }
 
 fn lower_annotated(names: &[Form], inner: &Form) -> Result<Expr, Diagnostic> {
-    let mut lowered = lower(inner)?;
+    apply_annotations(lower(inner)?, names)
+}
+
+/// Applies a built-in annotation group to an already lowered declaration.
+pub fn apply_annotations(mut lowered: Expr, names: &[Form]) -> Result<Expr, Diagnostic> {
     let mut seen = HashSet::new();
     for entry in names {
         let name = annotation_name(entry).unwrap_or("");

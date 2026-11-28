@@ -54,6 +54,11 @@ impl Checker {
         }
     }
 
+    /// Whether a stored function contract has an ordinary or generic definition.
+    pub fn has_function_definition(&self, key: &str) -> bool {
+        self.globals.contains_key(key) || self.generics.contains_key(key)
+    }
+
     /// Drops everything a module defined, after it failed part way.
     pub fn forget_module(&mut self, module: &str) {
         let owned: Vec<String> = self

@@ -214,3 +214,94 @@ fn imported_aliases_keep_their_c_type() {
     assert_eq!(outcome, Outcome::Ran, "{text}");
     assert!(text.contains('4'), "{text}");
 }
+
+#[test]
+fn malformed_annotation_keeps_its_source_when_a_type_is_checked_early() {
+    let contracts = r#"(defannotation repeated :on [struct-contract] [] `[(derive Copy) (derive Equal)])
+@repeated (contract Item (struct [id:i64]))
+"#;
+    for (test, prefix, line) in [
+        ("written-order", "", 2),
+        ("forward-reference", "(contract reads-item [Item] nil)\n", 3),
+    ] {
+        let text = format!("{prefix}{contracts}");
+        let dir = folder(
+            test,
+            &[
+                ("items.contracts.aba", &text),
+                ("items.aba", ""),
+                ("main.aba", "(import items)"),
+            ],
+        );
+        let (outcome, diagnostic, kind) = run_main(dir);
+        assert_eq!(outcome, Outcome::Failed, "{diagnostic}");
+        assert_eq!(kind, Some(Kind::Error(Code::BadForm)), "{diagnostic}");
+        assert!(
+            diagnostic.contains("duplicate derive annotation")
+                && diagnostic.contains(&format!("items.contracts.aba:{line}:"))
+                && diagnostic.contains("macro template at"),
+            "{diagnostic}",
+        );
+    }
+}
+
+#[test]
+fn nested_import_restores_the_surrounding_contract_file_context() {
+    let dir = folder(
+        "nested-contract-file",
+        &[
+            ("outer.contracts.aba", "(import inner)\n(def invalid 1)"),
+            ("outer.aba", ""),
+            (
+                "inner.contracts.aba",
+                "@public (contract Number (struct [id:i64]))",
+            ),
+            ("inner.aba", ""),
+            ("main.aba", "(import outer)"),
+        ],
+    );
+    let (outcome, diagnostic, kind) = run_main(dir);
+    assert_eq!(outcome, Outcome::Failed, "{diagnostic}");
+    assert_eq!(kind, Some(Kind::Error(Code::BadForm)), "{diagnostic}");
+    assert!(
+        diagnostic.contains("a contract file holds only contracts"),
+        "{diagnostic}"
+    );
+    assert!(
+        diagnostic.contains("outer.contracts.aba:2:"),
+        "{diagnostic}"
+    );
+}
+
+#[test]
+fn a_contract_file_only_requires_definitions_for_its_own_contracts() {
+    let dir = folder(
+        "contract-file-ownership",
+        &[
+            (
+                "outer.contracts.aba",
+                "(import inner)\n@public (contract value [] i64)",
+            ),
+            ("outer.aba", "(use aba/def) (defn value [] 7)"),
+            ("inner.aba", "(contract unused [] i64)"),
+            ("main.aba", "(import outer) (println (show (outer/value)))"),
+        ],
+    );
+    let (outcome, diagnostic, _) = run_main(dir);
+    assert_eq!(outcome, Outcome::Ran, "{diagnostic}");
+    assert_eq!(diagnostic, "7");
+}
+
+#[test]
+fn an_unreadable_contract_file_is_reported_at_the_import() {
+    let dir = folder(
+        "unreadable-contracts",
+        &[("items.aba", ""), ("main.aba", "(import items)")],
+    );
+    std::fs::create_dir(dir.join("items.contracts.aba")).unwrap();
+    let (outcome, diagnostic, kind) = run_main(dir);
+    assert_eq!(outcome, Outcome::Failed, "{diagnostic}");
+    assert_eq!(kind, Some(Kind::Error(Code::BadForm)), "{diagnostic}");
+    assert!(diagnostic.contains("cannot read") && diagnostic.contains("items.contracts.aba"));
+    assert!(diagnostic.contains("main.aba:1:"), "{diagnostic}");
+}
