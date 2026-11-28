@@ -648,7 +648,7 @@ pub const COMMANDS: [(&str, &str); 3] = [
     ),
 ];
 
-pub const FORMS: [(&str, &str); 24] = [
+pub const FORMS: [(&str, &str); 25] = [
     (
         "def",
         concat!(
@@ -1032,6 +1032,18 @@ pub const FORMS: [(&str, &str); 24] = [
         ),
     ),
     (
+        "defannotation",
+        concat!(
+            "Give a name to a template that makes built-in annotation entries.\n",
+            "The :on vector names the allowed declaration kinds.\n",
+            "\n",
+            "    (defannotation smoke-test :on [function-contract] [] `[test])\n",
+            "    @smoke-test (contract check-config [] nil)\n",
+            "\n",
+            "Use @public on the definition to share it with other modules.\n",
+        ),
+    ),
+    (
         "import",
         concat!(
             "Load another file, a module, and use what it shares, each name with\n",
@@ -1042,7 +1054,7 @@ pub const FORMS: [(&str, &str); 24] = [
             "    (queue/size (queue/new))   # 0\n",
             "    (import lib/queue :as q)   # now q/new and q/size\n",
             "\n",
-            "Only names whose contract is marked @export (Rust's pub) can be used.\n",
+            "Only names whose contract is marked @public (Rust's pub) can be used.\n",
             "The path has names and / only, no .aba; .. or a leading / is an error.\n",
             "For names with no prefix, see (doc use).\n",
             "\n",

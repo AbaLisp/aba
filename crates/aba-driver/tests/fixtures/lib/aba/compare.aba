@@ -1,17 +1,17 @@
 # aba/compare: the comparisons beyond == and <, and not: (use aba/compare).
 # Each is built from ==, < and if, the core's one way to compare.
 
-@export
+@public
 (contract not [bool] bool
   "Flip a bool: (not true) is false.")
 (def not (fn [b] (if b false true)))
 
-@export
+@public
 (contract !=<T:Equal> [T T] bool
   "Whether two values differ; the type needs Equal.")
 (def != (fn [a b] (if (== a b) false true)))
 
-@export
+@public
 (contract ><T:Comp> [T T] bool
   "Whether the first is greater than the second; the type needs Comp.")
 (def > (fn [a b] (< b a)))
@@ -19,12 +19,12 @@
 # <= is "less, or equal", as Rust's PartialOrd has it, not "not greater":
 # NaN is neither, so (<= nan 1.0) is false
 
-@export
+@public
 (contract <=<T:Comp+Equal> [T T] bool
   "Whether the first is at most the second; the type needs Comp and Equal.")
 (def <= (fn [a b] (if (< a b) true (== a b))))
 
-@export
+@public
 (contract >=<T:Comp+Equal> [T T] bool
   "Whether the first is at least the second; the type needs Comp and Equal.")
 (def >= (fn [a b] (if (< b a) true (== a b))))

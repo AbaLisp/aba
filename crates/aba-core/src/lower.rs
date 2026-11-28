@@ -1,6 +1,7 @@
 //! Lowering: forms to the core expressions the checker uses. Macros have
 //! already been expanded, so only core forms and `for` and `each` are left.
 
+use std::collections::HashSet;
 use std::rc::Rc;
 
 use crate::errors::codes::Code;
@@ -122,7 +123,7 @@ pub fn lower(form: &Form) -> Result<Expr, Diagnostic> {
                 "(defmacro twice [x] `(do ,x ,x))",
             ));
         }
-        FormKind::Annotated(names, inner) => lower_annotated(names, inner, span)?,
+        FormKind::Annotated(names, inner) => lower_annotated(names, inner)?,
         FormKind::Symbol(name) if name == "nil" => expr(ExprKind::Nil, span),
         FormKind::Symbol(name) if name.contains(':') => {
             return Err(bad_form(
@@ -136,93 +137,163 @@ pub fn lower(form: &Form) -> Result<Expr, Diagnostic> {
     })
 }
 
-fn lower_annotated(names: &[Form], inner: &Form, span: Span) -> Result<Expr, Diagnostic> {
+/// The name introducing an annotation, with or without arguments.
+pub fn annotation_name(form: &Form) -> Option<&str> {
+    match &form.kind {
+        FormKind::Symbol(name) => Some(name),
+        FormKind::List(items) => match items.first().map(|item| &item.kind) {
+            Some(FormKind::Symbol(name)) => Some(name),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+pub fn builtin_annotation(name: &str) -> bool {
+    matches!(
+        name,
+        "public" | "export" | "extern" | "derive" | "static" | "lazy" | "unsafe" | "test"
+    ) || derived_name(name).is_some()
+}
+
+fn lower_annotated(names: &[Form], inner: &Form) -> Result<Expr, Diagnostic> {
     let mut lowered = lower(inner)?;
-    for name in names {
-        if let FormKind::List(items) = &name.kind
-            && is_derive(items)
-        {
-            derive(items, &mut lowered, span)?;
-            continue;
-        }
-        if let FormKind::List(items) = &name.kind
-            && matches!(items.first().map(|item| &item.kind), Some(FormKind::Symbol(word)) if word == "export")
-        {
-            let help = "@(export \"C\") on an Aba function's contract";
-            let [_, abi] = items.as_slice() else {
-                return Err(bad_form(name.span, "write the ABI to export to", help));
-            };
-            if !matches!(&abi.kind, FormKind::Str(word) if word == "C") {
-                return Err(bad_form(abi.span, "only the C ABI can be exported", help));
-            }
-            let ExprKind::Contract(contract) = &mut lowered.kind else {
-                return Err(bad_form(span, "a C export goes on a contract", help));
-            };
-            contract.c_export = true;
-            continue;
-        }
-        if let FormKind::List(items) = &name.kind {
-            let link = extern_expr(items, name.span)?;
-            match &mut lowered.kind {
-                ExprKind::Contract(contract) => {
-                    if contract.link.is_some() {
-                        return Err(bad_form(
-                            name.span,
-                            "duplicate extern annotation",
-                            "write one extern annotation per contract",
-                        ));
-                    }
-                    contract.link = Some(Box::new(link));
-                }
-                _ => {
-                    return Err(bad_form(
-                        span,
-                        "`@(extern ...)` goes on a contract",
-                        "@(extern \"C\" \"libm\")\n(contract cos [f64] f64 \"doc\")",
-                    ));
-                }
-            }
-            continue;
-        }
-        if let FormKind::Symbol(word) = &name.kind
-            && (word == "static" || word == "lazy")
-        {
-            let ExprKind::Def { storage, .. } = &mut lowered.kind else {
-                return Err(bad_form(
-                    span,
-                    format!("`@{word}` goes on a def"),
-                    "@[static lazy]\n(def config (load-config))",
-                ));
-            };
-            match word.as_str() {
-                "static" => storage.is_static = true,
-                _ => storage.is_lazy = true,
-            }
-            continue;
-        }
-        // the traits a type derives are one form, as Rust's #[derive]
-        if let FormKind::Symbol(word) = &name.kind
-            && let Some(written) = derived_name(word)
-        {
+    let mut seen = HashSet::new();
+    for entry in names {
+        let name = annotation_name(entry).unwrap_or("");
+        if !builtin_annotation(name) {
             return Err(bad_form(
-                name.span,
-                format!("`@{word}` is written `@(derive {written})`"),
-                format!("@(derive {written})\n(contract P (struct [x:f64]) \"doc\")"),
+                entry.span,
+                format!("unknown annotation `{name}`"),
+                "use a built-in annotation or define it with defannotation",
             ));
         }
-        if matches!(&name.kind, FormKind::Symbol(word) if word == "unsafe") {
-            let ExprKind::Contract(contract) = &mut lowered.kind else {
-                return Err(bad_form(
-                    span,
-                    "`@unsafe` goes on a contract",
-                    "mark the raw contract",
-                ));
-            };
-            contract.unsafe_call = true;
-            continue;
+        if !seen.insert(name) {
+            return Err(bad_form(
+                entry.span,
+                format!("duplicate {name} annotation"),
+                "write each built-in annotation once per declaration",
+            ));
         }
-        if matches!(&name.kind, FormKind::Symbol(word) if word == "test") {
-            match &mut lowered.kind {
+        match (&entry.kind, name) {
+            (FormKind::List(items), "derive") => derive(items, &mut lowered, entry.span)?,
+            (FormKind::List(items), "extern") => {
+                let ExprKind::Contract(contract) = &mut lowered.kind else {
+                    return Err(bad_form(
+                        entry.span,
+                        "`@(extern ...)` goes on a contract",
+                        "mark the foreign contract",
+                    ));
+                };
+                contract.link = Some(Box::new(extern_expr(items, entry.span)?));
+            }
+            (FormKind::List(items), "export") => {
+                let help = "write @(export [c]) on an Aba function's contract";
+                let [
+                    _,
+                    Form {
+                        kind: FormKind::Vector(destinations),
+                        ..
+                    },
+                ] = items.as_slice()
+                else {
+                    return Err(bad_form(
+                        entry.span,
+                        "write a list of foreign export destinations",
+                        help,
+                    ));
+                };
+                if destinations.is_empty() {
+                    return Err(bad_form(
+                        entry.span,
+                        "a foreign export needs at least one destination",
+                        help,
+                    ));
+                }
+                let mut c = false;
+                for destination in destinations {
+                    match &destination.kind {
+                        FormKind::Symbol(name) if name == "c" && !c => c = true,
+                        FormKind::Symbol(name) if name == "c" => {
+                            return Err(bad_form(
+                                destination.span,
+                                "duplicate export destination `c`",
+                                help,
+                            ));
+                        }
+                        FormKind::Symbol(name) => {
+                            return Err(bad_form(
+                                destination.span,
+                                format!("unknown export destination `{name}`"),
+                                help,
+                            ));
+                        }
+                        _ => {
+                            return Err(bad_form(
+                                destination.span,
+                                "an export destination is a name",
+                                help,
+                            ));
+                        }
+                    }
+                }
+                let ExprKind::Contract(contract) = &mut lowered.kind else {
+                    return Err(bad_form(entry.span, "a C export goes on a contract", help));
+                };
+                contract.c_export = c;
+            }
+            (FormKind::Symbol(_), "public") => match &mut lowered.kind {
+                ExprKind::Contract(contract) => contract.export = true,
+                ExprKind::Trait(trait_expr) => trait_expr.export = true,
+                _ => {
+                    return Err(bad_form(
+                        entry.span,
+                        "`@public` goes on a contract, trait or custom annotation definition",
+                        "mark the declaration as public",
+                    ));
+                }
+            },
+            (FormKind::Symbol(_), "export") => {
+                return Err(bad_form(
+                    entry.span,
+                    "`@export` is written `@public` for Aba module visibility",
+                    "use @(export [c]) for a foreign export",
+                ));
+            }
+            (FormKind::Symbol(_), "static" | "lazy") => {
+                let ExprKind::Def { storage, .. } = &mut lowered.kind else {
+                    return Err(bad_form(
+                        entry.span,
+                        format!("`@{name}` goes on a def"),
+                        "@[static lazy] (def config (load-config))",
+                    ));
+                };
+                match name {
+                    "static" => storage.is_static = true,
+                    _ => storage.is_lazy = true,
+                }
+            }
+            (FormKind::Symbol(_), "unsafe") => {
+                let ExprKind::Contract(contract) = &mut lowered.kind else {
+                    return Err(bad_form(
+                        entry.span,
+                        "`@unsafe` goes on a function contract",
+                        "mark the raw contract",
+                    ));
+                };
+                if !matches!(
+                    contract.kind,
+                    ContractKind::Function(..) | ContractKind::CHeaderFunction
+                ) {
+                    return Err(bad_form(
+                        entry.span,
+                        "`@unsafe` goes on a function contract",
+                        "mark the raw contract",
+                    ));
+                }
+                contract.unsafe_call = true;
+            }
+            (FormKind::Symbol(_), "test") => match &mut lowered.kind {
                 ExprKind::Contract(contract)
                     if matches!(contract.kind, ContractKind::Function(..)) =>
                 {
@@ -230,26 +301,25 @@ fn lower_annotated(names: &[Form], inner: &Form, span: Span) -> Result<Expr, Dia
                 }
                 _ => {
                     return Err(bad_form(
-                        span,
+                        entry.span,
                         "`@test` goes on a function's contract",
-                        "@test\n(contract adds-up [] nil \"Two and two make four.\")",
+                        "@test (contract adds-up [] nil)",
                     ));
                 }
+            },
+            (FormKind::Symbol(_), old) if derived_name(old).is_some() => {
+                let written = derived_name(old).unwrap();
+                return Err(bad_form(
+                    entry.span,
+                    format!("`@{old}` is written `@(derive {written})`"),
+                    "mark a struct or variant contract",
+                ));
             }
-            continue;
-        }
-        match &name.kind {
-            FormKind::Symbol(word) if word == "export" => {}
-            _ => return Err(not_yet(name.span, "this annotation")),
-        }
-        match &mut lowered.kind {
-            ExprKind::Contract(contract) => contract.export = true,
-            ExprKind::Trait(trait_expr) => trait_expr.export = true,
             _ => {
                 return Err(bad_form(
-                    span,
-                    "`@export` goes on a contract or a trait",
-                    "@export\n(contract new [] Vector<i64> \"doc\")",
+                    entry.span,
+                    format!("invalid form of the `{name}` annotation"),
+                    "use @name for a flag or @(name args...) for a parameterized annotation",
                 ));
             }
         }
@@ -273,10 +343,6 @@ fn derived_name(word: &str) -> Option<&'static str> {
         .map(|(name, _)| *name)
 }
 
-fn is_derive(items: &[Form]) -> bool {
-    matches!(items.first(), Some(Form { kind: FormKind::Symbol(head), .. }) if head == "derive")
-}
-
 fn derive(items: &[Form], lowered: &mut Expr, span: Span) -> Result<(), Diagnostic> {
     let example = "@(derive Equal Hash)\n(contract P (struct [x:i64]) \"doc\")";
     let ExprKind::Contract(contract) = &mut lowered.kind else {
@@ -296,6 +362,7 @@ fn derive(items: &[Form], lowered: &mut Expr, span: Span) -> Result<(), Diagnost
             example,
         ));
     }
+    let mut seen = HashSet::new();
     for item in &items[1..] {
         let FormKind::Symbol(name) = &item.kind else {
             return Err(bad_form(
@@ -304,6 +371,13 @@ fn derive(items: &[Form], lowered: &mut Expr, span: Span) -> Result<(), Diagnost
                 example,
             ));
         };
+        if !seen.insert(name) {
+            return Err(bad_form(
+                item.span,
+                format!("duplicate derived trait `{name}`"),
+                example,
+            ));
+        }
         match name.as_str() {
             "Copy" => contract.copy = true,
             "Equal" => contract.equal = true,

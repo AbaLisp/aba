@@ -244,6 +244,7 @@ impl Checker {
                     _ => (bound.clone(), Vec::new()),
                 };
                 let key = self.qualify(&written).map_err(|a| a.at(span))?;
+                self.check_signature_name(&written, &key, span)?;
                 if key == "Copy" {
                     bounds.push(Bound::plain(key));
                     continue;

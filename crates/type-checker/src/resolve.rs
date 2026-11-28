@@ -10,10 +10,71 @@ use aba_core::trees::ast::ParamText;
 use aba_core::types::{BASE_TYPES, FnType, Mode, Param, StructDef, Type, TypeParam, TypeText};
 
 use crate::checker::{Checker, plural_sources};
-use crate::plan::NewType;
+use crate::plan::{NewType, Plan};
 use crate::scope::Scope;
 
 impl Checker {
+    /// Type resolution also checks visibility while resolving a public signature.
+    /// A type resolved ahead of its declaration has its own signature policy.
+    pub(crate) fn with_signature<T>(
+        &self,
+        name: &str,
+        public: bool,
+        check: impl FnOnce() -> T,
+    ) -> T {
+        self.signatures
+            .borrow_mut()
+            .push((name.to_string(), public));
+        let result = check();
+        self.signatures.borrow_mut().pop();
+        result
+    }
+
+    pub(crate) fn check_signature_name(
+        &self,
+        name: &str,
+        key: &str,
+        span: Span,
+    ) -> Result<(), Diagnostic> {
+        let signatures = self.signatures.borrow();
+        if !signatures.last().is_some_and(|(_, public)| *public) {
+            return Ok(());
+        }
+        let own = self.module().map(|module| format!("{module}/{name}"));
+        let named = |stored: &str| stored == key || own.as_deref() == Some(stored);
+        let public = self
+            .contracts
+            .get(key)
+            .map(|info| info.export)
+            .or_else(|| {
+                self.owners
+                    .get(key)
+                    .and_then(|_| self.traits.get(key).map(|info| info.export))
+            })
+            .or_else(|| {
+                signatures
+                    .iter()
+                    .rev()
+                    .find(|(stored, _)| named(stored))
+                    .map(|(_, public)| *public)
+            })
+            .or_else(|| {
+                self.early.borrow().iter().find_map(|(_, plan)| match plan {
+                    Plan::Contract(stored, info, _) if named(stored) => Some(info.export),
+                    _ => None,
+                })
+            });
+        if public == Some(false) {
+            return Err(Diagnostic::error(
+                Code::BadForm,
+                format!("public signature exposes private type or trait `{name}`"),
+            )
+            .at(span)
+            .help("use an accessible type or mark its declaration @public"));
+        }
+        Ok(())
+    }
+
     pub(crate) fn resolve(&self, text: &TypeText, span: Span) -> Result<Type, Diagnostic> {
         self.resolve_in(text, span, &[])
     }
@@ -230,6 +291,7 @@ impl Checker {
             }
             (name, args) => {
                 let key = self.qualify(name).map_err(|a| a.at(span))?;
+                self.check_signature_name(name, &key, span)?;
                 // a type being defined now, or one this form made, comes
                 // before one of the same name made earlier
                 let made = self.in_progress(name, &key);

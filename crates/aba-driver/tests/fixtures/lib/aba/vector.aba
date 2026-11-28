@@ -4,7 +4,7 @@
 (use aba/flow)
 (use aba/compare)
 
-@export
+@public
 (contract map<T U> [Vector<T> (fn [T] U)] Vector<U>
   "Each item changed by f, in order.")
 (defn map [items f]
@@ -12,7 +12,7 @@
   (each [x items] (push! out (f x)))
   out)
 
-@export
+@public
 (contract filter<T> [Vector<T> (fn [T] bool)] Vector<T>
   "The items f says yes to, in order.")
 (defn filter [items keep?]
@@ -21,7 +21,7 @@
     (when (keep? x) (push! out (clone x))))
   out)
 
-@export
+@public
 (contract fold<T A> [Vector<T> own A (fn [own A T] A)] A
   "Every item folded into one value, from the first: f of the total so far
   and the next item.")
@@ -30,7 +30,7 @@
   (each [x items] (set! total (f total x)))
   total)
 
-@export
+@public
 (contract find<T> [Vector<T> (fn [T] bool)] Option<Ref<T>>
   "The first item f says yes to, lent.")
 (defn find [items match?]
@@ -38,7 +38,7 @@
     (when (match? x) (return (Some x))))
   None)
 
-@export
+@public
 (contract any?<T> [Vector<T> (fn [T] bool)] bool
   "Whether f says yes to some item.")
 (defn any? [items yes?]
@@ -46,7 +46,7 @@
     (when (yes? x) (return true)))
   false)
 
-@export
+@public
 (contract all?<T> [Vector<T> (fn [T] bool)] bool
   "Whether f says yes to every item.")
 (defn all? [items yes?]
@@ -54,7 +54,7 @@
     (unless (yes? x) (return false)))
   true)
 
-@export
+@public
 (contract index-of<T:Equal> [Vector<T> T] Option<usize>
   "Where an item first appears.")
 (defn index-of [items wanted]
@@ -64,7 +64,7 @@
       None nil))
   None)
 
-@export
+@public
 (contract contains?<T:Equal> [Vector<T> T] bool
   "Whether an item is in the vector.")
 (defn contains? [items wanted]
@@ -72,13 +72,13 @@
     (Some _) true
     None false))
 
-@export
+@public
 (contract last<T> [Vector<T>] Option<Ref<T>>
   "The last item, lent, if there is one.")
 (defn last [items]
   (if (== (len items) 0) None (get items (- (len items) 1))))
 
-@export
+@public
 (contract reverse<T> [Vector<T>] Vector<T>
   "The items, last first.")
 (defn reverse [items]

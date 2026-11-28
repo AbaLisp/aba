@@ -473,7 +473,7 @@ fn compiler_emits_a_script_from_memory_with_host_supplied_imports() {
         fn read(&self, path: &Path) -> io::Result<String> {
             match path.to_str() {
                 Some("/virtual/settings.aba") => {
-                    Ok("@export (contract port i32) (def port 7)".to_string())
+                    Ok("@public (contract port i32) (def port 7)".to_string())
                 }
                 _ => Err(io::ErrorKind::NotFound.into()),
             }

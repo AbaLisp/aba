@@ -249,6 +249,12 @@ enum Made {
 
 impl Checker {
     pub(super) fn check_trait(&self, expr: &TraitExpr, span: Span) -> Result<Plan, Diagnostic> {
+        self.with_signature(&expr.name, expr.export, || {
+            self.check_trait_signature(expr, span)
+        })
+    }
+
+    fn check_trait_signature(&self, expr: &TraitExpr, span: Span) -> Result<Plan, Diagnostic> {
         let name = &expr.name;
         if let Some(error) = self.taken(name, span) {
             return Err(error);

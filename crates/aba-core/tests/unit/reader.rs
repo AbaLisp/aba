@@ -70,8 +70,8 @@ fn reads_each_kind_of_form() {
         ("(< 1 2)", "(< 1 2)"),
         ("@copy (f)", "@[copy] (f)"),
         (
-            "@[export (extern \"C\")] (f)",
-            "@[export (extern \"C\")] (f)",
+            "@[public (extern \"C\")] (f)",
+            "@[public (extern \"C\")] (f)",
         ),
     ];
     for (source, expected) in cases {
@@ -92,10 +92,10 @@ fn every_form_knows_where_it_came_from() {
 #[test]
 fn bad_input_is_an_error_at_the_problem() {
     let cases = [
-        ("@unsafe @export x", Code::BadForm, 8..9),
-        ("@[unsafe] @export x", Code::BadForm, 10..11),
-        ("@unsafe @[export] x", Code::BadForm, 8..9),
-        ("@[unsafe] @[export] x", Code::BadForm, 10..11),
+        ("@unsafe @public x", Code::BadForm, 8..9),
+        ("@[unsafe] @public x", Code::BadForm, 10..11),
+        ("@unsafe @[public] x", Code::BadForm, 8..9),
+        ("@[unsafe] @[public] x", Code::BadForm, 10..11),
         ("@@unsafe x", Code::BadForm, 1..2),
         (")", Code::UnexpectedClose, 0..1),
         ("(+ 1 2))", Code::UnexpectedClose, 7..8),

@@ -6,21 +6,21 @@
 (use aba/flow)
 (use aba/compare)
 
-@export
+@public
 (contract Heap<T> (struct [items:Vector<T>])
   "Items that come out smallest first. An item's type is Comp.")
 
-@export
+@public
 (contract new<T:Comp> [] Heap<T>
   "An empty heap: (def h:Heap<i64> (new)).")
 (defn new [] (Heap :items []))
 
-@export
+@public
 (contract size<T> [Heap<T>] usize
   "How many items it holds.")
 (defn size [h] (len (get h :items)))
 
-@export
+@public
 (contract peek-min<T> [Heap<T>] Option<Ref<T>>
   "The smallest item, lent and left in place.")
 (defn peek-min [h] (get (get h :items) 0))
@@ -32,7 +32,7 @@
     (Some a) (match (get items j) (Some b) (< a b) None false)
     None false))
 
-@export
+@public
 (contract add!<T:Comp> [mut Heap<T> own T] nil
   "Add an item.")
 (defn add! [h item]
@@ -45,7 +45,7 @@
     (set! at (/ (- at 1) 2)))
   (put! h :items items))
 
-@export
+@public
 (contract pop-min!<T:Comp> [mut Heap<T>] Option<T>
   "Take the smallest item, if there is one.")
 (defn pop-min! [h]

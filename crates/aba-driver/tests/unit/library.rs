@@ -51,7 +51,7 @@ fn run_on(roots: Vec<PathBuf>, dir: Option<PathBuf>, source: &str) -> (Outcome, 
 }
 
 fn greet(says: &str) -> String {
-    format!("(use aba/def) @export (contract hi [] str \"Say hi.\") (defn hi [] \"{says}\")")
+    format!("(use aba/def) @public (contract hi [] str \"Say hi.\") (defn hi [] \"{says}\")")
 }
 
 #[test]

@@ -78,6 +78,36 @@ absence. Quoted UTF-8 text is read-only. Import `aba/utf8` for
 Run `aba --eval '(doc NAME)'` for built-in, form, and type documentation.
 Run `aba --eval '(explain E0001)'` for an error code explanation.
 
+## Annotations and module interfaces
+
+An annotation applies to the declaration that follows it. Write `@name`
+for a flag, `@(name args…)` for an annotation with arguments, or
+`@[name (other args…)]` to combine entries in a single group.
+
+Use `@public` to make a declaration importable from another Aba module.
+A separate contract file can also contain private declarations. When that
+file exists, put public and foreign-exported contracts there. Use
+`@(export [c])` to expose an eligible function through the C ABI and
+`@[public (export [c])]` when callers need both interfaces.
+
+Libraries can define annotations that expand to built-in entries:
+
+```lisp
+@public
+(defannotation smoke-test :on [function-contract] [] `[test])
+```
+
+Import the library and apply the annotation to a function contract. The
+annotation has the same effect as `@test` when running `aba test`.
+
+When upgrading an existing library, change bare `@export` to `@public`
+and mark any contracts that relied on implicit public visibility. Change
+string-based C export annotations to `@(export [c])`. Use an `alib`
+checkout with the visibility migration when upgrading the Aba binary.
+Combine any stacked visibility and foreign-linkage annotations into one
+group, such as `@[public (extern "Rust" "rt" "rt::println")]`, before
+reinstalling `alib`.
+
 ## The library
 
 `aba` alone is the core language. The modules a program loads with

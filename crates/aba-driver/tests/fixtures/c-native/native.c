@@ -120,10 +120,10 @@ ModuleV1 aba_module_v1(void)
     m.abi = 1;
     m.context = NULL;
     m.source = copy_text(
-        "@[export (extern \"Rust\")]\n"
+        "@[public (extern \"Rust\")]\n"
         "(contract later-spin [i64] Chan<i64>\n"
         "  \"Counts to n on a thread of its own, then gives n.\")\n"
-        "@[export (extern \"Rust\")]\n"
+        "@[public (extern \"Rust\")]\n"
         "(contract later-garbage [i64] Chan<i64>\n"
         "  \"Counts to n on a thread of its own, then sends bytes that are not a value.\")\n");
     m.names = copy_text("later-spin\nlater-garbage");

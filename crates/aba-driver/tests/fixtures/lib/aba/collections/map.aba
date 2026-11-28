@@ -6,11 +6,11 @@
 (use aba/flow)
 (use aba/compare)
 
-@export
+@public
 (contract Entry<K V> (struct [key:K value:V])
   "A key and its value.")
 
-@export
+@public
 (contract Map<K V> (struct [buckets:Vector<Vector<Entry<K V>>> count:usize])
   "Keys, each with one value. A key's type is Equal and Hash.")
 
@@ -37,7 +37,7 @@
       None nil))
   None)
 
-@export
+@public
 (contract new<K:Equal+Hash V> [] Map<K V>
   "An empty map: (def m:Map<str i64> (new)).")
 (defn new [] (Map :buckets (empty-buckets 8) :count 0))
@@ -64,7 +64,7 @@
       None (break)))
   (put! m :buckets fresh))
 
-@export
+@public
 (contract insert!<K:Equal+Hash V> [mut Map<K V> own K own V] nil
   "Give a key its value, in place of any it had.")
 (defn insert! [m key value]
@@ -86,7 +86,7 @@
   "An entry's value, lent.")
 (defn value-of [e] (get e :value))
 
-@export
+@public
 (contract lookup<K:Equal+Hash V> [Map<K V> K] Option<Ref<V>>
   "The value a key has, lent, if it has one.")
 (defn lookup [m key]
@@ -98,13 +98,13 @@
       None None)
     None None))
 
-@export
+@public
 (contract has?<K:Equal+Hash V> [Map<K V> K] bool
   "Whether a key has a value.")
 (defn has? [m key]
   (match (lookup m key) (Some _) true None false))
 
-@export
+@public
 (contract remove!<K:Equal+Hash V> [mut Map<K V> K] Option<V>
   "Take a key out, giving the value it had.")
 (defn remove! [m key]
@@ -128,12 +128,12 @@
       (Some (match e (Entry :value v) v)))
     None None))
 
-@export
+@public
 (contract size<K V> [Map<K V>] usize
   "How many keys have values.")
 (defn size [m] (get m :count))
 
-@export
+@public
 (contract keys<K V> [Map<K V>] Vector<K>
   "Every key, in no set order.")
 (defn keys [m]
@@ -142,7 +142,7 @@
     (each [e bucket] (push! out (clone (get e :key)))))
   out)
 
-@export
+@public
 (contract values<K V> [Map<K V>] Vector<V>
   "Every value, in the order of keys.")
 (defn values [m]
@@ -151,7 +151,7 @@
     (each [e bucket] (push! out (clone (get e :value)))))
   out)
 
-@export
+@public
 (contract entries<K V> [Map<K V>] Vector<Entry<K V>>
   "Every key with its value, in the order of keys.")
 (defn entries [m]

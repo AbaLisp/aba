@@ -61,7 +61,7 @@ fn failure(test: &str, files: &[(&str, &str)]) -> (Kind, String) {
 
 const QUEUE: &str = r#"(use aba/def) (contract start [] Vector<i64> "Not shared.")
 (defn start [] [7])
-@export
+@public
 (contract new [] Vector<i64> "A queue.")
 (defn new [] (start))
 "#;
@@ -75,6 +75,66 @@ fn import_reaches_exports_through_a_prefix() {
         let files = [("queue.aba", QUEUE), ("main.aba", source)];
         assert_eq!(printed(test, &files), ["[7]"], "{source}");
     }
+}
+
+#[test]
+fn custom_annotations_follow_module_visibility_and_qualification() {
+    let a = r#"
+@public (defannotation traits :on [struct-contract] [trait] `[(derive ,trait)])
+(defannotation hidden :on [struct-contract] [] `[(derive Copy)])
+@hidden (contract Hidden (struct [x:i64]))
+"#;
+    let b = "@public (defannotation traits :on [struct-contract] [] `[(derive Copy)])";
+    let usable = r#"(import a :as lib)
+@(lib/traits Equal) (contract Number (struct [n:i64]))
+(println (show (== (Number :n 1) (Number :n 1))))"#;
+    assert_eq!(
+        printed("public-annotation", &[("a.aba", a), ("main.aba", usable)]),
+        ["true"]
+    );
+
+    let (_, message) = failure(
+        "private-annotation",
+        &[
+            ("a.aba", a),
+            (
+                "main.aba",
+                "(import a) @a/hidden (contract Number (struct [n:i64]))",
+            ),
+        ],
+    );
+    assert!(
+        message.contains("annotation `a/hidden` is private"),
+        "{message}"
+    );
+
+    let (_, message) = failure(
+        "ambiguous-annotation",
+        &[
+            ("a.aba", a),
+            ("b.aba", b),
+            (
+                "main.aba",
+                "(use a) (use b) @traits (contract Number (struct [n:i64]))",
+            ),
+        ],
+    );
+    assert!(message.contains("ambiguous"), "{message}");
+
+    let mut duplicate = usable.replace(
+        "@(lib/traits Equal)",
+        "@[(derive Equal) (lib/traits Equal)]",
+    );
+    duplicate.push('\n');
+    let (_, message) = failure(
+        "annotation-template-location",
+        &[("a.aba", a), ("main.aba", &duplicate)],
+    );
+    assert!(message.contains("duplicate derive annotation"), "{message}");
+    assert!(
+        message.contains("macro template at") && message.contains("a.aba:2:"),
+        "{message}"
+    );
 }
 
 #[test]
@@ -184,11 +244,11 @@ fn an_unknown_name_with_a_slash_is_not_told_to_def_it() {
 
 #[test]
 fn types_traits_and_impls_cross_modules() {
-    let shapes = r#"(use aba/def) @export
+    let shapes = r#"(use aba/def) @public
 (contract Point (struct [x:f64 y:f64]) "A point.")
-@export
+@public
 (contract Direction (enum [North South]) "A way.")
-@export
+@public
 (trait Area "Has an area." (contract area [Self] f64 "Its area."))
 (impl Area Point (defn area [p] (* (get p :x) (get p :y))))
 "#;
@@ -248,7 +308,7 @@ fn a_module_that_failed_can_be_imported_again_once_fixed() {
         &[
             (
                 "half.aba",
-                "@export\n(contract one i64 \"One.\")\n(def one 1)\n(+ one \"x\")",
+                "@public\n(contract one i64 \"One.\")\n(def one 1)\n(+ one \"x\")",
             ),
             ("main.aba", "(import half)"),
             ("again.aba", "(import half)\n(println (show half/one))"),
@@ -262,7 +322,7 @@ fn a_module_that_failed_can_be_imported_again_once_fixed() {
         let first = session.run_file(&main, &mut |_| {});
         std::fs::write(
             fix.join("half.aba"),
-            "@export\n(contract one i64 \"One.\")\n(def one 1)",
+            "@public\n(contract one i64 \"One.\")\n(def one 1)",
         )
         .unwrap();
         let mut printed = Vec::new();
@@ -332,13 +392,13 @@ fn a_borrow_in_one_module_does_not_lock_a_namesake_in_another() {
 fn shared_names(tag: &str) -> String {
     format!(
         r#"(use aba/def)
-@export
+@public
 (contract join [str str] str "Joins two texts.")
 (defn join [a b] "{tag}")
-@export
+@public
 (contract Pair (struct [left:i64]) "A pair.")
 (defmacro twice [x] `(do ,x "{tag}"))
-@export
+@public
 (contract only-{tag} [] str "A name no other module has.")
 (defn only-{tag} [] "{tag}")
 "#
@@ -391,16 +451,16 @@ fn two_used_modules_that_share_a_name_still_give_the_rest() {
 /// Two modules that both export `shared`, and one with a var.
 const MC: &str = r#"(contract helper [] str "c's private helper.")
 (def helper (fn [] "c-helper"))
-@export
+@public
 (contract go [] str "Calls c's helper.")
 (def go (fn [] (helper)))
-@export
+@public
 (contract shared [] str "c's shared.")
 (def shared (fn [] "c-shared"))"#;
-const MD: &str = r#"@export
+const MD: &str = r#"@public
 (contract shared [] str "d's shared.")
 (def shared (fn [] "d-shared"))"#;
-const ME: &str = r#"@export
+const ME: &str = r#"@public
 (contract counter i64 "e's counter.")
 (var counter 0)"#;
 
@@ -433,7 +493,7 @@ fn a_private_name_is_not_reached_by_its_full_path() {
 (contract hidden [] i64 "Private.")
 (defn hidden [] 41)
 (contract Priv (struct [x:i64]) "A private type.")
-@export
+@public
 (contract open [] i64 "Public.")
 (defn open [] 1)"#;
     for main in [
@@ -455,10 +515,10 @@ fn two_files_cannot_be_one_module() {
     // `dup` is ./dup.aba for main.aba and ./mc/dup.aba for mc/z.aba
     let dup = |n: i64| {
         format!(
-            "(use aba/def)\n@export\n(contract which [] i64 \"Which file.\")\n(defn which [] {n})"
+            "(use aba/def)\n@public\n(contract which [] i64 \"Which file.\")\n(defn which [] {n})"
         )
     };
-    let z = "(use aba/def)\n(import dup)\n@export\n(contract inner [] i64 \"Its own dup.\")\n(defn inner [] (dup/which))";
+    let z = "(use aba/def)\n(import dup)\n@public\n(contract inner [] i64 \"Its own dup.\")\n(defn inner [] (dup/which))";
     for main in [
         "(import mc/z)\n(import dup)\n(dup/which)",
         "(import dup)\n(import mc/z)\n(z/inner)",
@@ -480,8 +540,8 @@ fn two_files_cannot_be_one_module() {
 #[test]
 fn one_file_cannot_be_two_modules() {
     // mc/p.aba is `mc/p` for main.aba and `p` for mc/z.aba
-    let p = "(use aba/def)\n@export\n(contract one [] i64 \"One.\")\n(defn one [] 1)";
-    let z = "(use aba/def)\n(import p)\n@export\n(contract inner [] i64 \"Through p.\")\n(defn inner [] (p/one))";
+    let p = "(use aba/def)\n@public\n(contract one [] i64 \"One.\")\n(defn one [] 1)";
+    let z = "(use aba/def)\n(import p)\n@public\n(contract inner [] i64 \"Through p.\")\n(defn inner [] (p/one))";
     let (kind, text) = failure(
         "two-names",
         &[

@@ -67,7 +67,7 @@ impl Checker {
 
     fn unknown_help(&self, name: &str) -> String {
         if let Some(private) = self.private_match(name) {
-            return format!("`{private}` is private; mark its contract @export");
+            return format!("`{private}` is private; mark its contract @public");
         }
         // a module's name, written out in full
         if let Some(owner) = self.owners.get(name) {
@@ -120,7 +120,7 @@ impl Checker {
     fn full_path_help(&self, key: &str, owner: &str) -> String {
         let last = key.rsplit('/').next().unwrap_or(key);
         if !self.exports.contains(key) {
-            return format!("`{key}` is private; mark its contract @export");
+            return format!("`{key}` is private; mark its contract @public");
         }
         match self.reachable_names(key).into_iter().find(|way| way != key) {
             Some(way) => format!("a name is not written by its module's path: write it as `{way}`"),

@@ -177,6 +177,21 @@ impl Checker {
         Ok(known(name).then(|| name.to_string()))
     }
 
+    /// Custom annotations share module lookup order and require explicit
+    /// visibility when reached through another module.
+    pub fn resolve_annotation(
+        &self,
+        name: &str,
+        known: &dyn Fn(&str) -> bool,
+        public: &dyn Fn(&str) -> bool,
+    ) -> Result<Option<String>, Ambiguous> {
+        let module = self.module.borrow().clone();
+        let own = |key: &str| {
+            key.rsplit_once('/').map(|(owner, _)| owner) == module.as_deref() && known(key)
+        };
+        self.find_key(name, &own, public)
+    }
+
     /// The ways the code checked now can write `key`, one of the keys
     /// `known` takes: each that `resolve_name` turns back into `key`.
     pub fn written_names(&self, key: &str, known: &dyn Fn(&str) -> bool) -> Vec<String> {

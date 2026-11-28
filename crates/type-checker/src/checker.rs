@@ -129,6 +129,7 @@ pub struct Checker {
     pub legacy_library_sources: HashSet<usize>,
     /// The type whose contract is being checked, which its fields may name.
     pub(crate) defining: RefCell<Vec<NewType>>,
+    pub(crate) signatures: RefCell<Vec<(String, bool)>>,
     /// The type contracts after the form being checked, in its file.
     pub(crate) later: RefCell<Vec<Expr>>,
     /// The contracts of `later` this form named, checked early, by name.
@@ -234,6 +235,7 @@ impl Default for Checker {
             v1_scripts: false,
             legacy_library_sources: HashSet::new(),
             defining: RefCell::new(Vec::new()),
+            signatures: RefCell::new(Vec::new()),
             later: RefCell::new(Vec::new()),
             early: RefCell::new(Vec::new()),
             finished: RefCell::new(Vec::new()),

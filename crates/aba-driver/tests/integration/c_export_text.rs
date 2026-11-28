@@ -15,10 +15,10 @@ fn c_consumer_reads_drops_and_checks_exported_text() {
 (use aba/utf8)
 @(extern "C")
 (contract Text (struct [case:i32 default:i32 float:i32]))
-@(export "C")
+@(export [c])
 (contract echo-tag [own Text] Text)
 (defn echo-tag [text] text)
-@(export "C")
+@(export [c])
 (contract decorate [str] Result<String str>)
 (defn decorate [text]
   (if (== text "panic") (panic "text fixture panic")
@@ -117,10 +117,10 @@ fn owned_text_helper_collisions_are_reported_at_the_export_contract() {
         dir.join("names.aba"),
         r#"(use aba/def)
 (use aba/utf8)
-@(export "C")
+@(export [c])
 (contract text_drop [i32] i32)
 (defn text_drop [value] value)
-@(export "C")
+@(export [c])
 (contract text_view [str] String)
 (defn text_view [value] (own-text value))
 "#,

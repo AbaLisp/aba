@@ -1,11 +1,11 @@
-@(extern "Rust" "rt" "rt::own_text")
+@[public (extern "Rust" "rt" "rt::own_text")]
 (contract own-text [str] String "Copy read-only text into a growable string.")
 
-@(extern "Rust" "rt" "rt::text_view")
+@[public (extern "Rust" "rt" "rt::text_view")]
 (contract text-view [String] Ref<str> "Borrow the string as read-only text.")
 
-@(extern "Rust" "rt" "rt::append_text")
+@[public (extern "Rust" "rt" "rt::append_text")]
 (contract append! [mut String str] nil "Append read-only text to an owned string.")
 
-@(extern "Rust" "rt" "rt::split_text")
+@[public (extern "Rust" "rt" "rt::split_text")]
 (contract split-text [str str] Vector<str> "Split text around each occurrence of a UTF-8 separator.")

@@ -14,6 +14,7 @@ use aba_core::trees::form::Form;
 use aba_core::types::Type;
 use type_checker::{BUILTINS, COMMANDS, Checked, Checker, FORMS, Plan};
 
+use crate::annotations::{self, Annotations};
 use crate::c_bindings::CBinding;
 use crate::dependencies::{self, Declared};
 use crate::events::{Event, Outcome};
@@ -71,6 +72,7 @@ pub struct Compiler {
     /// The modules running now, to catch an import in a circle.
     loading: Vec<(String, String)>,
     macros: Macros,
+    annotations: Annotations,
     in_contract_file: bool,
     module_has_contract_file: bool,
     gathering_file: bool,
@@ -135,6 +137,7 @@ impl Compiler {
             file_modules: HashMap::new(),
             loading: Vec::new(),
             macros: Macros::default(),
+            annotations: Annotations::default(),
             in_contract_file: false,
             module_has_contract_file: false,
             gathering_file: script,
@@ -175,6 +178,7 @@ impl Compiler {
     fn reset_program(&mut self) {
         self.checker = Checker::default();
         self.macros = Macros::default();
+        self.annotations = Annotations::default();
         self.loaded.clear();
         self.module_files.clear();
         self.file_modules.clear();
@@ -542,8 +546,7 @@ impl Compiler {
         if macros::is_definition(form) && !self.in_contract_file {
             return None;
         }
-        let expand = self.macros.expand(form, &|name| self.macro_key(name));
-        let form = expand.ok()?;
+        let form = self.expand_form(form, &mut Vec::new()).ok()?;
         if command(&form).ok()?.is_some() {
             return None;
         }
@@ -553,7 +556,7 @@ impl Compiler {
             return None;
         }
         self.resolve_extern_dependency(&mut expr).ok()?;
-        let ExprKind::Contract(contract) = &mut expr.kind else {
+        let ExprKind::Contract(contract) = &expr.kind else {
             return None;
         };
         let defines = matches!(
@@ -568,9 +571,7 @@ impl Compiler {
         if !defines {
             return None;
         }
-        if self.in_contract_file {
-            contract.export = true;
-        }
+        self.check_contract_placement(&expr).ok()?;
         Some(expr)
     }
 
@@ -596,6 +597,42 @@ impl Compiler {
         diagnostic.note(note)
     }
 
+    fn check_contract_placement(&self, expr: &Expr) -> Result<(), Stop> {
+        if self.in_contract_file
+            && !matches!(
+                expr.kind,
+                ExprKind::Contract(_) | ExprKind::Trait(_) | ExprKind::Import(_)
+            )
+        {
+            return Err(only_contracts(expr.span));
+        }
+        let public_interface = match &expr.kind {
+            ExprKind::Contract(contract) => contract.export || contract.c_export,
+            ExprKind::Trait(trait_expr) => trait_expr.export,
+            _ => false,
+        };
+        if public_interface && self.module_has_contract_file && !self.in_contract_file {
+            return Err(Stop::panic(
+                Diagnostic::error(
+                    Code::BadForm,
+                    "public and foreign-exported declarations belong in the module's contract file",
+                )
+                .at(expr.span),
+            ));
+        }
+        Ok(())
+    }
+
+    fn expand_form(
+        &self,
+        form: &Form,
+        sites: &mut Vec<macros::Expansion>,
+    ) -> Result<Form, Diagnostic> {
+        let resolve = &|name: &str| self.macro_key(name);
+        let expanded = self.macros.expand_with_sites(form, resolve, sites)?;
+        self.annotations.expand(expanded, &self.checker, sites)
+    }
+
     fn run_form(&mut self, form: &Form, events: &mut dyn FnMut(Event)) -> Result<(), Stop> {
         self.check_failed = false;
         if dependencies::declaration(form).is_some() {
@@ -604,18 +641,21 @@ impl Compiler {
         if macros::is_definition(form) && !self.in_contract_file {
             return self.define_macro(form, events);
         }
-        let resolve = &|name: &str| self.macro_key(name);
-        let result = if self.gathering_file {
-            let mut expansions = Vec::new();
-            let result = self
-                .macros
-                .expand_with_sites(form, resolve, &mut expansions);
-            self.expansions.extend(expansions);
-            result
-        } else {
-            self.macros.expand(form, resolve)
-        };
+        let mut sites = Vec::new();
+        let result = self.expand_form(form, &mut sites);
+        self.expansions.extend(sites);
         let form = result.map_err(|error| Stop::panic(self.with_macro_template(error)))?;
+        if let Some((definition, entries)) = annotations::definition(&form) {
+            if self.in_contract_file {
+                return Err(only_contracts(form.span));
+            }
+            let name = self
+                .annotations
+                .define(&self.checker, definition, entries)
+                .map_err(|error| Stop::panic(self.with_macro_template(error)))?;
+            events(Event::Contract(format!("(defannotation {name})")));
+            return Ok(());
+        }
         if let Some(command) = command(&form).map_err(Stop::panic)? {
             return self.run_command(command, form.span, events);
         }
@@ -624,30 +664,7 @@ impl Compiler {
         let c_type = self
             .resolve_extern_dependency(&mut expr)
             .map_err(Stop::panic)?;
-        if self.in_contract_file {
-            match &mut expr.kind {
-                ExprKind::Contract(contract) => contract.export = true,
-                ExprKind::Trait(trait_expr) => trait_expr.export = true,
-                ExprKind::Import(_) => {}
-                _ => return Err(only_contracts(expr.span)),
-            }
-        }
-        if !self.in_contract_file && self.module_has_contract_file {
-            let exports = match &expr.kind {
-                ExprKind::Contract(contract) => contract.export,
-                ExprKind::Trait(trait_expr) => trait_expr.export,
-                _ => false,
-            };
-            if exports {
-                return Err(Stop::panic(
-                    Diagnostic::error(
-                        Code::BadForm,
-                        "public declarations belong in the module's contract file",
-                    )
-                    .at(expr.span),
-                ));
-            }
-        }
+        self.check_contract_placement(&expr)?;
         if self.gathering_file
             && self
                 .loading
@@ -936,6 +953,7 @@ impl Compiler {
             self.loading.pop();
             if let Err(stop) = result {
                 self.checker.forget_module(&key);
+                self.annotations.forget_module(&key);
                 if let Some(file) = self.module_files.remove(path) {
                     self.file_modules.remove(&file);
                 }

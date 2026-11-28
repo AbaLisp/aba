@@ -7,21 +7,21 @@
 (use aba/flow)
 (use aba/compare)
 
-@export
+@public
 (contract Deque<T> (struct [front:Vector<T> back:Vector<T>])
   "Items in order, added and taken at either end.")
 
-@export
+@public
 (contract new<T> [] Deque<T>
   "An empty deque: (def d:Deque<i64> (new)).")
 (defn new [] (Deque :front [] :back []))
 
-@export
+@public
 (contract size<T> [Deque<T>] usize
   "How many items it holds.")
 (defn size [d] (+ (len (get d :front)) (len (get d :back))))
 
-@export
+@public
 (contract push-back!<T> [mut Deque<T> own T] nil
   "Add an item at the back.")
 (defn push-back! [d item]
@@ -29,7 +29,7 @@
   (push! back item)
   (put! d :back back))
 
-@export
+@public
 (contract push-front!<T> [mut Deque<T> own T] nil
   "Add an item at the front.")
 (defn push-front! [d item]
@@ -57,7 +57,7 @@
     (set! i (+ i 1)))
   out)
 
-@export
+@public
 (contract pop-front!<T> [mut Deque<T>] Option<T>
   "Take the item at the front, if there is one.")
 (defn pop-front! [d]
@@ -72,7 +72,7 @@
   (put! d :front front)
   item)
 
-@export
+@public
 (contract pop-back!<T> [mut Deque<T>] Option<T>
   "Take the item at the back, if there is one.")
 (defn pop-back! [d]
@@ -87,7 +87,7 @@
   (put! d :back back)
   item)
 
-@export
+@public
 (contract peek-front<T> [Deque<T>] Option<Ref<T>>
   "The item at the front, lent and left in place.")
 (defn peek-front [d]
@@ -95,7 +95,7 @@
     (get (get d :front) (- (len (get d :front)) 1))
     (get (get d :back) 0)))
 
-@export
+@public
 (contract peek-back<T> [Deque<T>] Option<Ref<T>>
   "The item at the back, lent and left in place.")
 (defn peek-back [d]

@@ -111,6 +111,7 @@ impl Checker {
                 Some(found) => Ok(found),
                 None => {
                     let key = self.qualify(name).map_err(|a| a.at(span))?;
+                    self.check_signature_name(name, &key, span)?;
                     match self.aliases.get(&key) {
                         Some((ty, Some(c))) => Ok((c.clone(), ty.clone())),
                         _ => self.c_struct(text, span, &|| not_for_c(span, name)),

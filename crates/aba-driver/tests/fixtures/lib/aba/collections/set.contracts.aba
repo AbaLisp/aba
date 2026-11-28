@@ -3,38 +3,50 @@
 # Until every one has a defn, (import aba/collections/set) says which are
 # missing.
 
+@public
 (contract Set<T> (struct [items:Vector<T>])
   "Items with no repeats, in the order each was first added.")
 
+@public
 (contract new<T:Equal> [] Set<T>
   "An empty set: (def s:Set<i64> (new)).")
 
+@public
 (contract from<T:Equal> [Vector<T>] Set<T>
   "A set of a vector's items, each once.")
 
+@public
 (contract insert!<T:Equal> [mut Set<T> T] bool
   "Add an item; false when it was already there.")
 
+@public
 (contract remove!<T:Equal> [mut Set<T> T] bool
   "Take an item out; false when it was not there.")
 
+@public
 (contract has?<T:Equal> [Set<T> T] bool
   "Whether an item is in the set.")
 
+@public
 (contract size<T> [Set<T>] usize
   "How many items it holds.")
 
+@public
 (contract items<T> [Set<T>] Vector<T>
   "The items, in the order each was first added.")
 
+@public
 (contract union<T:Equal> [Set<T> Set<T>] Set<T>
   "The items in either set.")
 
+@public
 (contract intersection<T:Equal> [Set<T> Set<T>] Set<T>
   "The items in both sets.")
 
+@public
 (contract difference<T:Equal> [Set<T> Set<T>] Set<T>
   "The items in the first set and not the second.")
 
+@public
 (contract subset?<T:Equal> [Set<T> Set<T>] bool
   "Whether every item of the first set is in the second.")

@@ -9,11 +9,11 @@
 (use aba/flow)
 (use aba/compare)
 
-@[export (extern "C" "" "malloc")]
+@[public (extern "C" "" "malloc")]
 (contract malloc [usize] Ptr
   "size bytes of C memory, or a null Ptr when there are none. Give it back with free.")
 
-@[export (extern "C" "" "free")]
+@[public (extern "C" "" "free")]
 (contract free [Ptr] nil
   "Give back memory malloc gave.")
 
@@ -25,7 +25,7 @@
 (contract copy-out [Ptr Bytes usize] Ptr
   "Copy n of the bytes to a pointer.")
 
-@export
+@public
 (contract read-ptr [Ptr usize] Bytes
   "A copy of the n bytes at a pointer.")
 (defn read-ptr [p n]
@@ -33,7 +33,7 @@
   (copy-in! b p n)
   b)
 
-@export
+@public
 (contract write-ptr! [Ptr Bytes] nil
   "Copy the bytes to a pointer, which must have room for all of them.")
 (defn write-ptr! [p b]
@@ -72,7 +72,7 @@
 (contract store-i8! [mut Bytes mut i8 usize] Ptr
   "Copy a C i8 into 1 bytes.")
 
-@export
+@public
 (contract read-i8 [Bytes usize] Result<i8 str>
   "The C i8 at an offset in the bytes, or an Err past their end.")
 (defn read-i8 [b at]
@@ -83,7 +83,7 @@
       (Ok n))
     (Err "the offset is outside the bytes")))
 
-@export
+@public
 (contract write-i8! [mut Bytes usize i8] Result<nil str>
   "Write a C i8 at an offset in the bytes; an Err past their end.")
 (defn write-i8! [b at n]
@@ -104,7 +104,7 @@
 (contract store-i16! [mut Bytes mut i16 usize] Ptr
   "Copy a C i16 into 2 bytes.")
 
-@export
+@public
 (contract read-i16 [Bytes usize] Result<i16 str>
   "The C i16 at an offset in the bytes, or an Err past their end.")
 (defn read-i16 [b at]
@@ -115,7 +115,7 @@
       (Ok n))
     (Err "the offset is outside the bytes")))
 
-@export
+@public
 (contract write-i16! [mut Bytes usize i16] Result<nil str>
   "Write a C i16 at an offset in the bytes; an Err past their end.")
 (defn write-i16! [b at n]
@@ -136,7 +136,7 @@
 (contract store-i32! [mut Bytes mut i32 usize] Ptr
   "Copy a C i32 into 4 bytes.")
 
-@export
+@public
 (contract read-i32 [Bytes usize] Result<i32 str>
   "The C i32 at an offset in the bytes, or an Err past their end.")
 (defn read-i32 [b at]
@@ -147,7 +147,7 @@
       (Ok n))
     (Err "the offset is outside the bytes")))
 
-@export
+@public
 (contract write-i32! [mut Bytes usize i32] Result<nil str>
   "Write a C i32 at an offset in the bytes; an Err past their end.")
 (defn write-i32! [b at n]
@@ -168,7 +168,7 @@
 (contract store-i64! [mut Bytes mut i64 usize] Ptr
   "Copy a C i64 into 8 bytes.")
 
-@export
+@public
 (contract read-i64 [Bytes usize] Result<i64 str>
   "The C i64 at an offset in the bytes, or an Err past their end.")
 (defn read-i64 [b at]
@@ -179,7 +179,7 @@
       (Ok n))
     (Err "the offset is outside the bytes")))
 
-@export
+@public
 (contract write-i64! [mut Bytes usize i64] Result<nil str>
   "Write a C i64 at an offset in the bytes; an Err past their end.")
 (defn write-i64! [b at n]
@@ -200,7 +200,7 @@
 (contract store-u8! [mut Bytes mut u8 usize] Ptr
   "Copy a C u8 into 1 bytes.")
 
-@export
+@public
 (contract read-u8 [Bytes usize] Result<u8 str>
   "The C u8 at an offset in the bytes, or an Err past their end.")
 (defn read-u8 [b at]
@@ -211,7 +211,7 @@
       (Ok n))
     (Err "the offset is outside the bytes")))
 
-@export
+@public
 (contract write-u8! [mut Bytes usize u8] Result<nil str>
   "Write a C u8 at an offset in the bytes; an Err past their end.")
 (defn write-u8! [b at n]
@@ -232,7 +232,7 @@
 (contract store-u16! [mut Bytes mut u16 usize] Ptr
   "Copy a C u16 into 2 bytes.")
 
-@export
+@public
 (contract read-u16 [Bytes usize] Result<u16 str>
   "The C u16 at an offset in the bytes, or an Err past their end.")
 (defn read-u16 [b at]
@@ -243,7 +243,7 @@
       (Ok n))
     (Err "the offset is outside the bytes")))
 
-@export
+@public
 (contract write-u16! [mut Bytes usize u16] Result<nil str>
   "Write a C u16 at an offset in the bytes; an Err past their end.")
 (defn write-u16! [b at n]
@@ -264,7 +264,7 @@
 (contract store-u32! [mut Bytes mut u32 usize] Ptr
   "Copy a C u32 into 4 bytes.")
 
-@export
+@public
 (contract read-u32 [Bytes usize] Result<u32 str>
   "The C u32 at an offset in the bytes, or an Err past their end.")
 (defn read-u32 [b at]
@@ -275,7 +275,7 @@
       (Ok n))
     (Err "the offset is outside the bytes")))
 
-@export
+@public
 (contract write-u32! [mut Bytes usize u32] Result<nil str>
   "Write a C u32 at an offset in the bytes; an Err past their end.")
 (defn write-u32! [b at n]
@@ -296,7 +296,7 @@
 (contract store-u64! [mut Bytes mut u64 usize] Ptr
   "Copy a C u64 into 8 bytes.")
 
-@export
+@public
 (contract read-u64 [Bytes usize] Result<u64 str>
   "The C u64 at an offset in the bytes, or an Err past their end.")
 (defn read-u64 [b at]
@@ -307,7 +307,7 @@
       (Ok n))
     (Err "the offset is outside the bytes")))
 
-@export
+@public
 (contract write-u64! [mut Bytes usize u64] Result<nil str>
   "Write a C u64 at an offset in the bytes; an Err past their end.")
 (defn write-u64! [b at n]
@@ -328,7 +328,7 @@
 (contract store-f32! [mut Bytes mut f32 usize] Ptr
   "Copy a C f32 into 4 bytes.")
 
-@export
+@public
 (contract read-f32 [Bytes usize] Result<f32 str>
   "The C f32 at an offset in the bytes, or an Err past their end.")
 (defn read-f32 [b at]
@@ -339,7 +339,7 @@
       (Ok n))
     (Err "the offset is outside the bytes")))
 
-@export
+@public
 (contract write-f32! [mut Bytes usize f32] Result<nil str>
   "Write a C f32 at an offset in the bytes; an Err past their end.")
 (defn write-f32! [b at n]
@@ -360,7 +360,7 @@
 (contract store-f64! [mut Bytes mut f64 usize] Ptr
   "Copy a C f64 into 8 bytes.")
 
-@export
+@public
 (contract read-f64 [Bytes usize] Result<f64 str>
   "The C f64 at an offset in the bytes, or an Err past their end.")
 (defn read-f64 [b at]
@@ -371,7 +371,7 @@
       (Ok n))
     (Err "the offset is outside the bytes")))
 
-@export
+@public
 (contract write-f64! [mut Bytes usize f64] Result<nil str>
   "Write a C f64 at an offset in the bytes; an Err past their end.")
 (defn write-f64! [b at n]

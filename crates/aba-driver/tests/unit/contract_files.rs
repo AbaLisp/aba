@@ -34,8 +34,69 @@ fn run_main(dir: PathBuf) -> (Outcome, String, Option<Kind>) {
     })
 }
 
-const CONTRACTS: &str = r#"(contract new [] Vector<i64> "An empty queue.")
-(contract size [Vector<i64>] usize "How many it holds.")"#;
+const CONTRACTS: &str = r#"@public (contract new [] Vector<i64> "An empty queue.")
+@public (contract size [Vector<i64>] usize "How many it holds.")"#;
+
+#[test]
+fn contract_files_can_keep_helpers_private() {
+    let dir = folder(
+        "mixed-visibility",
+        &[
+            (
+                "queue.contracts.aba",
+                r#"
+@public
+(contract size [] i32 "Public size.")
+(contract helper [] i32 "Internal size.")
+"#,
+            ),
+            (
+                "queue.aba",
+                "(use aba/def) (defn size [] (helper)) (defn helper [] 7)",
+            ),
+            ("main.aba", "(import queue) (println (show (queue/size)))"),
+        ],
+    );
+    let (outcome, text, _) = run_main(dir.clone());
+    assert_eq!(outcome, Outcome::Ran, "{text}");
+    assert_eq!(text, "7");
+
+    std::fs::write(dir.join("main.aba"), "(import queue) (queue/helper)").unwrap();
+    let (_, text, failure) = run_main(dir);
+    assert!(failure.is_some(), "{text}");
+    assert!(text.contains("`queue/helper` is private"), "{text}");
+}
+
+#[test]
+fn an_early_type_retains_its_explicit_visibility() {
+    let cases = [
+        ("@public", Outcome::Ran, ""),
+        (
+            "",
+            Outcome::Failed,
+            "public signature exposes private type or trait `Item`",
+        ),
+    ];
+    for (index, (visibility, expected, diagnostic)) in cases.into_iter().enumerate() {
+        let contracts = format!(
+            "@public (contract item [] Item)\n{visibility} (contract Item (struct [id:i64]))"
+        );
+        let dir = folder(
+            &format!("early-item-{index}"),
+            &[
+                ("items.contracts.aba", &contracts),
+                ("items.aba", "(use aba/def) (defn item [] (Item :id 7))"),
+                (
+                    "main.aba",
+                    "(import items) (contract exposed [items/Item] nil)",
+                ),
+            ],
+        );
+        let (outcome, text, _) = run_main(dir);
+        assert_eq!(outcome, expected, "{text}");
+        assert!(text.contains(diagnostic), "{text}");
+    }
+}
 
 #[test]
 fn a_contract_file_is_what_the_module_exports() {
@@ -104,7 +165,7 @@ fn imported_aliases_keep_their_c_type() {
         &[
             (
                 "numbers.contracts.aba",
-                "(contract CInt (alias i32) \"C int.\")",
+                "@public (contract CInt (alias i32) \"C int.\")",
             ),
             ("numbers.aba", ""),
             (

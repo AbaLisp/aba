@@ -124,7 +124,7 @@ fn a_module_that_uses_a_macro_gets_it() {
     write(
         &root,
         "aba/needs",
-        "(use aba/def) @export (contract two [] i64 \"Two.\") (defn two [] (let [a 2] a))",
+        "(use aba/def) @public (contract two [] i64 \"Two.\") (defn two [] (let [a 2] a))",
     );
     let mut roots = vec![root];
     roots.extend(stdlib::roots());

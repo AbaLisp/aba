@@ -5,7 +5,7 @@
 (use aba/def)
 (use aba/flow)
 
-@[export (derive Equal)]
+@[public (derive Equal)]
 (contract Value (variant
     Nil
     (Bool bool)
@@ -16,7 +16,7 @@
     (Fields Vector<str> Vector<Value>))
   "A value of one of these shapes. Fields holds names and their values.")
 
-@export
+@public
 (contract kind [Value] str
   "Which shape it is: nil, bool, int, float, str, list or fields.")
 (defn kind [d]
@@ -29,17 +29,17 @@
     (Value/List _) "list"
     (Value/Fields _ _) "fields"))
 
-@export
+@public
 (contract as-bool [Value] Option<bool>
   "The bool it holds, if it is one.")
 (defn as-bool [d] (match d (Value/Bool b) (Some b) _ None))
 
-@export
+@public
 (contract as-int [Value] Option<i64>
   "The whole number it holds, if it is one.")
 (defn as-int [d] (match d (Value/Int n) (Some n) _ None))
 
-@export
+@public
 (contract as-float [Value] Option<f64>
   "The number it holds, if it is one; a whole number counts.")
 (defn as-float [d]
@@ -48,17 +48,17 @@
     (Value/Int n) (Some (unwrap (f64 n)))
     _ None))
 
-@export
+@public
 (contract as-str [Value] Option<Ref<str>>
   "The text it holds, lent, if it is text.")
 (defn as-str [d] (match d (Value/Str s) (Some s) _ None))
 
-@export
+@public
 (contract as-list [Value] Option<Ref<Vector<Value>>>
   "The items it holds, lent, if it is a list.")
 (defn as-list [d] (match d (Value/List items) (Some items) _ None))
 
-@export
+@public
 (contract field [Value str] Option<Ref<Value>>
   "The value named name, lent, if it holds fields with that name.")
 (defn field [d name]

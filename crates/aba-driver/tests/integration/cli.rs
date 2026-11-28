@@ -623,6 +623,29 @@ fn aba_test_runs_each_test_and_says_which_failed() {
 }
 
 #[test]
+fn aba_test_discovers_a_custom_test_annotation() {
+    let dir = std::env::temp_dir().join(format!("aba-annotated-test-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("tests.aba");
+    std::fs::write(
+        &file,
+        r#"(use aba/def)
+(defannotation smoke-test :on [function-contract] [] `[test])
+@smoke-test (contract opens-config [] nil)
+(defn opens-config [] nil)
+"#,
+    )
+    .unwrap();
+    let output = aba(&["test", file.to_str().unwrap()]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(stdout(&output).contains("test opens-config ... ok"));
+}
+
+#[test]
 fn a_program_reads_its_file_then_its_arguments() {
     let dir = std::env::temp_dir().join(format!("aba-cli-argv-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();

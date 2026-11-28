@@ -49,12 +49,12 @@
                (Some ,name) (do ,@body nil)
                None (break)))))
 
-@export
+@public
 (contract item!<T> [mut Vector<T> usize] Ref<mut T>
   "Item i of a vector, lent to change; panics when there is none.")
 (def item! (fn [items i] (get items i)))
 
-@export
+@public
 (contract whole!<T> [mut Vector<T>] Ref<mut Vector<T>>
   "A vector, lent to change.")
 (def whole! (fn [items] items))
@@ -73,12 +73,12 @@
 # A conversion gives a Result; these take the value out of one, as Rust's
 # unwrap and expect do, and panic on an Err.
 
-@export
+@public
 (contract unwrap<T> [own Result<T str>] T
   "What an Ok holds; an Err panics with its message.")
 (def unwrap (fn [r] (match r (Ok v) v (Err e) (panic e))))
 
-@export
+@public
 (contract expect<T> [own Result<T str> str] T
   "What an Ok holds; an Err panics with why, then its message.")
 (def expect (fn [r why] (match r (Ok v) v (Err e) (panic (show [(clone why) e])))))

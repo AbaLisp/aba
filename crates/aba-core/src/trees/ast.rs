@@ -122,7 +122,7 @@ pub struct ContractExpr {
     /// Derives Comp, field by field as Rust's derived `PartialOrd` does.
     pub comp: bool,
     pub export: bool,
-    /// Marked `@(export "C")`: a function callable from a C library.
+    /// Marked `@(export [c])`: a function callable from a C library.
     pub c_export: bool,
     pub unsafe_call: bool,
     /// Marked `@test`: a function `aba test` runs, as Rust's `#[test]`.

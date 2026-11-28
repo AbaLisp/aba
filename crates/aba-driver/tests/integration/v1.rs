@@ -106,8 +106,8 @@ fn imports_do_not_run_actions_and_contract_files_control_exports() {
     let scripts = Scripts::new();
     scripts.write(
         "sub/helper.contracts.aba",
-        "(contract setup [] nil)
-(contract limit i32)",
+        "@public (contract setup [] nil)
+@public (contract limit i32)",
     );
     scripts.write(
         "sub/helper.aba",
@@ -129,7 +129,7 @@ fn imports_do_not_run_actions_and_contract_files_control_exports() {
     assert_output(scripts.aba(&["sub/main.aba"]), "explicit\n9\n");
     assert_output(scripts.aba(&["sub/helper.aba"]), "module action\n");
 
-    scripts.write("sub/helper.aba", "@export (contract extra [] nil)");
+    scripts.write("sub/helper.aba", "@public (contract extra [] nil)");
     let output = scripts.aba(&["check", "sub/main.aba"]);
     let errors = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(1), "{errors}");
@@ -380,18 +380,18 @@ fn imports_resolve_each_files_own_relative_module() {
     let scripts = Scripts::new();
     scripts.write(
         "left/data.aba",
-        "@export (contract value i32) (def value 4)",
+        "@public (contract value i32) (def value 4)",
     );
     scripts.write(
         "right/data.aba",
-        "@export (contract value i32) (def value 8)",
+        "@public (contract value i32) (def value 8)",
     );
     for branch in ["left", "right"] {
         scripts.write(
             &format!("{branch}/entry.aba"),
             r#"(import data)
 (use aba/def)
-@export (contract read [] i32)
+@public (contract read [] i32)
 (defn read [] data/value)"#,
         );
     }
@@ -433,7 +433,7 @@ fn skipped_module_actions_do_not_consume_generic_instances() {
         "helper.aba",
         r#"(use aba/def)
 (use aba/io)
-@export (contract same?<T:Equal> [T T] bool)
+@public (contract same?<T:Equal> [T T] bool)
 (defn same? [a b] (== a b))
 (println (show (same? 7 8)))"#,
     );

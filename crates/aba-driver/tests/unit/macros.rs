@@ -38,6 +38,45 @@ fn a_macro_call_becomes_its_template() {
 }
 
 #[test]
+fn a_custom_annotation_supplies_built_ins_to_a_macro_generated_contract() {
+    let source = r#"
+(defannotation properties :on [struct-contract] [& traits] `[(derive ,@traits)])
+(defmacro point-contract [] `(contract Point (struct [x:i64]) "A point."))
+@(properties Copy Equal)
+(point-contract)
+(def p (Point :x 7))
+(def q p)
+(== p q)
+"#;
+    assert!(text(source).ends_with("true:bool"));
+}
+
+#[test]
+fn annotation_errors_report_the_effective_entry() {
+    let convention = "(defannotation smoke :on [function-contract] [] `[test])";
+    let cases = [
+        (format!("{convention}\n@[test smoke]\n(contract smoke-test [] nil)"), "duplicate test annotation"),
+        (format!("{convention}\n@smoke\n(contract Smoke (struct [x:i64]))"), "expects function-contract"),
+        ("(defannotation nested :on [contract] [] `[another])\n@nested (contract sample [] nil)".to_string(), "only built-in annotation entries"),
+        ("(defannotation source :on [contract] [] `(contract sample [] nil))\n@source (contract sample [] nil)".to_string(), "must produce a vector of built-in entries"),
+        ("(defannotation test :on [contract] [] `[test])".to_string(), "already defined"),
+        ("@(derive Copy Copy) (contract Point (struct [x:i64]))".to_string(), "duplicate derived trait"),
+    ];
+    for (source, expected) in cases {
+        let result = run(&source);
+        assert_eq!(result.outcome, Outcome::Failed, "{source}");
+        assert!(result.text.contains(expected), "{}", result.text);
+        if expected == "duplicate test annotation" {
+            assert!(
+                result.text.contains("macro template at input:1:"),
+                "{}",
+                result.text
+            );
+        }
+    }
+}
+
+#[test]
 fn macro_mistakes_are_errors_before_anything_runs() {
     let cases = [
         (format!("{TWICE}\n(twice 1 2)"), Code::BadForm),

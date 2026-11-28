@@ -64,6 +64,16 @@ impl Checker {
         contract: &ContractExpr,
         span: Span,
     ) -> Result<Plan, Diagnostic> {
+        self.with_signature(&contract.name, contract.export, || {
+            self.check_contract_signature(contract, span)
+        })
+    }
+
+    fn check_contract_signature(
+        &self,
+        contract: &ContractExpr,
+        span: Span,
+    ) -> Result<Plan, Diagnostic> {
         let name = &contract.name;
         if let Some(error) = self.taken(name, span) {
             return Err(error);
@@ -87,6 +97,13 @@ impl Checker {
                 "only a nongeneric Aba function can be exported to C",
             )
             .at(span));
+        }
+        if contract.test && contract.link.is_some() {
+            return Err(
+                Diagnostic::error(Code::BadForm, "an extern contract cannot be a test")
+                    .at(span)
+                    .help("mark a function defined in Aba with @test"),
+            );
         }
         let c_struct = match (&contract.link, &contract.kind) {
             (Some(link), ContractKind::Struct(_)) => Some(link),
@@ -607,7 +624,7 @@ impl Checker {
         }
         let finished = self.finished.borrow();
         let found = finished.iter().find(|(written, def)| match def {
-            NewType::Alias(..) => written == name,
+            NewType::Alias(..) => named(written),
             def => is(def),
         });
         found.map(|(_, def)| def.clone())
@@ -646,6 +663,7 @@ impl Checker {
         let Some(expr) = found else {
             return Ok(false);
         };
+        let expr = self.qualify_definitions(&expr)?;
         let ExprKind::Contract(contract) = &expr.kind else {
             return Ok(false);
         };

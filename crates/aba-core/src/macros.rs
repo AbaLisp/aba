@@ -365,18 +365,37 @@ impl Macros {
 
     /// Reads a `defmacro` form, and gives the macro's name with it.
     pub fn read(form: &Form) -> Result<(String, Macro), Diagnostic> {
-        let help = "(defmacro name \"doc\" [x & rest] `(...))";
+        let (name, template, _) = Self::read_definition(form, false)?;
+        Ok((name, template))
+    }
+
+    pub fn read_annotation(form: &Form) -> Result<(String, Macro, &[Form]), Diagnostic> {
+        Self::read_definition(form, true)
+    }
+
+    fn read_definition(
+        form: &Form,
+        annotation: bool,
+    ) -> Result<(String, Macro, &[Form]), Diagnostic> {
+        let (kind, help) = if annotation {
+            (
+                "defannotation",
+                "(defannotation name :on [function-contract] [] `[test])",
+            )
+        } else {
+            ("defmacro", "(defmacro name \"doc\" [x & rest] `(...))")
+        };
         let FormKind::List(items) = &form.kind else {
             unreachable!("is_definition checked the form");
         };
         let Some(name) = items.get(1).and_then(symbol) else {
-            return Err(bad(form.span, "`defmacro` needs a name", help));
+            return Err(bad(form.span, format!("`{kind}` needs a name"), help));
         };
         let starts_lower = name.chars().next().is_some_and(|c| !c.is_uppercase());
         if !starts_lower || name.contains('/') {
             return Err(bad(
                 form.span,
-                format!("`{name}` cannot name a macro"),
+                format!("`{name}` cannot name a {kind}"),
                 "a macro is named like a function: kebab-case, no /",
             ));
         }
@@ -386,6 +405,33 @@ impl Macros {
             doc = Some(text.clone());
             rest = &rest[1..];
         }
+        let targets = if annotation {
+            match rest {
+                [
+                    Form {
+                        kind: FormKind::Keyword(on),
+                        ..
+                    },
+                    Form {
+                        kind: FormKind::Vector(targets),
+                        ..
+                    },
+                    args @ ..,
+                ] if on == "on" && !targets.is_empty() => {
+                    rest = args;
+                    targets.as_slice()
+                }
+                _ => {
+                    return Err(bad(
+                        form.span,
+                        "declare the annotation's allowed targets with :on",
+                        help,
+                    ));
+                }
+            }
+        } else {
+            &[]
+        };
         let cases = match rest {
             [params_form, template] if matches!(params_form.kind, FormKind::Vector(_)) => {
                 vec![Case {
@@ -406,12 +452,42 @@ impl Macros {
             _ => {
                 return Err(bad(
                     form.span,
-                    "`defmacro` needs parameters and a template",
+                    format!("`{kind}` needs parameters and a template"),
                     help,
                 ));
             }
         };
-        Ok((name.to_string(), Macro { doc, cases }))
+        Ok((name.to_string(), Macro { doc, cases }, targets))
+    }
+
+    pub fn annotation_entries(
+        name: &str,
+        template: &Macro,
+        args: &[Form],
+        at: Span,
+        sites: &mut Vec<Expansion>,
+    ) -> Result<Vec<Form>, Diagnostic> {
+        let traced = RefCell::new(Vec::new());
+        let mark = sites.len() + 1;
+        let result = Self::apply(
+            name,
+            template,
+            args,
+            at,
+            mark,
+            &Cell::new(MAX_MADE),
+            &traced,
+        );
+        sites.extend(traced.into_inner());
+        let expanded = settled(result?, &HashSet::new());
+        match expanded.kind {
+            FormKind::Vector(entries) => Ok(entries),
+            _ => Err(bad(
+                expanded.span,
+                "an annotation template must produce a vector of built-in entries",
+                "write a template such as `[test]",
+            )),
+        }
     }
 
     pub fn define(&mut self, key: String, found: Macro) {
@@ -466,6 +542,9 @@ impl Macros {
             FormKind::List(items) => {
                 let head = items.first().and_then(symbol);
                 let head_span = items.first().map_or(form.span, |first| first.span);
+                if head.is_some_and(|head| as_written(head) == "defannotation") {
+                    return Ok(form.clone());
+                }
                 if head.is_some_and(|head| as_written(head) == "defmacro") {
                     return Err(bad(
                         form.span,

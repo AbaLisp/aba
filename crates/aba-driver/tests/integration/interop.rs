@@ -593,7 +593,7 @@ fn a_c_program_calls_an_aba_export_with_a_record_by_value() {
         r#"(use aba/def)
 @(extern "C")
 (contract Point (struct [x:f32 y:f32]))
-@(export "C")
+@(export [c])
 (contract shift [Point f32] Point)
 (defn shift [point dx] (Point :x (+ (get point :x) dx) :y (get point :y)))
 "#,
@@ -645,7 +645,7 @@ fn a_c_export_rejects_an_aba_only_type_at_its_contract() {
     std::fs::write(
         dir.join("unsupported.aba"),
         r#"(use aba/def)
-@(export "C")
+@(export [c])
 (contract global-values [] Array<i32 3>)
 (defn global-values [] [1 2 3])
 "#,
@@ -662,11 +662,69 @@ fn a_c_export_rejects_an_aba_only_type_at_its_contract() {
 }
 
 #[test]
+fn foreign_exports_require_valid_explicit_destinations() {
+    for (index, (annotation, expected)) in [
+        ("@(export)", "list of foreign export destinations"),
+        ("@(export [])", "at least one destination"),
+        ("@(export [rust])", "unknown export destination `rust`"),
+        ("@(export [c c])", "duplicate export destination `c`"),
+        ("@(export \"C\")", "@(export [c])"),
+        ("@export", "@public"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let source = format!("{annotation} (contract sample [] i32)");
+        let errors = refusal_of(&format!("destination-{index}"), &source);
+        assert!(errors.contains(expected), "{errors}");
+    }
+}
+
+#[test]
+fn a_contract_file_separates_foreign_exports_and_aba_visibility() {
+    let dir = folder("foreign-visibility");
+    let contracts = dir.join("ports.contracts.aba");
+    let body = dir.join("ports.aba");
+    let main = dir.join("main.aba");
+    let source = r#"@(export [c]) (contract foreign [] i32)
+@[public (export [c])] (contract both [] i32)
+@public (contract aba-only [] i32)
+"#;
+    std::fs::write(&contracts, source).unwrap();
+    std::fs::write(
+        &body,
+        "(use aba/def) (defn foreign [] 1) (defn both [] 2) (defn aba-only [] 3)",
+    )
+    .unwrap();
+    std::fs::write(&main, "(import ports) (ports/both) (ports/aba-only)").unwrap();
+    let output = aba(&["check", "--offline", "main.aba"], &dir);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    std::fs::write(&main, "(import ports) (ports/foreign)").unwrap();
+    let output = aba(&["check", "--offline", "main.aba"], &dir);
+    let errors = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{errors}");
+    assert!(
+        errors.contains("`ports/foreign`") && errors.contains("` is private"),
+        "{errors}"
+    );
+
+    std::fs::write(&contracts, "").unwrap();
+    std::fs::write(&body, "@(export [c]) (contract foreign [] i32)").unwrap();
+    let errors = aba(&["check", "--offline", "main.aba"], &dir).stderr;
+    assert!(String::from_utf8_lossy(&errors).contains("belong in the module's contract file"));
+}
+
+#[test]
 fn check_rejects_a_c_export_without_a_definition() {
     let dir = folder("missing-c-export");
     std::fs::write(
         dir.join("missing.aba"),
-        "@(export \"C\")\n(contract missing [] i32)\n",
+        "@(export [c])\n(contract missing [] i32)\n",
     )
     .unwrap();
     let checked = aba(&["check", "--offline", "missing.aba"], &dir);
@@ -684,7 +742,7 @@ fn a_failed_header_install_leaves_the_previous_library_in_place() {
     let dir = folder("c-export-install");
     std::fs::write(
         dir.join("answer.aba"),
-        "(use aba/def)\n@(export \"C\")\n(contract answer [] i32)\n(defn answer [] 42)\n",
+        "(use aba/def)\n@(export [c])\n(contract answer [] i32)\n(defn answer [] 42)\n",
     )
     .unwrap();
     std::fs::create_dir(dir.join("answer.h")).unwrap();
@@ -798,9 +856,10 @@ fn two_modules_import_the_same_c_type_through_different_typedefs() {
         format!(
             r#"(use aba/def)
 {C_POINT_DEPENDENCY}
-{C_POINT_IMPORT}
+@[public (extern "C" point "Point")]
+(contract Point (c-type))
 {C_POINT_MOVE}
-@export
+@public
 (contract moved [Point i64] i32)
 (defn moved [point delta] (get (unsafe (move-point point delta)) :x))"#
         ),
@@ -810,7 +869,7 @@ fn two_modules_import_the_same_c_type_through_different_typedefs() {
         dir.join("second.aba"),
         format!(
             r#"{C_POINT_DEPENDENCY}
-@[export (extern "C" point "Position")]
+@[public (extern "C" point "Position")]
 (contract Position (c-type))"#
         ),
     )
@@ -1079,7 +1138,7 @@ fn imported_c_bit_fields_round_trip_without_truncating_writes() {
   (defn drop! [value]
     (println (show (unsafe (flags-code (get value :flags)))))
     nil))
-@(export "C")
+@(export [c])
 (contract checked-write [u32] Result<nil str>)
 (defn checked-write [mode]
   (var value (Observed :flags (unsafe (flags-make))))

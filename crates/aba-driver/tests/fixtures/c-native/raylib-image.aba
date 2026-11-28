@@ -26,7 +26,7 @@
     (println "released image")
     nil))
 
-@export
+@public
 (contract open [] Result<Image str>)
 (defn open []
   (def native (unsafe (raw-image 2 2 (Color :r 23 :g 47 :b 89 :a 255))))
@@ -36,14 +36,14 @@
 
 (contract Pixels<^owner> (struct [data:Ref<^owner Ptr> len:usize]))
 
-@export
+@public
 (contract pixels [^owner Image] Pixels<^owner>)
 (defn pixels [image]
   # GenImageColor above creates a 2 by 2 image in 8-bit RGBA format.
   (def data:Ref<Ptr> (get (get image :native) :data))
   (Pixels :data data :len 4))
 
-@export
+@public
 (contract pixel-at [Pixels usize] Result<Color str>)
 (defn pixel-at [view index]
   (if (< index (get view :len))
@@ -57,6 +57,6 @@
                  :a (try (memory/read-u8 bytes (+ offset 3))))))
     (Err "pixel is out of bounds")))
 
-@export
+@public
 (contract unload [own Image] nil)
 (defn unload [image] nil)
