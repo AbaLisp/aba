@@ -42,10 +42,14 @@ pub fn each_child(node: &Node, visit: &mut dyn FnMut(&Node)) {
         | NodeKind::Builtin { args: nodes, .. }
         | NodeKind::Change { args: nodes, .. }
         | NodeKind::MakeVector(nodes)
-        | NodeKind::MakeStruct(_, nodes)
         | NodeKind::MakeVariant(_, _, nodes) => {
             for inner in nodes {
                 visit(inner);
+            }
+        }
+        NodeKind::MakeStruct(_, fields) => {
+            for (_, value) in fields {
+                visit(value);
             }
         }
         NodeKind::Loop { cond, body, step } => {

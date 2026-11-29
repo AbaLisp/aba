@@ -219,6 +219,8 @@ pub enum ExprKind {
     Nil,
     Vector(Vec<Expr>),
     GrowableVector(Vec<Expr>),
+    StructLiteral(Vec<Expr>),
+    Dictionary(Vec<Expr>),
     Tuple(Vec<Expr>),
     Name(String),
     Keyword(String),
@@ -267,6 +269,8 @@ impl Expr {
             ExprKind::Loop(_) => false,
             ExprKind::Vector(items)
             | ExprKind::GrowableVector(items)
+            | ExprKind::StructLiteral(items)
+            | ExprKind::Dictionary(items)
             | ExprKind::Tuple(items)
             | ExprKind::Do(items) => any(items),
             ExprKind::Call(head, args) => head.breaks_out() || any(args),
@@ -297,6 +301,8 @@ impl Expr {
             ExprKind::Break | ExprKind::Continue | ExprKind::Return(_) | ExprKind::Try(_) => true,
             ExprKind::Vector(items)
             | ExprKind::GrowableVector(items)
+            | ExprKind::StructLiteral(items)
+            | ExprKind::Dictionary(items)
             | ExprKind::Tuple(items)
             | ExprKind::Do(items)
             | ExprKind::Loop(items) => any(items),

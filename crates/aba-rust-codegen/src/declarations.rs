@@ -98,7 +98,9 @@ fn can_derive(emitter: &Emitter, value_type: &Type, seen: &mut HashSet<String>) 
         Type::Array(item, _) | Type::Vector(item) | Type::Option(item) => {
             can_derive(emitter, &item, seen)
         }
-        Type::Result(ok, err) => can_derive(emitter, &ok, seen) && can_derive(emitter, &err, seen),
+        Type::Dict(ok, err) | Type::Result(ok, err) => {
+            can_derive(emitter, &ok, seen) && can_derive(emitter, &err, seen)
+        }
         Type::Struct(definition) => {
             if !seen.insert(definition.name.clone()) {
                 return true;
@@ -127,7 +129,7 @@ fn holds_a_drop(emitter: &Emitter, value_type: &Type, seen: &mut HashSet<String>
         Type::Array(item, _) | Type::Vector(item) | Type::Option(item) => {
             holds_a_drop(emitter, &item, seen)
         }
-        Type::Result(ok, err) => {
+        Type::Dict(ok, err) | Type::Result(ok, err) => {
             holds_a_drop(emitter, &ok, seen) || holds_a_drop(emitter, &err, seen)
         }
         Type::Struct(definition) => {
@@ -333,15 +335,20 @@ pub fn struct_text(emitter: &Emitter, definition: &Rc<StructDef>, user: &UserImp
     let mut shown: Vec<String> = Vec::with_capacity(fields.len());
     let mut cloned: Vec<String> = Vec::new();
     for (index, field) in fields.iter().enumerate() {
-        let field_name = names::ident(&definition.fields[index]);
+        let field_name = names::struct_field(definition, index);
         let field_type = printer::type_text_in(field, Unnamed::Static, &shared);
         declared.push(format!("    pub {field_name}: {field_type},"));
         if derives.clone_fields {
             cloned.push(format!("{field_name}: Clone::clone(&self.{field_name})"));
         }
+        let separator = if definition.is_anonymous() && index == 0 {
+            ""
+        } else {
+            " "
+        };
+        let label = format!("{separator}:{} ", definition.fields[index]);
         shown.push(format!(
-            "        out.push_str(\" :{} \");\n        {}",
-            definition.fields[index],
+            "        out.push_str({label:?});\n        {}",
             show_part(&format!("this.{field_name}"), field)
         ));
     }
@@ -374,9 +381,13 @@ pub fn struct_text(emitter: &Emitter, definition: &Rc<StructDef>, user: &UserImp
         }
         false => "self",
     };
+    let (opening, closing) = if definition.is_anonymous() {
+        ("{".to_string(), '}')
+    } else {
+        (format!("({}", shown_name(definition.family())), ')')
+    };
     let repr_body = format!(
-        "        let this = {this};\n        out.push_str(\"({}\");\n{}\n        out.push(')');",
-        shown_name(definition.family()),
+        "        let this = {this};\n        out.push_str({opening:?});\n{}\n        out.push({closing:?});",
         shown.join("\n")
     );
     text.push_str(&impls_text(

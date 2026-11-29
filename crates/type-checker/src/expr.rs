@@ -23,9 +23,46 @@ use aba_core::trees::resolved::{
     Arg, Const, FnNode, Hook, Named, Node, NodeKind, Op, Pat, Place, SelectNode, Wrap,
 };
 use aba_core::trees::resolved::{RefStep, Slot};
-use aba_core::types::{CType, FnType, Link, Mode, Param, StructDef, Type};
+use aba_core::types::{CType, FnType, Link, Mode, Param, StructDef, StructKind, Type};
 
 type Checked = Result<(Type, Node), Diagnostic>;
+
+#[derive(PartialEq)]
+enum LiteralKey {
+    Atom(Const),
+    Sequence(Vec<LiteralKey>),
+    Case(u32, Vec<LiteralKey>),
+    Wrapped(std::mem::Discriminant<Wrap>, Box<LiteralKey>),
+}
+
+impl LiteralKey {
+    // Only called when the key uses built-in equality. Expressions such as
+    // calls and reads still have to be compared at run time.
+    fn of(node: &Node) -> Option<Self> {
+        let parts = |nodes: &[Node]| nodes.iter().map(Self::of).collect::<Option<Vec<_>>>();
+        Some(match &node.kind {
+            NodeKind::Const(Const::Variant(_, case)) => Self::Case(*case, Vec::new()),
+            NodeKind::Const(value) => Self::Atom(value.clone()),
+            NodeKind::MakeVector(nodes) => Self::Sequence(parts(nodes)?),
+            NodeKind::MakeVariant(_, case, nodes) => Self::Case(*case, parts(nodes)?),
+            NodeKind::MakeStruct(_, fields) => {
+                let mut fields = fields.iter().collect::<Vec<_>>();
+                fields.sort_unstable_by_key(|(index, _)| *index);
+                Self::Sequence(
+                    fields
+                        .into_iter()
+                        .map(|(_, node)| Self::of(node))
+                        .collect::<Option<_>>()?,
+                )
+            }
+            NodeKind::Wrap(wrap, inner) => {
+                Self::Wrapped(std::mem::discriminant(wrap), Box::new(Self::of(inner)?))
+            }
+            NodeKind::Scoped { body, .. } => return Self::of(body),
+            _ => return None,
+        })
+    }
+}
 
 fn unknown_item(span: Span, what: &str, help: &str) -> Diagnostic {
     Diagnostic::error(
@@ -696,6 +733,13 @@ impl Checker {
             ExprKind::GrowableVector(items) => {
                 self.check_vector(items, span, scope, expected, true)
             }
+            ExprKind::Dictionary(entries) => self.check_dictionary(entries, span, scope, expected),
+            ExprKind::StructLiteral(fields) => match expected {
+                Some(Type::Struct(def)) if !def.is_anonymous() => {
+                    self.check_struct_fields(def, fields, span, scope, expected, true)
+                }
+                _ => self.check_anonymous_struct(fields, span, scope),
+            },
             ExprKind::Tuple(items) => self.check_tuple(items, scope, expected),
             ExprKind::Name(name) if name == "None" => match expected {
                 Some(Type::Option(item)) => constant(Type::Option(item.clone()), Const::None),
@@ -1255,6 +1299,86 @@ impl Checker {
         let ty = Type::Tuple(types);
         let node = Self::with_held(held, NodeKind::MakeVector(nodes).of(ty.clone()));
         Ok((ty, node))
+    }
+
+    pub(super) fn check_dictionary_key(&self, key: &Type, span: Span) -> Result<(), Diagnostic> {
+        if self.equal_hook(key).is_none() || self.hash_hook(key).is_none() {
+            return Err(Diagnostic::error(
+                Code::MissingTrait,
+                format!("dictionary key type `{key}` needs Equal and Hash"),
+            )
+            .at(span)
+            .help("choose a key type that supports equality and hashing"));
+        }
+        Ok(())
+    }
+
+    fn check_dictionary(
+        &self,
+        entries: &[Expr],
+        span: Span,
+        scope: &mut Scope,
+        expected: Option<&Type>,
+    ) -> Checked {
+        if !entries.len().is_multiple_of(2) {
+            return Err(Diagnostic::error(
+                Code::BadForm,
+                "dictionary entries come in key and value pairs",
+            )
+            .at(span)
+            .help("write !{key value ...}"));
+        }
+        let hints = match expected {
+            Some(Type::Dict(key, value)) => [Some(key.as_ref()), Some(value.as_ref())],
+            _ => [None, None],
+        };
+        let mut types =
+            hints.map(|hint| hint.filter(|ty| !crate::generics::unknown_in(ty)).cloned());
+        let mut keys = Vec::new();
+        let mut literal_equality = false;
+        let mut nodes = Vec::with_capacity(entries.len());
+        let mut held = Vec::new();
+        let later = Self::to_hold(&entries.iter().collect::<Vec<_>>());
+        for (index, (expr, later_leaves)) in entries.iter().zip(later).enumerate() {
+            let side = index % 2;
+            let item_type = &mut types[side];
+            let (ty, node) = match (item_type.as_ref(), hints[side]) {
+                (None, Some(hint)) => self.infer_open(expr, hint, scope, Use::Move)?,
+                (known, _) => self.check(expr, scope, known, Use::Move)?,
+            };
+            if index == 0 {
+                self.check_dictionary_key(&ty, expr.span)?;
+                literal_equality = matches!(self.equal_hook(&ty), Some(Hook::Plain));
+            }
+            if side == 0
+                && literal_equality
+                && let Some(key) = LiteralKey::of(&node)
+            {
+                if keys.contains(&key) {
+                    return Err(Diagnostic::error(Code::BadForm, "duplicate dictionary key")
+                        .at(expr.span)
+                        .label("this key already appears in the literal"));
+                }
+                keys.push(key);
+            }
+            item_type.get_or_insert(ty);
+            nodes.push(self.hold_if_leaving(node, later_leaves, expr.span, scope, &mut held));
+        }
+        let [Some(key), Some(value)] = types else {
+            return Err(unknown_item(
+                span,
+                "`!{}`",
+                "give it a type, such as Dict<str i32>",
+            ));
+        };
+        let ty = Type::Dict(Box::new(key), Box::new(value));
+        let made = NodeKind::Builtin {
+            op: Op::MakeDict,
+            args: nodes,
+            span,
+        }
+        .of(ty.clone());
+        Ok((ty, Self::with_held(held, made)))
     }
 
     fn check_vector(
@@ -2819,7 +2943,11 @@ impl Checker {
                     let (place, ty, target) = self.place(arg, scope)?;
                     // a name typed by a later use is typed by the
                     // function it is lent to, to change
-                    if !ty.same_but_sources(&param.ty) && !self.learns(&ty, &param.ty) {
+                    if let Type::Struct(required) = &param.ty
+                        && required.is_field_requirement()
+                    {
+                        self.check_required_fields(required, &ty, arg.span)?;
+                    } else if !ty.same_but_sources(&param.ty) && !self.learns(&ty, &param.ty) {
                         return Err(wrong(&ty));
                     }
                     Arg::Lend(place, target)
@@ -2896,7 +3024,11 @@ impl Checker {
                     if use_ == Use::Move {
                         self.not_copied(&found, &node, arg.span, scope)?;
                     }
-                    if !self.settles(&found, &param.ty) {
+                    if let Type::Struct(required) = &param.ty
+                        && required.is_field_requirement()
+                    {
+                        self.check_required_fields(required, &found, arg.span)?;
+                    } else if !self.settles(&found, &param.ty) {
                         return Err(wrong(&found));
                     }
                     let node = match mode {
@@ -3388,6 +3520,116 @@ impl Checker {
         .of(ty))
     }
 
+    fn check_required_fields(
+        &self,
+        required: &StructDef,
+        found: &Type,
+        span: Span,
+    ) -> Result<(), Diagnostic> {
+        let Type::Struct(actual) = found.read() else {
+            return Err(Diagnostic::error(
+                Code::WrongArgumentType,
+                "a field-based parameter needs a struct",
+            )
+            .at(span)
+            .label(format!("found `{found}`")));
+        };
+        let actual_types = self.fields_of(actual);
+        for (field, expected) in required.fields.iter().zip(self.fields_of(required)) {
+            let Some(index) = actual.field(field) else {
+                return Err(Diagnostic::error(
+                    Code::WrongArgumentType,
+                    format!("missing required field `:{field}`"),
+                )
+                .at(span)
+                .label(format!("`{found}` needs a field of type `{expected}`")));
+            };
+            let actual = &actual_types[index];
+            if !actual.same_but_sources(&expected) && !self.learns(actual, &expected) {
+                return Err(mismatch(
+                    span,
+                    format!("wrong type for required field `:{field}`"),
+                    &expected,
+                    actual,
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    fn struct_fields<'a>(
+        &self,
+        args: &'a [Expr],
+        span: Span,
+        help: &str,
+    ) -> Result<Vec<(&'a str, &'a Expr, Span)>, Diagnostic> {
+        if !args.len().is_multiple_of(2) {
+            return Err(
+                Diagnostic::error(Code::BadForm, "fields come in name and value pairs")
+                    .at(span)
+                    .help(help),
+            );
+        }
+        let mut fields = HashSet::new();
+        args.as_chunks::<2>()
+            .0
+            .iter()
+            .map(|pair| {
+                let ExprKind::Keyword(field) = &pair[0].kind else {
+                    return Err(
+                        Diagnostic::error(Code::BadForm, "expected a field name like :x")
+                            .at(pair[0].span)
+                            .help(help),
+                    );
+                };
+                if !fields.insert(field) {
+                    return Err(Diagnostic::error(
+                        Code::BadForm,
+                        format!("`:{field}` is given twice"),
+                    )
+                    .at(pair[0].span)
+                    .label("a field takes one value")
+                    .help("give each field once"));
+                }
+                Ok((field.as_str(), &pair[1], pair[0].span))
+            })
+            .collect()
+    }
+
+    fn check_anonymous_struct(&self, args: &[Expr], span: Span, scope: &mut Scope) -> Checked {
+        let fields = self.struct_fields(args, span, "write {:field value ...}")?;
+        let later = Self::to_hold(
+            &fields
+                .iter()
+                .map(|(_, value, _)| *value)
+                .collect::<Vec<_>>(),
+        );
+        let mut names = Vec::with_capacity(fields.len());
+        let mut types = Vec::with_capacity(fields.len());
+        let mut nodes = Vec::with_capacity(fields.len());
+        let mut held = Vec::new();
+        for ((name, value, _), later_leaves) in fields.into_iter().zip(later) {
+            let (ty, node) = self.check(value, scope, None, Use::Move)?;
+            names.push(name.to_owned());
+            types.push(ty);
+            nodes.push(self.hold_if_leaving(node, later_leaves, value.span, scope, &mut held));
+        }
+        let family = self
+            .types
+            .borrow_mut()
+            .structural_family(names, StructKind::Anonymous);
+        let ty = self.instance_struct(&family, types);
+        let Type::Struct(def) = &ty else {
+            unreachable!("anonymous struct type")
+        };
+        let node = Self::with_held(
+            held,
+            NodeKind::MakeStruct(def.clone(), nodes.into_iter().enumerate().collect())
+                .of(ty.clone()),
+        );
+        Ok((ty, node))
+    }
+
     fn check_struct(
         &self,
         def: &Rc<StructDef>,
@@ -3409,38 +3651,33 @@ impl Checker {
             }
             return self.c_struct_from(def, layout, arg, span, scope);
         }
-        let help = format!(
-            "build it with named fields: ({} :field value ...)",
-            def.name
-        );
-        if !args.len().is_multiple_of(2) {
-            return Err(
-                Diagnostic::error(Code::BadForm, "fields come in name and value pairs")
-                    .at(span)
-                    .help(help),
-            );
-        }
-        let mut given: Vec<(usize, &Expr)> = Vec::with_capacity(args.len() / 2);
-        for pair in args.chunks(2) {
-            let ExprKind::Keyword(field) = &pair[0].kind else {
-                return Err(
-                    Diagnostic::error(Code::BadForm, "expected a field name like :x")
-                        .at(pair[0].span)
-                        .help(help),
-                );
-            };
+        self.check_struct_fields(def, args, span, scope, expected, false)
+    }
+
+    fn check_struct_fields(
+        &self,
+        def: &Rc<StructDef>,
+        args: &[Expr],
+        span: Span,
+        scope: &mut Scope,
+        expected: Option<&Type>,
+        literal: bool,
+    ) -> Checked {
+        let help = if literal {
+            "write {:field value ...}".to_string()
+        } else {
+            format!(
+                "build it with named fields: ({} :field value ...)",
+                def.name
+            )
+        };
+        let fields = self.struct_fields(args, span, &help)?;
+        let mut given = Vec::with_capacity(fields.len());
+        for (field, value, field_span) in fields {
             let Some(index) = def.field(field) else {
-                return Err(self.unknown_field(def, field, pair[0].span));
+                return Err(self.unknown_field(def, field, field_span));
             };
-            if given.iter().any(|(other, _)| *other == index) {
-                return Err(
-                    Diagnostic::error(Code::BadForm, format!("`:{field}` is given twice"))
-                        .at(pair[0].span)
-                        .label("a field takes one value")
-                        .help("give each field once"),
-                );
-            }
-            given.push((index, &pair[1]));
+            given.push((index, value));
         }
         if let Some(field) = def
             .fields
@@ -3457,7 +3694,7 @@ impl Checker {
             );
         }
         let mut held = Vec::new();
-        let (def, checked) = if def.generic.params.is_empty() {
+        let (def, mut checked) = if def.generic.params.is_empty() {
             let mut checked = Vec::with_capacity(given.len());
             let fields = self.fields_of(def);
             let later = Self::to_hold(&given.iter().map(|(_, value)| *value).collect::<Vec<_>>());
@@ -3487,17 +3724,12 @@ impl Checker {
             };
             (def, checked)
         };
-        // values run in the order written, but are stored by field
-        let mut nodes: Vec<Option<Node>> = vec![None; def.fields.len()];
-        for (index, node) in checked {
-            nodes[index] = Some(node);
+        // The named constructor historically evaluates fields in declaration order.
+        if !literal {
+            checked.sort_unstable_by_key(|(index, _)| *index);
         }
-        let nodes = nodes
-            .into_iter()
-            .map(|node| node.expect("every field given"))
-            .collect();
         let ty = Type::Struct(def.clone());
-        let node = Self::with_held(held, NodeKind::MakeStruct(def, nodes).of(ty.clone()));
+        let node = Self::with_held(held, NodeKind::MakeStruct(def, checked).of(ty.clone()));
         Ok((ty, node))
     }
 

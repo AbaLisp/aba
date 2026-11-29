@@ -8,7 +8,7 @@ use aba_core::errors::diagnostic::Diagnostic;
 use aba_core::errors::span::Span;
 use aba_core::trees::ast::{ContractExpr, ContractKind, Expr, ExprKind};
 use aba_core::types::{
-    EnumDef, FnType, Generic, HandleDef, StructDef, Type, TypeParam, VariantDef,
+    EnumDef, FnType, Generic, HandleDef, StructDef, StructKind, Type, TypeParam, VariantDef,
 };
 
 use crate::checker::{Checker, ContractInfo};
@@ -263,6 +263,7 @@ impl Checker {
                 // made before its fields, so a field may hold the struct
                 let def = Rc::new(StructDef {
                     name: name.clone(),
+                    kind: StructKind::Named,
                     id: self.types.borrow_mut().fresh(),
                     fields: fields.iter().map(|field| field.name.clone()).collect(),
                     copy: contract.copy,
@@ -637,7 +638,14 @@ impl Checker {
         match self.in_progress(stored, stored) {
             Some(NewType::Struct(def)) => Some(def),
             Some(_) => None,
-            None => self.structs.get(stored).cloned(),
+            None => self.structs.get(stored).cloned().or_else(|| {
+                self.types
+                    .borrow()
+                    .anonymous_structs()
+                    .iter()
+                    .find(|def| def.name == stored)
+                    .cloned()
+            }),
         }
     }
 

@@ -35,3 +35,18 @@ A declaration that other Aba modules can import.
 **Foreign export**
 
 An Aba declaration exposed to a supported foreign language.
+
+**Dictionary**
+
+A growable collection that associates unique keys with values. Each
+dictionary has one key type and one value type.
+
+**Field-based contract**
+
+A contract that accepts a struct based on the fields and field types it
+requires, regardless of the struct's name.
+
+**Anonymous struct**
+
+A struct whose fields and their types are inferred from a literal without
+a named struct type in context.

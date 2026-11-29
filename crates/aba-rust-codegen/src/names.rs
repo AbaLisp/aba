@@ -1,6 +1,6 @@
 //! Aba's names as Rust identifiers and lifetimes.
 
-use aba_core::types::STATIC;
+use aba_core::types::{STATIC, StructDef};
 
 /// Words Rust keeps for itself, and the names of its own that the Rust
 /// this crate writes relies on. An Aba name spelled the same gets a `_`.
@@ -124,6 +124,23 @@ pub fn ident(name: &str) -> String {
         out.push('_');
     }
     out
+}
+
+pub fn struct_path(definition: &StructDef) -> String {
+    let name = ident(definition.family());
+    if definition.is_anonymous() {
+        format!("__aba_anonymous::{name}")
+    } else {
+        name
+    }
+}
+
+pub fn struct_field(definition: &StructDef, index: usize) -> String {
+    if definition.is_anonymous() {
+        format!("field_{index}")
+    } else {
+        ident(&definition.fields[index])
+    }
 }
 
 /// A source name as a Rust lifetime: `a` is `'a`. Rust warns on a capital,

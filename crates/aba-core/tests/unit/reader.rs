@@ -12,6 +12,7 @@ fn show(form: &Form) -> String {
         FormKind::Vector(forms) => format!("[{}]", join(forms)),
         FormKind::GrowableVector(forms) => format!("![{}]", join(forms)),
         FormKind::Table(forms) => format!("{{{}}}", join(forms)),
+        FormKind::Dictionary(forms) => format!("!{{{}}}", join(forms)),
         FormKind::Symbol(name) => name.clone(),
         FormKind::Keyword(name) => format!(":{name}"),
         FormKind::Int(n) => n.to_string(),

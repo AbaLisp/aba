@@ -51,6 +51,7 @@ pub(super) fn written(text: &TypeText) -> String {
             format!("{name}<{}>", args.join(" "))
         }
         TypeText::Number(n) => n.to_string(),
+        TypeText::Fields(_) => "a field-based parameter".to_string(),
         TypeText::Function(..) => "a function type".to_string(),
     }
 }

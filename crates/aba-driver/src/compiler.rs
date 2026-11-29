@@ -125,9 +125,11 @@ fn is_constant(expr: &Expr) -> bool {
         | ExprKind::Char(_)
         | ExprKind::Str(_)
         | ExprKind::Nil => true,
-        ExprKind::Vector(items) | ExprKind::GrowableVector(items) | ExprKind::Tuple(items) => {
-            items.iter().all(is_constant)
-        }
+        ExprKind::Vector(items)
+        | ExprKind::GrowableVector(items)
+        | ExprKind::Dictionary(items)
+        | ExprKind::Tuple(items) => items.iter().all(is_constant),
+        ExprKind::StructLiteral(fields) => fields.iter().skip(1).step_by(2).all(is_constant),
         _ => false,
     }
 }

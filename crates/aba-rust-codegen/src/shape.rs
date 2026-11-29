@@ -31,6 +31,7 @@ pub fn normal(value_type: &Type) -> Type {
         Type::Tuple(items) => Type::Tuple(items.iter().map(normal).collect()),
         Type::Option(item) => Type::Option(inside(item)),
         Type::Vector(item) => Type::Vector(inside(item)),
+        Type::Dict(key, value) => Type::Dict(inside(key), inside(value)),
         Type::Array(item, length) => Type::Array(inside(item), *length),
         Type::Result(ok, err) => Type::Result(inside(ok), inside(err)),
         Type::Items(item) => Type::Items(inside(item)),

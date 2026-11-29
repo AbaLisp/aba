@@ -940,6 +940,10 @@ impl Checker {
             // a float or a pointer compares but does not hash
             float if float.is_float() && made == Made::Equal => Hook::Plain,
             Type::Ptr if made == Made::Equal => Hook::Plain,
+            Type::Dict(_, value) if made == Made::Equal => {
+                self.made_hook(made, value)?;
+                Hook::Plain
+            }
             Type::Array(item, _) | Type::Vector(item) | Type::Option(item) => {
                 items(self.made_hook(made, item)?)
             }

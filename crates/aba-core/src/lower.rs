@@ -110,7 +110,8 @@ pub fn lower(form: &Form) -> Result<Expr, Diagnostic> {
         FormKind::Vector(items) => expr(ExprKind::Vector(lower_all(items)?), span),
         FormKind::GrowableVector(items) => expr(ExprKind::GrowableVector(lower_all(items)?), span),
         FormKind::Keyword(name) => expr(ExprKind::Keyword(name.clone()), span),
-        FormKind::Table(_) => return Err(not_yet(span, "`{ }`")),
+        FormKind::Table(items) => expr(ExprKind::StructLiteral(lower_all(items)?), span),
+        FormKind::Dictionary(items) => expr(ExprKind::Dictionary(lower_all(items)?), span),
         FormKind::Quote(_) | FormKind::Unquote(_) | FormKind::Splice(_) => {
             return Err(bad_form(
                 span,
@@ -1001,6 +1002,49 @@ fn type_text(form: &Form) -> Result<TypeText, Diagnostic> {
     }
 }
 
+fn parameter_type(form: &Form, mode: Mode) -> Result<TypeText, Diagnostic> {
+    if let FormKind::List(parts) = &form.kind
+        && let [
+            Form {
+                kind: FormKind::Symbol(head),
+                ..
+            },
+            Form {
+                kind: FormKind::Vector(fields),
+                ..
+            },
+        ] = parts.as_slice()
+        && head == "struct"
+    {
+        let help = "write a parameter as (struct [x:i32]), optionally preceded by mut";
+        if mode == Mode::Own {
+            return Err(bad_form(
+                form.span,
+                "a field-based parameter borrows the struct",
+                help,
+            ));
+        }
+        let mut names = std::collections::HashSet::new();
+        let mut requirement = Vec::with_capacity(fields.len());
+        for field in fields {
+            let field = binder(field)?;
+            let ty = field
+                .ty
+                .ok_or_else(|| bad_form(field.span, "a required field needs a type", help))?;
+            if !names.insert(field.name.clone()) {
+                return Err(bad_form(
+                    field.span,
+                    format!("required field `{}` is given twice", field.name),
+                    help,
+                ));
+            }
+            requirement.push((field.name, ty));
+        }
+        return Ok(TypeText::Fields(requirement));
+    }
+    type_text(form)
+}
+
 fn fn_type_params(params: &[Form]) -> Result<Vec<(Mode, TypeText)>, Diagnostic> {
     let mut list = Vec::new();
     let mut mode = Mode::Read;
@@ -1009,7 +1053,7 @@ fn fn_type_params(params: &[Form]) -> Result<Vec<(Mode, TypeText)>, Diagnostic> 
             FormKind::Symbol(word) if word == "own" => mode = Mode::Own,
             FormKind::Symbol(word) if word == "mut" => mode = Mode::Mut,
             _ => {
-                list.push((mode, type_text(form)?));
+                list.push((mode, parameter_type(form, mode)?));
                 mode = Mode::Read;
             }
         }
@@ -1287,7 +1331,7 @@ fn param_texts(params: &[Form]) -> Result<Vec<ParamText>, Diagnostic> {
             _ => {
                 list.push(ParamText {
                     mode,
-                    ty: type_text(form)?,
+                    ty: parameter_type(form, mode)?,
                     source: source.take(),
                     span: form.span,
                 });

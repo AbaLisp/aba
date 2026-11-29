@@ -65,6 +65,15 @@ and `f64` for unconstrained floating-point literals. Use `[1 2]` for a fixed arr
 Read an element with `(at xs index)` or use `(get xs index)` to handle
 absence. Quoted UTF-8 text is read-only.
 
+Use `{:x 10 :y 20}` for an anonymous struct. A named type in a binding or
+function parameter also lets the literal construct that named struct. Write
+`(struct [x:i32])` as a parameter type to accept any struct with that field.
+
+Use `!{"retries" 3}` for a dictionary of type `Dict<str i32>`. Look up keys
+with `get`, write entries with `put!`, and take entries out with `remove!`.
+Iteration yields key–value tuples in insertion order. Run
+`aba examples/dictionaries-and-structs.aba` to try both features.
+
 ## Commands
 
 | Command | Does |

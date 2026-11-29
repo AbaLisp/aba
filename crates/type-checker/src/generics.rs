@@ -452,6 +452,7 @@ impl Checker {
             Type::Dread(item) => Type::Dread(go(item)),
             Type::Option(item) => Type::Option(go(item)),
             Type::Result(ok, err) => Type::Result(go(ok), go(err)),
+            Type::Dict(key, value) => Type::Dict(go(key), go(value)),
             Type::Ref {
                 mutable,
                 source,
@@ -542,7 +543,7 @@ impl Checker {
             | (Type::Items(a), Type::Items(b))
             | (Type::Chan(a), Type::Chan(b))
             | (Type::Dread(a), Type::Dread(b)) => self.unify(a, b, bound),
-            (Type::Result(a, c), Type::Result(b, d)) => {
+            (Type::Dict(a, c), Type::Dict(b, d)) | (Type::Result(a, c), Type::Result(b, d)) => {
                 self.unify(a, b, bound) && self.unify(c, d, bound)
             }
             (
@@ -566,6 +567,16 @@ impl Checker {
                             && (p.mode == q.mode || (q.ty.is_copy() && !lent))
                     })
                     && self.unify(&f.ret, &g.ret, bound)
+            }
+            (Type::Struct(a), Type::Struct(b)) if a.is_field_requirement() => {
+                let fields = self.fields_of(b);
+                a.fields
+                    .iter()
+                    .zip(self.fields_of(a))
+                    .all(|(name, expected)| {
+                        b.field(name)
+                            .is_some_and(|index| self.unify(&expected, &fields[index], bound))
+                    })
             }
             (Type::Struct(a), Type::Struct(b)) => {
                 self.unify_args(&a.generic, &b.generic, bound) || actual.fits(pattern)
@@ -599,6 +610,7 @@ impl Checker {
         let bound = bound_to(&generic.generic.params, args.iter().cloned());
         let def = StructDef {
             name: name.clone(),
+            kind: generic.kind,
             id: self.types.borrow_mut().fresh(),
             fields: generic.fields.clone(),
             copy: generic.copy,
@@ -730,7 +742,9 @@ impl Checker {
         // arguments are read first for it, wherever they are written, as
         // Rust types `count(vec![], &v)` from `v`
         let says_nothing = |arg: &Expr| match &arg.kind {
-            ExprKind::Vector(items) | ExprKind::GrowableVector(items) => items.is_empty(),
+            ExprKind::Vector(items)
+            | ExprKind::GrowableVector(items)
+            | ExprKind::Dictionary(items) => items.is_empty(),
             ExprKind::Name(name) => name == "None",
             _ => false,
         };
@@ -914,7 +928,7 @@ impl Checker {
     /// An argument whose wanted type still holds `?T`s, checked on its own;
     /// but a `fn` whose parameter types are known takes them, so
     /// `(map v (fn [x] (* x 2)))` needs no types written.
-    fn infer_open(
+    pub(super) fn infer_open(
         &self,
         arg: &Expr,
         want: &Type,
@@ -925,6 +939,9 @@ impl Checker {
             && wanted.params.iter().all(|p| !unknown_in(&p.ty))
         {
             return self.check_closure(function, Some(wanted), arg.span, scope);
+        }
+        if matches!((&arg.kind, want), (ExprKind::Dictionary(_), Type::Dict(..))) {
+            return self.infer(arg, scope, Some(want), use_);
         }
         self.infer(arg, scope, None, use_)
     }

@@ -39,6 +39,7 @@ pub enum Type {
     Array(Box<Type>, usize),
     Tuple(Vec<Type>),
     Vector(Box<Type>),
+    Dict(Box<Type>, Box<Type>),
     Option(Box<Type>),
     Result(Box<Type>, Box<Type>),
     /// A dread that gives this type when it finishes.
@@ -418,9 +419,17 @@ impl Generic {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StructKind {
+    Named,
+    Anonymous,
+    FieldRequirement,
+}
+
 #[derive(Debug)]
 pub struct StructDef {
     pub name: String,
+    pub kind: StructKind,
     /// Its number in a [`Types`] table, which holds its fields' types.
     pub id: TypeId,
     /// Its fields' names, in order.
@@ -449,9 +458,56 @@ pub struct Types {
     /// for each case. `None` while the type's contract is being checked.
     held: Vec<Option<Vec<Vec<Type>>>>,
     c_layouts: HashMap<TypeId, Arc<CStruct>>,
+    anonymous_structs: Vec<Rc<StructDef>>,
 }
 
 impl Types {
+    /// Each ordered field list shares a generic family of literals or requirements.
+    pub fn structural_family(&mut self, fields: Vec<String>, kind: StructKind) -> Rc<StructDef> {
+        if let Some(def) = self
+            .anonymous_structs
+            .iter()
+            .find(|def| def.fields == fields && def.kind == kind)
+        {
+            return def.clone();
+        }
+        let index = self.anonymous_structs.len();
+        let params = fields
+            .iter()
+            .enumerate()
+            .map(|(index, _)| {
+                Rc::new(TypeParam {
+                    name: format!("Field{index}"),
+                    bounds: Vec::new(),
+                })
+            })
+            .collect::<Vec<_>>();
+        let id = self.fresh();
+        self.hold_fields(id, params.iter().cloned().map(Type::Param).collect());
+        let def = Rc::new(StructDef {
+            name: format!("{{anonymous {index}}}"),
+            kind,
+            id,
+            fields,
+            copy: false,
+            equal: false,
+            hash: false,
+            comp: false,
+            sources: Vec::new(),
+            generic: Generic {
+                params,
+                ..Generic::default()
+            },
+            holds: Cell::new(false),
+        });
+        self.anonymous_structs.push(def.clone());
+        def
+    }
+
+    pub fn anonymous_structs(&self) -> &[Rc<StructDef>] {
+        &self.anonymous_structs
+    }
+
     /// A number for a new type, which holds nothing yet.
     pub fn fresh(&mut self) -> TypeId {
         self.held.push(None);
@@ -647,6 +703,14 @@ impl PartialEq for StructDef {
 }
 
 impl StructDef {
+    pub fn is_field_requirement(&self) -> bool {
+        self.kind == StructKind::FieldRequirement
+    }
+
+    pub fn is_anonymous(&self) -> bool {
+        self.kind != StructKind::Named
+    }
+
     /// The name its values are built with: `Stack` for `Stack<i64>`.
     pub fn family(&self) -> &str {
         self.generic
@@ -738,6 +802,7 @@ pub const NUMBERS: [(&str, Type); 14] = [
 pub enum TypeText {
     Name(String, Vec<TypeText>),
     Number(usize),
+    Fields(Vec<(String, TypeText)>),
     /// `(fn [i64] i64)`: parameters with their modes, the result, then whether
     /// `mut` follows `fn`, the `^a` source name, whether `own`, whether `once`.
     Function(
@@ -852,7 +917,9 @@ impl Type {
                 a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.held_fits(b))
             }
             (Type::Array(a, n), Type::Array(b, m)) => n == m && a.held_fits(b),
-            (Type::Result(a, c), Type::Result(b, d)) => a.held_fits(b) && c.held_fits(d),
+            (Type::Dict(a, c), Type::Dict(b, d)) | (Type::Result(a, c), Type::Result(b, d)) => {
+                a.held_fits(b) && c.held_fits(d)
+            }
             // a fn fits where one that takes the same is asked for. For a
             // `Copy` type, taking a value and reading it are one thing
             (Type::Function(found), Type::Function(wanted)) => {
@@ -896,7 +963,9 @@ impl Type {
                 a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.held_fits(b))
             }
             (Type::Array(a, n), Type::Array(b, m)) => n == m && a.held_fits(b),
-            (Type::Result(a, c), Type::Result(b, d)) => a.held_fits(b) && c.held_fits(d),
+            (Type::Dict(a, c), Type::Dict(b, d)) | (Type::Result(a, c), Type::Result(b, d)) => {
+                a.held_fits(b) && c.held_fits(d)
+            }
             _ => self.same_but_sources(expected),
         }
     }
@@ -924,7 +993,7 @@ impl Type {
                 a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.same_but_sources(b))
             }
             (Type::Array(a, n), Type::Array(b, m)) => n == m && a.same_but_sources(b),
-            (Type::Result(a, c), Type::Result(b, d)) => {
+            (Type::Dict(a, c), Type::Dict(b, d)) | (Type::Result(a, c), Type::Result(b, d)) => {
                 a.same_but_sources(b) && c.same_but_sources(d)
             }
             // a fn that names what it borrows is the same fn type
@@ -975,7 +1044,9 @@ impl Type {
             | Type::Chan(inner)
             | Type::Dread(inner)
             | Type::Items(inner) => inner.param_presence(name),
-            Type::Result(ok, err) => combine(ok.param_presence(name), err.param_presence(name)),
+            Type::Dict(ok, err) | Type::Result(ok, err) => {
+                combine(ok.param_presence(name), err.param_presence(name))
+            }
             Type::Tuple(items) => items
                 .iter()
                 .map(|ty| ty.param_presence(name))
@@ -1007,7 +1078,9 @@ impl Type {
             Type::Array(item, _) | Type::Vector(item) | Type::Option(item) | Type::Chan(item) => {
                 item.may_hold_borrow()
             }
-            Type::Result(ok, err) => ok.may_hold_borrow() || err.may_hold_borrow(),
+            Type::Dict(ok, err) | Type::Result(ok, err) => {
+                ok.may_hold_borrow() || err.may_hold_borrow()
+            }
             Type::Struct(def) => {
                 def.holds.get()
                     || !def.sources.is_empty()
@@ -1033,7 +1106,9 @@ impl Type {
             | Type::Chan(item)
             | Type::Items(item)
             | Type::Dread(item) => item.holds_mut_borrow(),
-            Type::Result(ok, err) => ok.holds_mut_borrow() || err.holds_mut_borrow(),
+            Type::Dict(ok, err) | Type::Result(ok, err) => {
+                ok.holds_mut_borrow() || err.holds_mut_borrow()
+            }
             Type::Tuple(items) => items.iter().any(Type::holds_mut_borrow),
             // `Box<Ref<mut T>>` holds one as surely as a vector of them
             Type::Struct(def) => def.generic.given().any(Type::holds_mut_borrow),
@@ -1055,7 +1130,7 @@ impl Type {
             }
             Type::Tuple(items) => items.iter().any(Type::holds_borrow),
             Type::Array(item, _) | Type::Vector(item) | Type::Option(item) => item.holds_borrow(),
-            Type::Result(ok, err) => ok.holds_borrow() || err.holds_borrow(),
+            Type::Dict(ok, err) | Type::Result(ok, err) => ok.holds_borrow() || err.holds_borrow(),
             _ => false,
         }
     }
@@ -1069,7 +1144,9 @@ impl Type {
             Type::Array(item, _) | Type::Vector(item) | Type::Option(item) => {
                 item.has_unnamed_borrow()
             }
-            Type::Result(ok, err) => ok.has_unnamed_borrow() || err.has_unnamed_borrow(),
+            Type::Dict(ok, err) | Type::Result(ok, err) => {
+                ok.has_unnamed_borrow() || err.has_unnamed_borrow()
+            }
             Type::Tuple(items) => items.iter().any(Type::has_unnamed_borrow),
             _ => false,
         }
@@ -1090,7 +1167,7 @@ impl Type {
             Type::Function(function) => function.borrows_under().into_iter().cloned().collect(),
             Type::Tuple(items) => items.iter().flat_map(Type::sources).collect(),
             Type::Array(item, _) | Type::Vector(item) | Type::Option(item) => item.sources(),
-            Type::Result(ok, err) => {
+            Type::Dict(ok, err) | Type::Result(ok, err) => {
                 let mut names = ok.sources();
                 names.extend(err.sources());
                 names
@@ -1119,6 +1196,7 @@ impl Type {
             },
             Type::Struct(def) if !def.sources.is_empty() => Type::Struct(Rc::new(StructDef {
                 name: def.name.clone(),
+                kind: def.kind,
                 id: def.id,
                 fields: def.fields.clone(),
                 copy: def.copy,
@@ -1153,6 +1231,7 @@ impl Type {
             Type::Vector(item) => Type::Vector(go(item)),
             Type::Option(item) => Type::Option(go(item)),
             Type::Result(ok, err) => Type::Result(go(ok), go(err)),
+            Type::Dict(key, value) => Type::Dict(go(key), go(value)),
             other => other.clone(),
         }
     }
@@ -1178,6 +1257,7 @@ impl Type {
             }
             Type::Array(item, length) => Type::Array(part(item), *length),
             Type::Result(ok, err) => Type::Result(part(ok), part(err)),
+            Type::Dict(key, value) => Type::Dict(part(key), part(value)),
             other => other.clone(),
         }
     }
@@ -1317,7 +1397,9 @@ impl Type {
             | Type::Items(item)
             | Type::Chan(item)
             | Type::Dread(item) => item.any_param(wanted),
-            Type::Result(ok, err) => ok.any_param(wanted) || err.any_param(wanted),
+            Type::Dict(ok, err) | Type::Result(ok, err) => {
+                ok.any_param(wanted) || err.any_param(wanted)
+            }
             Type::Ref { inner, .. } => inner.any_param(wanted),
             Type::Function(f) => {
                 f.params.iter().any(|p| p.ty.any_param(wanted)) || f.ret.any_param(wanted)
@@ -1397,11 +1479,32 @@ impl fmt::Display for Type {
                 write!(f, "Tuple<{}>", items.join(" "))
             }
             Type::Vector(item) => write!(f, "Vector<{item}>"),
+            Type::Dict(key, value) => write!(f, "Dict<{key} {value}>"),
             Type::Option(item) => write!(f, "Option<{item}>"),
             Type::Dread(result) => write!(f, "Dread<{result}>"),
             Type::Chan(item) => write!(f, "Chan<{item}>"),
             Type::Items(item) => write!(f, "Items<{item}>"),
             Type::Result(ok, err) => write!(f, "Result<{ok} {err}>"),
+            Type::Struct(def) if def.is_field_requirement() => {
+                write!(f, "(struct [")?;
+                for (index, (field, ty)) in def.fields.iter().zip(def.generic.given()).enumerate() {
+                    if index != 0 {
+                        write!(f, " ")?;
+                    }
+                    write!(f, "{field}:{ty}")?;
+                }
+                write!(f, "])")
+            }
+            Type::Struct(def) if def.is_anonymous() => {
+                write!(f, "{{")?;
+                for (index, (field, ty)) in def.fields.iter().zip(def.generic.given()).enumerate() {
+                    if index != 0 {
+                        write!(f, " ")?;
+                    }
+                    write!(f, ":{field} {ty}")?;
+                }
+                write!(f, "}}")
+            }
             Type::Struct(def) if def.sources.is_empty() => write!(f, "{}", def.name),
             Type::Struct(def) => {
                 let sources: Vec<String> = def.sources.iter().map(|s| format!("^{s}")).collect();

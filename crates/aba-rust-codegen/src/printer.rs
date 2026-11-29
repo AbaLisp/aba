@@ -40,7 +40,9 @@ pub fn has_unnamed_borrow(value_type: &Type) -> bool {
         Type::Array(item, _) | Type::Vector(item) | Type::Option(item) | Type::Items(item) => {
             has_unnamed_borrow(item)
         }
-        Type::Result(ok, err) => has_unnamed_borrow(ok) || has_unnamed_borrow(err),
+        Type::Dict(ok, err) | Type::Result(ok, err) => {
+            has_unnamed_borrow(ok) || has_unnamed_borrow(err)
+        }
         _ => false,
     }
 }
@@ -114,7 +116,7 @@ pub(crate) fn type_text_in(value_type: &Type, unnamed: Unnamed, shared_params: &
     // vector does, is still written: `Vec<_>`.
     let is_holder = matches!(
         value_type,
-        Type::Array(..) | Type::Vector(_) | Type::Option(_) | Type::Result(..)
+        Type::Array(..) | Type::Vector(_) | Type::Option(_) | Type::Result(..) | Type::Dict(..)
     );
     if unnamed == Unnamed::Hole && has_borrow(&value_type) && !is_holder {
         return "_".to_string();
@@ -146,6 +148,7 @@ pub(crate) fn type_text_in(value_type: &Type, unnamed: Unnamed, shared_params: &
         Type::Array(item, length) => format!("[{}; {length}]", inside(item)),
         Type::Vector(item) => format!("Vec<{}>", inside(item)),
         Type::Option(item) => format!("Option<{}>", inside(item)),
+        Type::Dict(key, value) => format!("rt::Dict<{}, {}>", inside(key), inside(value)),
         Type::Result(ok, err) => format!("Result<{}, {}>", inside(ok), inside(err)),
         Type::Dread(item) => format!("rt::Dread<{}>", inside(item)),
         Type::Chan(item) => format!("rt::Chan<{}>", inside(item)),
@@ -162,7 +165,7 @@ pub(crate) fn type_text_in(value_type: &Type, unnamed: Unnamed, shared_params: &
                 unnamed,
                 shared_params,
             );
-            format!("{}{arguments}", names::ident(definition.family()))
+            format!("{}{arguments}", names::struct_path(definition))
         }
         Type::Variant(definition) => {
             let arguments = arguments_text(
@@ -209,7 +212,7 @@ fn has_borrow(value_type: &Type) -> bool {
         Type::Array(item, _) | Type::Vector(item) | Type::Option(item) | Type::Items(item) => {
             has_borrow(item)
         }
-        Type::Result(ok, err) => has_borrow(ok) || has_borrow(err),
+        Type::Dict(ok, err) | Type::Result(ok, err) => has_borrow(ok) || has_borrow(err),
         _ => false,
     }
 }
@@ -293,7 +296,7 @@ pub fn needs_shared(value_type: &Type) -> bool {
         }
         Type::Ref { inner, .. } => needs_shared(&inner),
         Type::Array(item, _) | Type::Vector(item) | Type::Option(item) => needs_shared(&item),
-        Type::Result(ok, err) => needs_shared(&ok) || needs_shared(&err),
+        Type::Dict(ok, err) | Type::Result(ok, err) => needs_shared(&ok) || needs_shared(&err),
         _ => false,
     }
 }
@@ -347,6 +350,26 @@ pub(crate) fn signature_lifetimes(function: &FnType) -> (String, Unnamed, Unname
 pub fn parameter_text(parameter: &Param, unnamed: Unnamed) -> String {
     let value_type = shape::normal(&parameter.ty);
     let lifetime = lifetime_text(parameter.source.as_ref(), unnamed);
+    if let Type::Struct(definition) = &value_type
+        && definition.is_field_requirement()
+    {
+        let name = names::struct_path(definition);
+        let word = if parameter.mode == Mode::Mut {
+            "mut "
+        } else {
+            ""
+        };
+        let parts = definition
+            .generic
+            .given()
+            .map(|field| format!("&{lifetime}{word}{}", type_text(field, unnamed)))
+            .collect::<Vec<_>>();
+        return if parts.is_empty() {
+            name
+        } else {
+            format!("{name}<{}>", parts.join(", "))
+        };
+    }
     let is_borrow = matches!(value_type, Type::Ref { .. });
     // A closure's parameter that is a borrow: the borrow is written, and
     // what it points at is left for rustc when that holds a borrow too.
@@ -426,7 +449,7 @@ pub fn sources_in(value_type: &Type, found: &mut Vec<String>) {
         | Type::Items(item)
         | Type::Dread(item)
         | Type::Chan(item) => sources_in(item, found),
-        Type::Result(ok, err) => {
+        Type::Dict(ok, err) | Type::Result(ok, err) => {
             sources_in(ok, found);
             sources_in(err, found);
         }

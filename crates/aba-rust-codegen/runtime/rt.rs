@@ -19,6 +19,102 @@ mod rt {
             .hash_one(value)
     }
 
+    /// An insertion-ordered dictionary. Cached hashes rule out unrelated keys
+    /// before comparing for equality.
+    #[derive(Clone)]
+    pub struct Dict<K, V>(Vec<(u64, K, V)>);
+
+    impl<K, V> Dict<K, V> {
+        pub fn new() -> Self {
+            Self(Vec::new())
+        }
+
+        pub fn iter(&self) -> DictIter<'_, K, V> {
+            DictIter(self.0.iter())
+        }
+
+        fn position<Q: PartialEq + ?Sized>(&self, key: &Q, hashed: u64) -> Option<usize>
+        where
+            K: std::borrow::Borrow<Q>,
+        {
+            self.0.iter().position(|(stored_hash, stored, _)| {
+                *stored_hash == hashed && stored.borrow() == key
+            })
+        }
+
+        pub fn get<Q: std::hash::Hash + PartialEq + ?Sized>(&self, key: &Q) -> Option<&V>
+        where
+            K: std::borrow::Borrow<Q>,
+        {
+            self.position(key, hash(key)).map(|index| &self.0[index].2)
+        }
+
+        pub fn remove<Q: std::hash::Hash + PartialEq + ?Sized>(&mut self, key: &Q) -> Option<V>
+        where
+            K: std::borrow::Borrow<Q>,
+        {
+            let index = self.position(key, hash(key))?;
+            let (_, _, value) = self.0.remove(index);
+            Some(value)
+        }
+    }
+
+    impl<K: std::hash::Hash + PartialEq, V> Dict<K, V> {
+        pub fn put(&mut self, key: K, value: V) {
+            let hashed = hash(&key);
+            match self.position(&key, hashed) {
+                Some(index) => self.0[index].2 = value,
+                None => self.0.push((hashed, key, value)),
+            }
+        }
+
+        pub fn insert_literal(&mut self, key: K, value: V, here: Here) {
+            let hashed = hash(&key);
+            if self.position(&key, hashed).is_some() {
+                panic_at("duplicate dictionary key", here);
+            }
+            self.0.push((hashed, key, value));
+        }
+    }
+
+    // The concrete iterator has no destructor, so it stops borrowing the
+    // dictionary at its last use.
+    pub struct DictIter<'a, K, V>(std::slice::Iter<'a, (u64, K, V)>);
+
+    impl<'a, K, V> Iterator for DictIter<'a, K, V> {
+        type Item = (&'a K, &'a V);
+
+        fn next(&mut self) -> Option<Self::Item> {
+            self.0.next().map(|(_, key, value)| (key, value))
+        }
+    }
+
+    impl<K: PartialEq, V: PartialEq> PartialEq for Dict<K, V> {
+        fn eq(&self, other: &Self) -> bool {
+            self.0.len() == other.0.len()
+                && self.0.iter().all(|(hashed, key, value)| {
+                    other
+                        .position(key, *hashed)
+                        .is_some_and(|index| value == &other.0[index].2)
+                })
+        }
+    }
+
+    impl<K: Show, V: Show> Show for Dict<K, V> {
+        fn repr(&self, out: &mut String) {
+            out.push_str("!{");
+            for (index, (key, value)) in self.iter().enumerate() {
+                if index > 0 {
+                    out.push(' ');
+                }
+                part(key, out);
+                out.push(' ');
+                part(value, out);
+            }
+            out.push('}');
+        }
+    }
+
     type CallbackSlot = std::thread::LocalKey<std::cell::Cell<*mut std::ffi::c_void>>;
 
     /// Register a borrowed callback for the extent of the native call.
@@ -508,6 +604,16 @@ mod rt {
                 out.push(' ');
             }
             part(item, out);
+        }
+    }
+
+    impl<A: Show, B: Show> Show for (A, B) {
+        fn repr(&self, out: &mut String) {
+            out.push_str("(tuple ");
+            part(&self.0, out);
+            out.push(' ');
+            part(&self.1, out);
+            out.push(')');
         }
     }
 

@@ -41,6 +41,7 @@ pub enum Op {
     Not,
     Len,
     Get,
+    MakeDict,
     Panic,
     CBitFieldRange,
     GenLock,
@@ -90,6 +91,8 @@ pub enum Hook {
     /// Each item of an `Array` or `Vector`, or the inside of a `Some`.
     Items(Box<Hook>),
     Result(Box<Hook>, Box<Hook>),
+    /// Each key and each value of a dictionary.
+    Dict(Box<Hook>, Box<Hook>),
     Fields(Vec<Hook>),
     /// Each value of each variant case.
     Cases(Vec<Vec<Hook>>),
@@ -123,7 +126,7 @@ impl Hook {
             Hook::Then(_, inner) | Hook::Items(inner) | Hook::Late(_, inner) => {
                 inner.leaves(levels)
             }
-            Hook::Result(ok, err) => ok.leaves(levels) || err.leaves(levels),
+            Hook::Dict(ok, err) | Hook::Result(ok, err) => ok.leaves(levels) || err.leaves(levels),
             Hook::Fields(hooks) => hooks.iter().any(|h| h.leaves(levels + 1)),
             Hook::Cases(cases) => cases.iter().flatten().any(|h| h.leaves(levels + 1)),
         }
@@ -135,7 +138,7 @@ impl Hook {
             Hook::Call(_) | Hook::Then(..) | Hook::Late(..) | Hook::Owned => true,
             Hook::Outer(out) => *out > levels,
             Hook::Items(item) => item.needed(levels),
-            Hook::Result(ok, err) => ok.needed(levels) || err.needed(levels),
+            Hook::Dict(ok, err) | Hook::Result(ok, err) => ok.needed(levels) || err.needed(levels),
             Hook::Fields(hooks) => hooks.iter().any(|h| h.needed(levels + 1)),
             Hook::Cases(cases) => cases.iter().flatten().any(|h| h.needed(levels + 1)),
         }
@@ -151,6 +154,8 @@ pub enum PlaceOp {
     Next,
     PutIndex,
     PutField(u32),
+    PutDict,
+    RemoveDict,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -264,7 +269,7 @@ pub struct FnNode {
 
 /// A value written out in the source, or one the checker knows in full.
 /// A back end makes its own kind of value from it.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Const {
     Int(i128),
     UInt(u128),
@@ -383,7 +388,7 @@ pub enum NodeKind {
         span: Span,
     },
     MakeVector(Vec<Node>),
-    MakeStruct(Rc<StructDef>, Vec<Node>),
+    MakeStruct(Rc<StructDef>, Vec<(usize, Node)>),
     MakeVariant(Rc<VariantDef>, u32, Vec<Node>),
     /// `==` or `!=` on a type with a user's `==` inside it.
     Equal {

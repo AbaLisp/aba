@@ -9,6 +9,7 @@ pub enum FormKind {
     Vector(Vec<Form>),
     GrowableVector(Vec<Form>),
     Table(Vec<Form>),
+    Dictionary(Vec<Form>),
     /// A name, including one with a type, such as `n:i64`.
     Symbol(String),
     /// `:name`, stored without the colon.
@@ -43,7 +44,8 @@ impl Form {
             FormKind::List(items)
             | FormKind::Vector(items)
             | FormKind::GrowableVector(items)
-            | FormKind::Table(items) => (items, None),
+            | FormKind::Table(items)
+            | FormKind::Dictionary(items) => (items, None),
             FormKind::Quote(inner) | FormKind::Unquote(inner) | FormKind::Splice(inner) => {
                 (&[], Some(inner))
             }

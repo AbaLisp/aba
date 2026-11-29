@@ -134,7 +134,10 @@ fn pin(form: &mut Form, resolve: Resolve) {
                 pin(item, resolve);
             }
         }
-        FormKind::Vector(items) | FormKind::GrowableVector(items) | FormKind::Table(items) => {
+        FormKind::Vector(items)
+        | FormKind::GrowableVector(items)
+        | FormKind::Table(items)
+        | FormKind::Dictionary(items) => {
             for item in items {
                 pin(item, resolve);
             }
@@ -305,6 +308,18 @@ fn fill(
         FormKind::Vector(items) => {
             spend(left, 1, at)?;
             vec![made(FormKind::Vector(fill_all(
+                items, bound, at, mark, left,
+            )?))]
+        }
+        FormKind::Dictionary(items) => {
+            spend(left, 1, at)?;
+            vec![made(FormKind::Dictionary(fill_all(
+                items, bound, at, mark, left,
+            )?))]
+        }
+        FormKind::Table(items) => {
+            spend(left, 1, at)?;
+            vec![made(FormKind::Table(fill_all(
                 items, bound, at, mark, left,
             )?))]
         }
@@ -617,6 +632,8 @@ impl Macros {
             }
             FormKind::Vector(items) => rebuilt(FormKind::Vector(all(items)?)),
             FormKind::GrowableVector(items) => rebuilt(FormKind::GrowableVector(all(items)?)),
+            FormKind::Table(items) => rebuilt(FormKind::Table(all(items)?)),
+            FormKind::Dictionary(items) => rebuilt(FormKind::Dictionary(all(items)?)),
             FormKind::Annotated(names, inner) => rebuilt(FormKind::Annotated(
                 names.clone(),
                 Box::new(self.expand_at(inner, nesting + 1, depth, counts, resolve)?),
@@ -704,7 +721,10 @@ fn binders(form: &Form, item: bool, own: &mut HashSet<String>) {
     let items = match &form.kind {
         FormKind::Annotated(_, inner) => return binders(inner, item, own),
         FormKind::Quote(inner) => return binders(inner, false, own),
-        FormKind::Vector(items) | FormKind::GrowableVector(items) | FormKind::Table(items) => {
+        FormKind::Vector(items)
+        | FormKind::GrowableVector(items)
+        | FormKind::Table(items)
+        | FormKind::Dictionary(items) => {
             for inner in items {
                 binders(inner, false, own);
             }
@@ -765,6 +785,7 @@ fn settled(form: Form, own: &HashSet<String>) -> Form {
         FormKind::List(items) => FormKind::List(all(items)),
         FormKind::Vector(items) => FormKind::Vector(all(items)),
         FormKind::GrowableVector(items) => FormKind::GrowableVector(all(items)),
+        FormKind::Dictionary(items) => FormKind::Dictionary(all(items)),
         FormKind::Table(items) => FormKind::Table(all(items)),
         FormKind::Annotated(names, inner) => {
             FormKind::Annotated(names, Box::new(settled(*inner, own)))

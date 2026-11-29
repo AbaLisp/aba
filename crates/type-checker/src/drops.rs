@@ -142,6 +142,10 @@ impl Checker {
             Type::Array(item, _) | Type::Vector(item) | Type::Option(item) => {
                 wrap(self.drop_hook(item))
             }
+            Type::Dict(key, value) => match (self.drop_hook(key), self.drop_hook(value)) {
+                (Hook::Plain, Hook::Plain) => Hook::Plain,
+                (key, value) => Hook::Dict(Box::new(key), Box::new(value)),
+            },
             Type::Result(ok, err) => match (self.drop_hook(ok), self.drop_hook(err)) {
                 (Hook::Plain, Hook::Plain) => Hook::Plain,
                 (ok, err) => Hook::Result(Box::new(ok), Box::new(err)),
@@ -203,7 +207,9 @@ impl Checker {
             | Type::Chan(item)
             | Type::Items(item)
             | Type::Dread(item) => self.owns_state_in(item, seen),
-            Type::Result(ok, err) => self.owns_state_in(ok, seen) || self.owns_state_in(err, seen),
+            Type::Dict(key, value) | Type::Result(key, value) => {
+                self.owns_state_in(key, seen) || self.owns_state_in(value, seen)
+            }
             // a type that holds itself is looked into once
             Type::Struct(def) if !seen.contains(&def.id) => {
                 seen.push(def.id);

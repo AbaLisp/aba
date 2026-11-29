@@ -7,7 +7,9 @@ use aba_core::errors::codes::Code;
 use aba_core::errors::diagnostic::Diagnostic;
 use aba_core::errors::span::Span;
 use aba_core::trees::ast::ParamText;
-use aba_core::types::{BASE_TYPES, FnType, Mode, Param, StructDef, Type, TypeParam, TypeText};
+use aba_core::types::{
+    BASE_TYPES, FnType, Mode, Param, StructDef, StructKind, Type, TypeParam, TypeText,
+};
 
 use crate::checker::{Checker, plural_sources};
 use crate::plan::{NewType, Plan};
@@ -159,6 +161,18 @@ impl Checker {
         let (name, args) = match text {
             TypeText::Name(name, args) => (name, args),
             TypeText::Number(_) => return Err(unknown("a number")),
+            TypeText::Fields(fields) => {
+                let names = fields.iter().map(|(name, _)| name.clone()).collect();
+                let types = fields
+                    .iter()
+                    .map(|(_, ty)| self.resolve_in(ty, span, params))
+                    .collect::<Result<Vec<_>, _>>()?;
+                let family = self
+                    .types
+                    .borrow_mut()
+                    .structural_family(names, StructKind::FieldRequirement);
+                return Ok(self.instance_struct(&family, types));
+            }
             TypeText::Function(params, ret, changes, source, owns, once) => {
                 let params = params
                     .iter()
@@ -238,6 +252,20 @@ impl Checker {
                 Type::Vector(Box::new(item))
             }
             ("Vector", _) => Type::Vector(one(args)?),
+            ("Dict", [key, value]) => {
+                let key = self.resolve_in(key, span, params)?;
+                self.check_dictionary_key(&key, span)?;
+                let value = self.resolve_in(value, span, params)?;
+                Type::Dict(Box::new(key), Box::new(value))
+            }
+            ("Dict", _) => {
+                return Err(Diagnostic::error(
+                    Code::UnknownType,
+                    "`Dict` needs a key and value type",
+                )
+                .at(span)
+                .help("write Dict<str i32>"));
+            }
             ("Option", [item]) => {
                 let item = self.resolve_in(item, span, params)?;
                 Type::Option(Box::new(item))
@@ -340,6 +368,7 @@ impl Checker {
                         match written.len() == def.sources.len() && written != def.sources {
                             true => Type::Struct(Rc::new(StructDef {
                                 name: def.name.clone(),
+                                kind: def.kind,
                                 id: def.id,
                                 fields: def.fields.clone(),
                                 copy: def.copy,

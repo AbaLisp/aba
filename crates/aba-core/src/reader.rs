@@ -189,14 +189,20 @@ impl Reader<'_> {
     fn form_inside(&mut self) -> Result<Form, Diagnostic> {
         let start = self.pos;
         let c = self.peek().expect("form called before the end");
-        if self.source[start..].starts_with("![") {
+        if let Some(shape) = match &self.source.as_bytes()[start..] {
+            [b'!', b'[', ..] => Some(Shape::Vector),
+            [b'!', b'{', ..] => Some(Shape::Table),
+            _ => None,
+        } {
             self.pos += 1;
-            let form = self.bracketed(Shape::Vector)?;
-            let FormKind::Vector(items) = form.kind else {
-                unreachable!()
+            let form = self.bracketed(shape)?;
+            let kind = match form.kind {
+                FormKind::Vector(items) => FormKind::GrowableVector(items),
+                FormKind::Table(items) => FormKind::Dictionary(items),
+                _ => unreachable!("only growable collections use a prefix"),
             };
             return Ok(Form {
-                kind: FormKind::GrowableVector(items),
+                kind,
                 span: self.span(start, self.pos),
             });
         }

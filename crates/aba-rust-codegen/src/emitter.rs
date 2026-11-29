@@ -212,6 +212,16 @@ impl<'program> Emitter<'program> {
         }
     }
 
+    /// The Rust place that stores an Aba struct field.
+    pub fn field_place(&self, value_type: &Type, place: &str, field: &str) -> String {
+        let inside = self.to_inside(value_type, place);
+        if matches!(value_type, Type::Struct(def) if def.is_field_requirement()) {
+            format!("(*{inside}.{field})")
+        } else {
+            format!("{inside}.{field}")
+        }
+    }
+
     /// A value of the type, from the Rust that makes its fields or case.
     pub fn wrap_body(&self, value_type: &Type, body: &str) -> String {
         match (self.is_boxed(value_type), family_of(value_type)) {

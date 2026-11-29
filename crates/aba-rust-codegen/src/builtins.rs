@@ -56,9 +56,9 @@ impl Body<'_, '_> {
                 let declared = fields.get(index as usize).cloned().unwrap_or(Type::Nil);
                 let value = self.write(&args[0], &Want::of_declared(&declared));
                 let name = body::field_name(&held, index);
-                let inside = self.emitter.to_inside(&held, &target.to_place());
+                let field = self.emitter.field_place(&held, &target.to_place(), &name);
                 Some(PartPut {
-                    target: format!("&mut {inside}.{name}"),
+                    target: format!("&mut {field}"),
                     value,
                 })
             }
@@ -123,13 +123,28 @@ impl Body<'_, '_> {
                 };
                 Code::value(text, &Type::Nil)
             }
+            PlaceOp::PutDict => {
+                let Type::Dict(key, value) = &held else {
+                    unreachable!("dictionary place")
+                };
+                let key = self.write(&args[0], &Want::of_declared(key));
+                let value = self.write(&args[1], &Want::of_declared(value));
+                Code::value(format!("({place}).put({key}, {value})"), &Type::Nil)
+            }
+            PlaceOp::RemoveDict => {
+                let Type::Dict(key, _) = &held else {
+                    unreachable!("dictionary place")
+                };
+                let (key_type, key) = self.dictionary_key(&args[0], key);
+                Code::value(format!("({place}).remove::<{key_type}>({key})"), value_type)
+            }
             PlaceOp::PutField(index) => {
                 let fields = self.emitter.fields(&held);
                 let declared = fields.get(index as usize).cloned().unwrap_or(Type::Nil);
                 let value = self.write(&args[0], &Want::of_declared(&declared));
                 let name = body::field_name(&held, index);
-                let inside = self.emitter.to_inside(&held, &place);
-                Code::value(format!("{inside}.{name} = {value}"), &Type::Nil)
+                let field = self.emitter.field_place(&held, &place, &name);
+                Code::value(format!("{field} = {value}"), &Type::Nil)
             }
         }
     }
@@ -207,6 +222,7 @@ impl Body<'_, '_> {
                 Code::value(format!("rt::len({of})"), &Type::Usize)
             }
             Op::Get => self.get(args, value_type),
+            Op::MakeDict => self.dictionary(args, value_type),
             Op::GenLock => {
                 self.emitter.needs_lockfile.set(true);
                 let enabled = self.write(&args[0], &Want::Value(Type::Bool));
@@ -484,6 +500,15 @@ impl Body<'_, '_> {
                 }
                 Code::value(text, &Type::Items(Box::new(given)))
             }
+            (Type::Dict(key, value), _) => {
+                let key = dictionary_lent("key", key);
+                let value = dictionary_lent("value", value);
+                let place = of.to_place();
+                Code::value(
+                    format!("({place}).iter().map(|(key, value)| ({key}, {value}))"),
+                    value_type,
+                )
+            }
             (Type::Str, _) => {
                 let text = format!("rt::iter_chars({})", of.to_borrow());
                 Code::value(text, &Type::Items(Box::new(Type::Char)))
@@ -500,8 +525,55 @@ impl Body<'_, '_> {
         }
     }
 
+    fn dictionary(&mut self, entries: &[Node], value_type: &Type) -> Code {
+        let Type::Dict(key, value) = value_type else {
+            unreachable!("dictionary literal type")
+        };
+        let written = printer::type_text(value_type, printer::Unnamed::Erased);
+        let mut text = format!("{{ let mut __aba_dict = <{written}>::new();");
+        for [key_node, value_node] in entries.as_chunks::<2>().0 {
+            let key = self.write(key_node, &Want::of_declared(key));
+            let value = self.write(value_node, &Want::of_declared(value));
+            text.push_str(&format!(
+                " __aba_dict.insert_literal({key}, {value}, {});",
+                self.here()
+            ));
+        }
+        text.push_str(" __aba_dict }");
+        Code::value(text, value_type)
+    }
+
+    fn dictionary_key(&mut self, expression: &Node, key: &Type) -> (String, String) {
+        let code = self.code(expression);
+        let key = shape::normal(key);
+        let pointee = match &key {
+            Type::Ref { inner, .. } => inner,
+            _ => &key,
+        };
+        if *pointee == Type::Str {
+            return ("str".to_string(), code.to_text_view());
+        }
+        (
+            printer::type_text(pointee, printer::Unnamed::Erased),
+            code.to_borrow(),
+        )
+    }
+
     fn get(&mut self, args: &[Node], value_type: &Type) -> Code {
         let of = self.code(&args[0]);
+        if let Type::Dict(key, item) = &of.value_type {
+            let (key_type, key) = self.dictionary_key(&args[1], key);
+            let place = of.to_place();
+            let got = format!("({place}).get::<{key_type}>({key})");
+            let text = if item.is_copy() {
+                format!("{got}.copied()")
+            } else if **item == Type::Str {
+                format!("{got}.map(String::as_str)")
+            } else {
+                got
+            };
+            return Code::value(text, value_type);
+        }
         let index = self.write(&args[1], &Want::Value(Type::Usize));
         let lends_to_change = matches!(
             value_type,
@@ -545,5 +617,16 @@ impl Body<'_, '_> {
             }
             _ => Code::value(self.emitter.note_unbuilt("get on this type"), value_type),
         }
+    }
+}
+
+// How a borrowed key or value is handed out by a dictionary iterator.
+fn dictionary_lent(name: &str, item: &Type) -> String {
+    if item.is_copy() {
+        format!("*{name}")
+    } else if *item == Type::Str {
+        format!("{name}.as_str()")
+    } else {
+        name.to_string()
     }
 }

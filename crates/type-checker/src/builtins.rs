@@ -15,7 +15,7 @@ use aba_core::trees::resolved::{
 use aba_core::types::Type;
 
 /// The built-in functions, each with the doc `(doc name)` prints.
-pub const BUILTINS: [(&str, &str); 36] = [
+pub const BUILTINS: [(&str, &str); 37] = [
     (
         "at",
         "Read an array or vector element. The index is checked and a non-copy element is borrowed.",
@@ -240,6 +240,8 @@ pub const BUILTINS: [(&str, &str); 36] = [
             "\n",
             "Both must be of one type: (== 1 1.0) is an error before the program\n",
             "runs. A struct needs @(derive Equal) on its contract first.\n",
+            "Dictionaries compare by entries, independent of insertion order.\n",
+            "Their values must support Equal.\n",
             "Only == and < are built in: (if (== a b) false true) is not equal.\n",
             "\n",
             "Rust: a == b",
@@ -292,8 +294,21 @@ pub const BUILTINS: [(&str, &str); 36] = [
             "The position is a usize. A plain 1 works. Inside a function, (var i 0)\n",
             "becomes a usize when you use it here; at the top level write i:usize.\n",
             "On a str it gives a byte (a u8). (get p :x) reads field x of struct p.\n",
+            "On a dictionary, get takes a key of the dictionary's key type.\n",
+            "    (get !{\"a\" 10} \"a\")   # (Some 10)\n",
+            "The result copies a copyable value and borrows other values.\n",
             "\n",
             "Rust: v.get(1); s.as_bytes().get(1) for a str; p.x for a field",
+        ),
+    ),
+    (
+        "remove!",
+        concat!(
+            "Remove a key from a mutable dictionary. Returns Some of the owned value,\n",
+            "or None if the key is absent. The key must have the dictionary's key type.\n",
+            "    (var d !{1 10})\n",
+            "    (remove! d 1)  # (Some 10)\n",
+            "    (remove! d 1)  # None",
         ),
     ),
     (
@@ -301,6 +316,7 @@ pub const BUILTINS: [(&str, &str); 36] = [
         concat!(
             "Puts a new value at a position in a Vector, Array or Bytes, in place\n",
             "of the old one. (put! p :x 5.0) changes field x of a struct p.\n",
+            "On a dictionary, put! adds a new key or replaces its associated value.\n",
             "\n",
             "    (var v [1 2 3])\n",
             "    (put! v 0 9)    # v is now [9 2 3]\n",
@@ -538,7 +554,11 @@ pub const BUILTINS: [(&str, &str); 36] = [
             "    (next! it)    # (Some 10)\n",
             "    (next! it)    # (Some 20)\n",
             "    (next! it)    # None: no items left\n",
+            "    (var entries (iter !{1 10 2 20}))\n",
+            "    (next! entries)  # (Some (tuple 1 10))\n",
             "\n",
+            "A dictionary yields key-value tuples in insertion order. Each half is\n",
+            "copied if copyable and borrowed otherwise.\n",
             "Keep it in a var: next! changes it. A str gives its chars. To change\n",
             "the items, use iter!. Changing the collection while the iterator is\n",
             "in use is an error before the program runs.\n",
@@ -914,6 +934,16 @@ pub const FORMS: [(&str, &str); 25] = [
             "    (double 21)   # 42\n",
             "    (contract limit i64 \"Most users at once.\")   # a value: one type\n",
             "\n",
+            "A named struct parameter requires that exact type. Use (struct [x:i32])\n",
+            "in the parameter list to accept any struct with an i32 field x.\n",
+            "    (contract x-of [(struct [x:i32])] i32)\n",
+            "    (def x-of (fn [p] (get p :x)))\n",
+            "    (contract move-x! [mut (struct [x:i32]) i32] nil)\n",
+            "    (def move-x! (fn [p dx] (put! p :x (+ (get p :x) dx))))\n",
+            "    (var point {:x 10 :label \"home\"})\n",
+            "    (move-x! point 2)\n",
+            "    (x-of point)  # 12\n",
+            "\n",
             "A top-level function with no contract is an error before it runs.\n",
             "So is a wrong type: in (double 2.5), 2.5 is an f64, not an i64.\n",
             "A name ending in ? must give back a bool. (doc double) shows the doc.\n",
@@ -929,10 +959,14 @@ pub const FORMS: [(&str, &str); 25] = [
             "\n",
             "    (contract Point (struct [x:f64 y:f64]) \"A point.\")\n",
             "    (def p (Point :x 1.0 :y 2.0))   # f64: a decimal number\n",
+            "    (def q:Point {:y 2.0 :x 1.0})  # constructs a Point\n",
+            "    (var r {:x 1.0 :y 2.0})       # infers an anonymous struct\n",
+            "    (put! r :x 3.0)\n",
             "    (get p :x)   # 1.0\n",
             "\n",
             "Give every field. A missing or misspelled one, or 1 where an f64 wants\n",
             "1.0, is an error before it runs. Change a field with put! on a var.\n",
+            "The written field order is part of an anonymous struct's type.\n",
             "For == and copying, add @(derive Equal Copy) above the contract.\n",
             "\n",
             "Rust: struct Point { x: f64, y: f64 }",
@@ -1064,7 +1098,7 @@ pub const FORMS: [(&str, &str); 25] = [
 
 /// The types, each with the doc `(doc name)` prints. `Vector<i64>` gives the
 /// doc of `Vector`.
-pub const TYPES: [(&str, &str); 29] = [
+pub const TYPES: [(&str, &str); 30] = [
     (
         "String",
         concat!(
@@ -1410,6 +1444,20 @@ pub const TYPES: [(&str, &str); 29] = [
         ),
     ),
     (
+        "Dict",
+        concat!(
+            "A dictionary holds keys and values of one type each. Its keys support Equal and Hash.\n",
+            "\n",
+            "    (def scores !{\"Ada\" 10 \"Bo\" 20})\n",
+            "    (get scores \"Ada\")        # (Some 10)\n",
+            "    (get scores \"missing\")    # None\n",
+            "    (var empty:Dict<str i32> !{})\n",
+            "\n",
+            "A nonempty literal infers Dict<K V> from its entries. An empty one needs a type.\n",
+            "Literal keys must be unique. Lookup copies copyable values and borrows the rest.",
+        ),
+    ),
+    (
         "Vector",
         concat!(
             "A list of values of one type that can grow and shrink. ![1 2 3]\n",
@@ -1583,6 +1631,10 @@ impl Checker {
         };
         let (place, of, named) = self.place(target, scope)?;
         let (op, holds, index) = match (&of, &key.kind) {
+            (Type::Dict(key_ty, value_ty), _) if name == "put!" => {
+                let (_, node) = self.check(key, scope, Some(key_ty), Use::Move)?;
+                (PlaceOp::PutDict, value_ty.as_ref().clone(), Some(node))
+            }
             (Type::Struct(def), ExprKind::Keyword(field)) => {
                 let Some((index, field_ty)) = self.field_of(def, field) else {
                     return Err(self.unknown_field(def, field, key.span));
@@ -2045,6 +2097,13 @@ impl Checker {
                         ))
                     }
                     (Type::Struct(_), _) => Err(wrong(key, "a field name like `:x`", &ty)),
+                    (Type::Dict(key_type, value), _) => {
+                        let (_, key) = self.check(key, scope, Some(key_type), Use::Read)?;
+                        Ok(typed(
+                            Type::Option(Box::new(lent(value.as_ref().clone()))),
+                            call(Op::Get, vec![target_node, key]),
+                        ))
+                    }
                     // a str's byte at an offset, read in place, as Rust's
                     // s.as_bytes().get(i) reads it
                     (Type::Str, _) => {
@@ -2076,6 +2135,28 @@ impl Checker {
                     }
                 }
             }
+            "remove!" => {
+                let [target, key] = args else {
+                    return Err(count_error(span, name, "2 arguments"));
+                };
+                let (place, held, target_name) = self.place(target, scope)?;
+                let Type::Dict(key_type, value) = &held else {
+                    return Err(wrong(target, "a dictionary", &held));
+                };
+                let (_, key) = self.check(key, scope, Some(key_type), Use::Read)?;
+                let ty = Type::Option(value.clone());
+                Ok(typed(
+                    ty,
+                    NodeKind::Change {
+                        op: PlaceOp::RemoveDict,
+                        place,
+                        target: target_name,
+                        held,
+                        args: vec![key],
+                        span,
+                    },
+                ))
+            }
             "put!" => {
                 let [target, key, value] = args else {
                     return Err(count_error(span, name, "3 arguments"));
@@ -2083,8 +2164,8 @@ impl Checker {
                 // a part whose value has a `drop!`: the old value is taken out and dropped
                 // as the new one goes in, as Rust's `v[0] = mk("c")` drops what `v[0]` held
                 let mut probe = scope.clone();
-                let holds = self.part(name, target, key, &mut probe)?.holds;
-                if self.needs_drop(&holds) {
+                let part = self.part(name, target, key, &mut probe)?;
+                if !matches!(part.op, PlaceOp::PutDict) && self.needs_drop(&part.holds) {
                     let (old, node) =
                         self.check_replace_part(name, target, key, value, span, scope)?;
                     let hook = Rc::new(self.drop_hook(&old));
@@ -2499,6 +2580,17 @@ impl Checker {
                 let borrowed = matches!(ty, Type::Ref { .. });
                 let item = match ty.read() {
                     Type::Vector(item) | Type::Array(item, _) => item.as_ref().clone(),
+                    Type::Dict(key, value) => {
+                        let pair = Type::Tuple(vec![
+                            lent(key.as_ref().clone()),
+                            lent(value.as_ref().clone()),
+                        ]);
+                        let (_, node) = self.check_read(items, scope)?;
+                        return Ok(typed(
+                            Type::Items(Box::new(pair)),
+                            call(Op::Iter, vec![node]),
+                        ));
+                    }
                     Type::Str => Type::Char,
                     Type::Bytes => Type::U8,
                     // a channel is lent while it is gone over, and each value taken from it is
@@ -2518,7 +2610,7 @@ impl Checker {
                     _ => {
                         return Err(wrong(
                             items,
-                            "a `Vector`, `str`, `Bytes`, or something that is Iter",
+                            "an `Array`, `Vector`, `Dict`, `str`, `Bytes`, or something that is Iter",
                             &ty,
                         ));
                     }

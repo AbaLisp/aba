@@ -808,17 +808,22 @@ impl<'emitter, 'program> Body<'emitter, 'program> {
                 let of = Type::Struct(definition.clone());
                 let fields = self.emitter.fields(&of);
                 let mut parts: Vec<String> = Vec::with_capacity(values.len());
-                for (index, value) in values.iter().enumerate() {
-                    let declared = fields.get(index).cloned().unwrap_or(Type::Nil);
+                for (index, value) in values {
+                    let declared = fields.get(*index).cloned().unwrap_or(Type::Nil);
                     let before = std::mem::replace(&mut self.boxes_items, true);
                     let value = self.write(value, &Want::of_declared(&declared));
                     self.boxes_items = before;
                     parts.push(format!(
                         "{}: {value}",
-                        names::ident(&definition.fields[index])
+                        names::struct_field(definition, *index)
                     ));
                 }
-                let body = format!("{} {{ {} }}", self.emitter.body_name(&of), parts.join(", "));
+                let name = if definition.is_anonymous() {
+                    names::struct_path(definition)
+                } else {
+                    self.emitter.body_name(&of)
+                };
+                let body = format!("{name} {{ {} }}", parts.join(", "));
                 Code::value(self.emitter.wrap_body(&of, &body), &value_type)
             }
             NodeKind::MakeVariant(definition, case, values) => {
@@ -1054,8 +1059,10 @@ impl<'emitter, 'program> Body<'emitter, 'program> {
         let fields = self.emitter.fields(&base.value_type);
         let declared = fields.get(index as usize).cloned().unwrap_or(Type::Nil);
         let name = field_name(&base.value_type, index);
-        let place = self.emitter.to_inside(&base.value_type, &base.to_place());
-        let var = Var::declared(format!("{place}.{name}"), &declared);
+        let place = self
+            .emitter
+            .field_place(&base.value_type, &base.to_place(), &name);
+        let var = Var::declared(place, &declared);
         // A field of a value made where it is read is a value too.
         match (var.kind, base.kind) {
             (Kind::Place, Kind::Value) => Code {
@@ -1075,8 +1082,10 @@ impl<'emitter, 'program> Body<'emitter, 'program> {
                     let fields = self.emitter.fields(&code.value_type);
                     let declared = fields.get(*index as usize).cloned().unwrap_or(Type::Nil);
                     let name = field_name(&code.value_type, *index);
-                    let place = self.emitter.to_inside(&code.value_type, &code.to_place());
-                    Var::declared(format!("{place}.{name}"), &declared).to_code()
+                    let place = self
+                        .emitter
+                        .field_place(&code.value_type, &code.to_place(), &name);
+                    Var::declared(place, &declared).to_code()
                 }
                 RefStep::Index(index) => {
                     let index = self.write(index, &Want::Value(Type::Usize));
@@ -1112,7 +1121,7 @@ pub fn local_name(bound: &Bound) -> String {
 /// The name a struct's field `index` has in Rust.
 pub fn field_name(of: &Type, index: u32) -> String {
     match of {
-        Type::Struct(definition) => names::ident(&definition.fields[index as usize]),
+        Type::Struct(definition) => names::struct_field(definition, index as usize),
         _ => format!("field_{index}"),
     }
 }
@@ -1122,6 +1131,7 @@ fn parameter_var(text: String, function: &FnNode, index: usize) -> Var {
     let changes = function.changes.get(index).copied().unwrap_or(false);
     let owns = function.owns.get(index).copied().unwrap_or(false);
     match &declared {
+        Type::Struct(def) if def.is_field_requirement() => Var::declared(text, &declared),
         Type::Ref { .. } => Var::declared(text, &declared),
         // A fn called at most once is the parameter's own: a call takes it.
         Type::Function(function) if function.once => Var::declared(text, &declared),

@@ -1,0 +1,19 @@
+@(extern "Rust" "rt" "rt::println")
+(contract println [str] nil)
+
+(contract Point (struct [x:i32 y:i32]))
+(contract move-x! [mut (struct [x:i32]) i32] nil)
+(def move-x! (fn [point dx] (put! point :x (+ (get point :x) dx))))
+
+(var home:Point {:y 20 :x 10})
+(var work {:x 30 :label "office"})
+(move-x! home 2)
+(move-x! work 3)
+
+(var destinations !{"home" (get home :x) "work" (get work :x)})
+(put! destinations "work" 34)
+(println (show (get destinations "home")))
+(var entries (iter destinations))
+(println (show (next! entries)))
+(println (show (next! entries)))
+(println (show (remove! destinations "work")))

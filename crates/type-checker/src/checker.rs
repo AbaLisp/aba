@@ -521,9 +521,10 @@ impl Checker {
                 .at(span)
                 .label("defined again here")
         };
-        // a module's `queue/len` is still `len`, which no module may take
+        // A module's queue/len is still reserved. Dictionary remove! is a
+        // fallback so existing declarations, such as map/remove!, keep working.
         let bare = name.rsplit('/').next().unwrap_or(name);
-        let fixed = is_builtin(bare)
+        let fixed = (is_builtin(bare) && bare != "remove!")
             || FORMS.iter().chain(&COMMANDS).any(|(form, _)| *form == bare)
             || TYPES.iter().any(|(ty, _)| *ty == bare)
             || [

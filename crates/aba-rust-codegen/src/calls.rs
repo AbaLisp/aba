@@ -44,7 +44,7 @@ fn holds_borrow(value_type: &Type) -> bool {
     match shape::normal(value_type) {
         Type::Ref { .. } | Type::Items(_) => true,
         Type::Option(item) | Type::Vector(item) | Type::Array(item, _) => holds_borrow(&item),
-        Type::Result(ok, err) => holds_borrow(&ok) || holds_borrow(&err),
+        Type::Dict(ok, err) | Type::Result(ok, err) => holds_borrow(&ok) || holds_borrow(&err),
         Type::Struct(definition) => !definition.sources.is_empty(),
         Type::Variant(definition) => !definition.sources.is_empty(),
         _ => false,
@@ -94,6 +94,40 @@ impl Body<'_, '_> {
         Some(inner.steps(root, steps))
     }
 
+    fn project_fields(
+        &self,
+        code: &Code,
+        definition: &aba_core::types::StructDef,
+        mutable: bool,
+    ) -> String {
+        let Type::Struct(actual) = &code.value_type else {
+            return code.text.clone();
+        };
+        let name = crate::names::struct_path(definition);
+        let base = if mutable {
+            code.to_changing_borrow()
+        } else {
+            code.to_borrow()
+        };
+        let borrow = if mutable { "&mut " } else { "&" };
+        let fields = definition
+            .fields
+            .iter()
+            .enumerate()
+            .map(|(index, field)| {
+                let name = crate::names::struct_field(definition, index);
+                let actual_index = actual.field(field).expect("checked required field");
+                let actual_name = crate::names::struct_field(actual, actual_index);
+                let place =
+                    self.emitter
+                        .field_place(&code.value_type, "(*__aba_source)", &actual_name);
+                format!("{name}: {borrow}{place}")
+            })
+            .collect::<Vec<_>>()
+            .join(", ");
+        format!("match ({base}) {{ __aba_source => {name} {{ {fields} }} }}")
+    }
+
     pub fn call(&mut self, callee: &Node, args: &[Arg], value_type: &Type, span: Span) -> Code {
         if let NodeKind::Function(function) = &callee.kind
             && function.captured.is_empty()
@@ -128,8 +162,26 @@ impl Body<'_, '_> {
         for (index, arg) in args.iter().enumerate() {
             let text = match arg {
                 Arg::Lend(place, target) => {
-                    let lent = self.place_var(place).to_code().to_changing_borrow();
+                    let code = self.place_var(place).to_code();
+                    let lent = match parameters.get(index).map(|param| &param.ty) {
+                        Some(Type::Struct(def)) if def.is_field_requirement() => {
+                            self.project_fields(&code, def, true)
+                        }
+                        _ => code.to_changing_borrow(),
+                    };
                     self.mark(target.span, &lent)
+                }
+                Arg::Value(value)
+                    if matches!(
+                        parameters.get(index).map(|param| &param.ty),
+                        Some(Type::Struct(def)) if def.is_field_requirement()
+                    ) =>
+                {
+                    let Type::Struct(definition) = &parameters[index].ty else {
+                        unreachable!()
+                    };
+                    let code = self.code(value);
+                    self.project_fields(&code, definition, false)
                 }
                 Arg::Value(value) => {
                     let want = match parameters.get(index) {

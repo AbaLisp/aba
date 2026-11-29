@@ -581,3 +581,280 @@ fn skipped_module_actions_do_not_consume_generic_instances() {
         "true\n",
     );
 }
+
+#[test]
+fn named_struct_literals_use_the_expected_type() {
+    let scripts = Scripts::new();
+    let declarations = "(contract Point (struct [x:i32 y:i32]))\n\
+        (contract x-of [Point] i32) (def x-of (fn [p] (get p :x)))";
+    let source = format!(
+        "{declarations}\n(var p:Point {{:y 20 :x 10}})\n\
+         (put! p :x (x-of {{:x 30 :y 40}})) (get p :x) (get (Point :x 5 :y 6) :y)"
+    );
+    let output = scripts.aba(&["--eval", &source]);
+    assert!(output.status.success(), "{:?}", output);
+    let shown = String::from_utf8_lossy(&output.stdout);
+    assert!(shown.ends_with("30:i32\n6:i32\n"), "{shown}");
+
+    for (literal, reason) in [
+        ("{:x 1}", "missing field"),
+        ("{:z 1 :y 2}", "has no field"),
+        ("{:x 1 :x 2 :y 3}", "is given twice"),
+        ("{:x \"wrong\" :y 2}", "i32"),
+    ] {
+        scripts.refuses(&format!("{declarations}\n(def p:Point {literal})"), reason);
+    }
+}
+
+#[test]
+fn anonymous_struct_literals_infer_their_ordered_type() {
+    let scripts = Scripts::new();
+    assert_output(
+        scripts.aba(&[
+            "--eval",
+            "(var p {:x 1 :y \"east\"}) (set! p {:x 2 :y \"west\"}) \
+             (put! p :x 3) (get p :x) (get p :y)",
+        ]),
+        "p:{:x i32 :y str}\n3:i32\n\"west\":str\n",
+    );
+    scripts.refuses("(var p {:x 1 :y 2}) (set! p {:y 2 :x 1})", "expected");
+    scripts.refuses("(def p {:x 1 :x 2})", "is given twice");
+    assert_output(
+        scripts.aba(&["--eval", "(defmacro one [] `1) {:a-b (one) :a_b 2}"]),
+        "(defmacro one)\n{:a-b 1 :a_b 2}:{:a-b i32 :a_b i32}\n",
+    );
+}
+
+#[test]
+fn field_based_contracts_read_unrelated_structs_across_modules() {
+    let scripts = Scripts::new();
+    scripts.write(
+        "fields.aba",
+        "@public (contract x-of [(struct [x:i32])] i32)\n(def x-of (fn [p] (get p :x)))",
+    );
+    let declarations = "(import fields) (contract A (struct [x:i32]))\n\
+        (contract B (struct [label:str x:i32]))";
+    let source = format!(
+        "{declarations}\n(fields/x-of (A :x 1))\n\
+         (fields/x-of (B :label \"p\" :x 2)) (fields/x-of {{:x 3 :y 4}})"
+    );
+    let output = scripts.aba(&["--eval", &source]);
+    assert!(output.status.success(), "{output:?}");
+    assert!(
+        String::from_utf8_lossy(&output.stdout).ends_with("1:i32\n2:i32\n3:i32\n"),
+        "{output:?}"
+    );
+    scripts.refuses(
+        &format!("{declarations} (fields/x-of {{:y 3}})"),
+        "required field",
+    );
+    scripts.refuses(
+        &format!("{declarations} (fields/x-of {{:x true}})"),
+        "required field",
+    );
+    scripts.refuses(
+        "(contract x-of [(struct [x:i32])] i32) (def x-of (fn [p] (get p :y)))",
+        "has no field",
+    );
+}
+
+#[test]
+fn mutable_field_based_contracts_update_the_caller() {
+    let scripts = Scripts::new();
+    let function = "(contract move-x! [mut (struct [x:i32]) i32] nil)\n\
+        (def move-x! (fn [p dx] (put! p :x (+ (get p :x) dx))))";
+    let source = format!(
+        "{function}\n(contract Point (struct [y:i32 x:i32]))\n\
+         (var a:Point {{:x 1 :y 7}}) (var b {{:x 2 :label \"b\"}})\n\
+         (move-x! a 10) (move-x! b 20) (get a :x) (get b :x)"
+    );
+    let output = scripts.aba(&["--eval", &source]);
+    assert!(output.status.success(), "{output:?}");
+    assert!(String::from_utf8_lossy(&output.stdout).ends_with("11:i32\n22:i32\n"));
+    scripts.refuses(
+        &format!("{function} (def p {{:x 1}}) (move-x! p 3)"),
+        "cannot change",
+    );
+    scripts.refuses(
+        "(contract change [(struct [x:i32])] nil) (def change (fn [p] (put! p :x 3)))",
+        "cannot change",
+    );
+}
+
+#[test]
+fn dictionary_literals_infer_types_and_look_up_keys() {
+    let scripts = Scripts::new();
+    assert_output(
+        scripts.aba(&[
+            "--eval",
+            r#"(def d !{"one" 1 "two" 2}) (get d "two") (get d "missing")
+               (def empty:Dict<str i32> !{}) (get empty "missing")"#,
+        ]),
+        "d:Dict<str i32>\n(Some 2):Option<i32>\nNone:Option<i32>\nempty:Dict<str i32>\nNone:Option<i32>\n",
+    );
+    for (source, reason) in [
+        ("!{}", "type"),
+        ("!{1}", "key and value"),
+        ("!{\"a\" 1 \"b\" true}", "wrong type"),
+        ("!{1.5 1}", "Hash"),
+        ("!{\"a\" 1 \"a\" 2}", "duplicate dictionary key"),
+        ("!{[1 2] 1 [1 2] 2}", "duplicate dictionary key"),
+    ] {
+        scripts.refuses(source, reason);
+    }
+}
+
+#[test]
+fn dictionary_writes_and_removals_preserve_owned_values() {
+    let scripts = Scripts::new();
+    let source = r#"(var d !{"a" ![1]})
+       (put! d "a" ![2]) (put! d "b" ![3])
+       (get d "a") (remove! d "b") (get d "b") (remove! d "missing")
+       (match (remove! d "a")
+         (Some item) (do (var owned item) (push! owned 9) (len owned))
+         None 0)"#;
+    assert_output(
+        scripts.aba(&["--eval", source]),
+        "d:Dict<str Vector<i32>>\n(Some [2]):Option<Ref<Vector<i32>>>\n(Some [3]):Option<Vector<i32>>\nNone:Option<Ref<Vector<i32>>>\nNone:Option<Vector<i32>>\n2:usize\n",
+    );
+    scripts.refuses(r#"(def d !{"a" 1}) (put! d "a" 2)"#, "cannot change");
+    scripts.refuses(r#"(var d !{"a" 1}) (put! d "a" true)"#, "wrong type");
+}
+
+#[test]
+fn dictionary_iteration_preserves_insertion_order_and_lends_entries() {
+    let scripts = Scripts::new();
+    scripts.runs(
+        r#"@(extern "Rust" "rt" "rt::println")
+(contract println [str] nil)
+(var d !{"a" 1 "b" 2})
+(put! d "a" 10)
+(put! d "c" 3)
+(remove! d "b")
+(put! d "b" 20)
+(var it (iter d))
+(println (show (next! it)))
+(println (show (next! it)))
+(println (show (next! it)))
+(println (show (next! it)))
+(put! d "d" 4)"#,
+        "(Some (tuple \"a\" 10))\n(Some (tuple \"c\" 3))\n(Some (tuple \"b\" 20))\nNone\n",
+    );
+    for source in [
+        r#"(var d !{"a" ![1]}) (var it (iter d)) (put! d "a" ![2]) (next! it)"#,
+        r#"(var d !{"a" ![1]}) (def item (get d "a")) (remove! d "a") (show item)"#,
+        r#"(var d !{"a" ![1]}) (var it (iter d)) (def entry (next! it)) (put! d "a" ![2]) (show entry)"#,
+    ] {
+        scripts.refuses(source, "borrow");
+    }
+}
+
+#[test]
+fn dictionary_equality_compares_entries_independently_of_order() {
+    let scripts = Scripts::new();
+    assert_output(
+        scripts.aba(&[
+            "--eval",
+            r#"(== !{"a" 1 "b" 2} !{"b" 2 "a" 1})
+               (== !{"a" 1 "b" 2} !{"a" 1 "b" 3})
+               (== !{"a" 1} !{"b" 1}) (== !{"a" 1} !{"a" 1 "b" 2})"#,
+        ]),
+        "true:bool\nfalse:bool\nfalse:bool\nfalse:bool\n",
+    );
+    scripts.refuses(
+        "(contract Value (struct [x:i32])) (def d !{1 (Value :x 1)}) (== d d)",
+        "Equal",
+    );
+}
+
+#[test]
+fn dictionaries_support_variants_contextual_literals_and_module_values() {
+    let scripts = Scripts::new();
+    scripts.write(
+        "settings.aba",
+        r#"@public (contract defaults Dict<str i32>)
+(def defaults !{"retries" 3})"#,
+    );
+    scripts.runs(
+        r#"(import settings)
+@(extern "Rust" "rt" "rt::println")
+(contract println [str] nil)
+(contract Setting (variant (Count i32) (Text str)))
+(contract missing? [Dict<str Setting>] bool)
+(def missing? (fn [map] (match (get map "missing") (Some _) false None true)))
+(def values !{"retries" (Setting/Count 3) "theme" (Setting/Text "dark")})
+(match (get values "theme")
+  (Some setting) (match setting
+    (Setting/Count n) (println (show n))
+    (Setting/Text s) (println s))
+  None (println "missing"))
+(println (show (missing? !{})))
+(println (show (get settings/defaults "retries")))"#,
+        "dark\ntrue\n(Some 3)\n",
+    );
+    scripts.refuses(r#"(def d:Dict<f64 i32> !{})"#, "Hash");
+    scripts.refuses(r#"(def d !{"a" 1}) (get d false)"#, "wrong type");
+    assert_output(
+        scripts.aba(&[
+            "--eval",
+            r#"(def s "a") (var d:Dict<Ref<str> i32> !{s 1}) (get d s) (remove! d s)"#,
+        ]),
+        "s:str\nd:Dict<Ref<str> i32>\n(Some 1):Option<i32>\n(Some 1):Option<i32>\n",
+    );
+}
+
+#[test]
+fn dictionary_literals_report_duplicate_computed_keys_at_runtime() {
+    let scripts = Scripts::new();
+    let source = r#"(contract key [i32] i32)
+(def key (fn [n] (+ n 1)))
+!{(key 1) "first" 2 "second"}"#;
+    scripts.write("main.aba", source);
+    assert_output(scripts.aba(&["check", "main.aba"]), "");
+    let output = scripts.aba(&["main.aba"]);
+    let errors = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "{errors}");
+    assert!(errors.contains("duplicate dictionary key"), "{errors}");
+    assert!(errors.contains("main.aba:3"), "{errors}");
+}
+
+#[test]
+fn named_struct_literals_run_fields_in_written_order_and_keep_identity() {
+    let scripts = Scripts::new();
+    scripts.runs(
+        r#"@(extern "Rust" "rt" "rt::println")
+(contract println [str] nil)
+(contract Point (struct [x:i32 y:i32]))
+(def p:Point {:y (do (println "y") 2) :x (do (println "x") 1)})
+(println (show (get p :x)))"#,
+        "y\nx\n1\n",
+    );
+    let declarations = r#"(contract A (struct [x:i32])) (contract B (struct [x:i32]))
+(contract x-of [A] i32) (def x-of (fn [p] (get p :x)))"#;
+    scripts.refuses(
+        &format!("{declarations} (x-of (B :x 1))"),
+        "wrong argument type",
+    );
+    scripts.refuses(
+        &format!("{declarations} (def b {{:x 1}}) (x-of b)"),
+        "wrong argument type",
+    );
+}
+
+#[test]
+fn field_based_mutation_respects_live_borrows() {
+    let scripts = Scripts::new();
+    scripts.refuses(
+        r#"(contract change! [mut (struct [x:Vector<Vector<i32>>])] nil)
+(def change! (fn [p] (put! p :x ![![2]])))
+(var point {:x ![![1]]})
+(def item (at (get point :x) 0))
+(change! point)
+(show item)"#,
+        "borrow",
+    );
+    scripts.refuses(
+        "(contract change! [mut (struct [x:i32])] nil) (def change! (fn [p] (put! p :y 3)))",
+        "has no field",
+    );
+}

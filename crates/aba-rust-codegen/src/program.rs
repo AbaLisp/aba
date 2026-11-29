@@ -575,6 +575,13 @@ impl Program {
         text.push_str(ALLOWED);
         text.push_str(USES);
         text.push_str(&declarations::enum_text(&order()));
+        if !types.anonymous_structs().is_empty() {
+            text.push_str("mod __aba_anonymous { use super::*;\n");
+            for def in types.anonymous_structs() {
+                text.push_str(&declarations::struct_text(&emitter, def, &none));
+            }
+            text.push_str("}\n");
+        }
         let mut main_lines: Vec<String> = Vec::new();
         // Generic functions' bodies, checked apart from the program.
         let mut generics = String::new();
@@ -965,7 +972,7 @@ fn type_parameters(function: &FnNode, found: &mut Vec<std::rc::Rc<aba_core::type
             | Type::Items(item)
             | Type::Dread(item)
             | Type::Chan(item) => walk(item, found),
-            Type::Result(ok, err) => {
+            Type::Dict(ok, err) | Type::Result(ok, err) => {
                 walk(ok, found);
                 walk(err, found);
             }
