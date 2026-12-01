@@ -157,18 +157,18 @@ V1 targets host-native system scripts and safe Rust interop.
 Run Aba scripts, including any Rust
 dependencies they build, with the same trust you would give shell scripts.
 
-## Coming soon
+## Experimental concurrency
 
-Concurrency is planned beyond V1:
+The checkout includes these experimental concurrency features.
+Their syntax and behavior may change.
 
-- Language-level threads.
 - Cooperative tasks started with `weave`.
-- Typed channels for sending and receiving values, with `select` for waiting
-  on multiple channels.
+- Typed channels created with `chan`, with `select` for waiting on multiple
+  channels.
 - Dreads that can pause with `yield` and continue with `resume`.
 
-The checkout includes experimental versions of tasks, channels, `select`,
-and dreads. Their syntax and behavior may change as they are ported.
+Language-level threads are planned for after V1. V1 scripts can use
+concurrency through Rust interop.
 
 ## C imports
 

@@ -398,7 +398,7 @@ pub const BUILTINS: [(&str, &str); 37] = [
     (
         "dread",
         concat!(
-            "Experimental concurrency feature. See Coming soon in the README.\n",
+            "Experimental concurrency feature. See Experimental concurrency in the README.\n",
             "\n",
             "Wrap a function so it can pause part way, at a (yield), and carry\n",
             "on from there later. You run it a step at a time with (resume).\n",
@@ -417,7 +417,7 @@ pub const BUILTINS: [(&str, &str); 37] = [
     (
         "resume",
         concat!(
-            "Experimental concurrency feature. See Coming soon in the README.\n",
+            "Experimental concurrency feature. See Experimental concurrency in the README.\n",
             "\n",
             "Run a dread from where it last paused until the next (yield) or\n",
             "its end. It gives an Option (a value that may be missing): None\n",
@@ -436,7 +436,7 @@ pub const BUILTINS: [(&str, &str); 37] = [
     (
         "done?",
         concat!(
-            "Experimental concurrency feature. See Coming soon in the README.\n",
+            "Experimental concurrency feature. See Experimental concurrency in the README.\n",
             "\n",
             "Ask whether a dread has run to its end. It gives true once the\n",
             "dread has finished, and false before it starts or while it pauses.\n",
@@ -455,7 +455,7 @@ pub const BUILTINS: [(&str, &str); 37] = [
     (
         "weave",
         concat!(
-            "Experimental concurrency feature. See Coming soon in the README.\n",
+            "Experimental concurrency feature. See Experimental concurrency in the README.\n",
             "\n",
             "Start a function as an abaism: a small task that takes turns with\n",
             "the rest of the program and passes values to it over channels.\n",
@@ -475,7 +475,7 @@ pub const BUILTINS: [(&str, &str); 37] = [
     (
         "chan",
         concat!(
-            "Experimental concurrency feature. See Coming soon in the README.\n",
+            "Experimental concurrency feature. See Experimental concurrency in the README.\n",
             "\n",
             "Make a channel: a pipe that carries values of one type from one\n",
             "part of a program to another, often between abaisms (see weave).\n",
@@ -494,7 +494,7 @@ pub const BUILTINS: [(&str, &str); 37] = [
     (
         "send!",
         concat!(
-            "Experimental concurrency feature. See Coming soon in the README.\n",
+            "Experimental concurrency feature. See Experimental concurrency in the README.\n",
             "\n",
             "Put a value into a channel. If the channel is full, or has no room\n",
             "at all, send! waits until another abaism takes from it.\n",
@@ -513,7 +513,7 @@ pub const BUILTINS: [(&str, &str); 37] = [
     (
         "take!",
         concat!(
-            "Experimental concurrency feature. See Coming soon in the README.\n",
+            "Experimental concurrency feature. See Experimental concurrency in the README.\n",
             "\n",
             "Take the next value out of a channel. If it is empty, take! waits\n",
             "until another abaism sends one.\n",
@@ -586,7 +586,7 @@ pub const BUILTINS: [(&str, &str); 37] = [
     (
         "close!",
         concat!(
-            "Experimental concurrency feature. See Coming soon in the README.\n",
+            "Experimental concurrency feature. See Experimental concurrency in the README.\n",
             "\n",
             "Close a channel, to say no more values will come. Values already\n",
             "in it can still be taken.\n",
@@ -851,7 +851,7 @@ pub const FORMS: [(&str, &str); 25] = [
     (
         "yield",
         concat!(
-            "Experimental concurrency feature. See Coming soon in the README.\n",
+            "Experimental concurrency feature. See Experimental concurrency in the README.\n",
             "\n",
             "Pause the dread that is running this code. It waits there until\n",
             "the next (resume), then carries on; (yield) itself gives nil.\n",
@@ -870,7 +870,7 @@ pub const FORMS: [(&str, &str); 25] = [
     (
         "select",
         concat!(
-            "Experimental concurrency feature. See Coming soon in the README.\n",
+            "Experimental concurrency feature. See Experimental concurrency in the README.\n",
             "\n",
             "Wait on several channels and run the first case that is ready.\n",
             "Each case is a wait, then the value to give: [x (take! ch)] takes\n",
@@ -1562,7 +1562,7 @@ pub const TYPES: [(&str, &str); 30] = [
     (
         "Chan",
         concat!(
-            "Experimental concurrency feature. See Coming soon in the README.\n",
+            "Experimental concurrency feature. See Experimental concurrency in the README.\n",
             "\n",
             "Carries values of one type between abaisms: tasks started with\n",
             "weave, which take turns. send! puts a value in; take! takes one out.\n",
@@ -1582,7 +1582,7 @@ pub const TYPES: [(&str, &str); 30] = [
     (
         "Dread",
         concat!(
-            "Experimental concurrency feature. See Coming soon in the README.\n",
+            "Experimental concurrency feature. See Experimental concurrency in the README.\n",
             "\n",
             "A function that can pause and later carry on where it left off.\n",
             "(dread f) wraps a fn that takes nothing; (yield) inside it pauses.\n",
