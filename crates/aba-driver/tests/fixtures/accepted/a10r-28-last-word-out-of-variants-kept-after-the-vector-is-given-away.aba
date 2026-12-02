@@ -15,14 +15,14 @@
 
 (contract Tok<^a> (variant (Word Ref<^a str>) (Num i64) End) "A token.")
 (contract eat<^a> [own Vector<Tok<^a>>] nil "Takes them.")
-(defn eat [v] nil)
+(def eat (fn [v] nil))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a "a")
   (def toks ![(Tok/Word a) (Tok/Num 4) Tok/End])
   (var last:Option<Ref<str>> None)
   (each [t toks]
     (match t (Tok/Word w) (set! last (Some w)) (Tok/Num n) nil Tok/End nil))
   (eat toks)
-  (println (show last)))
+  (println (show last))))
 (main)

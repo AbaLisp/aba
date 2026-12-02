@@ -2,8 +2,8 @@
 # Rust refuses the same: `v.push(..)` inside `for x in v.iter_mut()`.
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v [[1] [2]])
   (each [x (iter! v)] (push! v [3]) (push! x 1))
-  (println (show v)))
+  (println (show v))))
 (main)

@@ -4,12 +4,12 @@
 (contract Op (alias (fn [] i64)) "A fn.")
 (contract Task (struct [name:str run:Op]) "A task.")
 (contract stash! [mut Vector<Task> own (fn [] i64)] nil "Keeps it in a task.")
-(defn stash! [v f] (push! v (Task :name "t" :run f)))
+(def stash! (fn [v f] (push! v (Task :name "t" :run f))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var keep:Vector<Task> [])
   (var v [1 2 3])
   (stash! keep (fn [] (len v)))
   (push! v 4)
-  (match (get keep 0) (Some t) (println (show ((get t :run)))) None nil))
+  (match (get keep 0) (Some t) (println (show ((get t :run)))) None nil)))
 (main)

@@ -17,12 +17,12 @@
 (contract main [] nil "Runs.")
 (contract Go (alias (fn [] nil)) "A fn to weave.")
 (contract start-opt [own Option<Go>] nil "Weaves it.")
-(defn start-opt [o] (match o (Some g) (weave g) None nil) nil)
+(def start-opt (fn [o] (match o (Some g) (weave g) None nil) nil))
 (contract launch [own (fn [] nil)] nil "Launches.")
-(defn launch [f] (start-opt (Some f)))
-(defn main []
+(def launch (fn [f] (start-opt (Some f))))
+(def main (fn []
   (var v [1 2 3])
   (launch (fn [] (println (show (len v))) nil))
   (push! v 4)
-  (println "end"))
+  (println "end")))
 (main)

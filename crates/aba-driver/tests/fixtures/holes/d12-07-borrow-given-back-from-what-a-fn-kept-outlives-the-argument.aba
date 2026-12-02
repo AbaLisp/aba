@@ -2,13 +2,13 @@
 # Rust refuses the same: `a` does not live long enough.
 
 (contract feed [own (fn mut [Ref<str>] i64) Ref<str>] i64 "Calls f with s.")
-(defn feed [f s] (var g f) (g s))
+(def feed (fn [f s] (var g f) (g s)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def keep "k")
   (var words:Vector<Ref<str>> [])
   (var next! (fn own [s:Ref<str>] (push! words s) (pop! words)))
   (var got:Option<Ref<str>> (Some keep))
   (do (def a "a") (set! got (next! a)) (println a))
-  (println (show got)))
+  (println (show got))))
 (main)

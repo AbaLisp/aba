@@ -17,16 +17,16 @@ fn c_consumer_reads_drops_and_checks_exported_text() {
 (contract Text (struct [case:i32 default:i32 float:i32]))
 @(export [c])
 (contract echo-tag [own Text] Text)
-(defn echo-tag [text] text)
+(def echo-tag (fn [text] text))
 @(export [c])
 (contract decorate [str] Result<String str>)
-(defn decorate [text]
+(def decorate (fn [text]
   (if (== text "panic") (panic "text fixture panic")
   (if (== text "reject") (Err "text fixture error")
     (do
       (var output (own-text text))
       (append! output "!")
-      (Ok output)))))
+      (Ok output))))))
 "#,
     )
     .unwrap();
@@ -119,10 +119,10 @@ fn owned_text_helper_collisions_are_reported_at_the_export_contract() {
 (use aba/utf8)
 @(export [c])
 (contract text_drop [i32] i32)
-(defn text_drop [value] value)
+(def text_drop (fn [value] value))
 @(export [c])
 (contract text_view [str] String)
-(defn text_view [value] (own-text value))
+(def text_view (fn [value] (own-text value)))
 "#,
     )
     .unwrap();
@@ -157,13 +157,13 @@ fn a_rejected_export_does_not_reserve_its_c_symbol_or_record_name() {
 @(extern "C") (contract Point_X (struct [y:i32]))
 @(export [c])
 (contract same-name [Point-X] Array<i32 2>)
-(defn same-name [point] [1 2])
+(def same-name (fn [point] [1 2]))
 @(export [c])
 (contract same_name [] i32)
-(defn same_name [] 42)
+(def same_name (fn [] 42))
 @(export [c])
 (contract valid [Point_X] i32)
-(defn valid [point] (get point :y))
+(def valid (fn [point] (get point :y)))
 "#,
     )
     .unwrap();

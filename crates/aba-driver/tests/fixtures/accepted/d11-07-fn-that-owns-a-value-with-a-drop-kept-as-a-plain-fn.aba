@@ -3,18 +3,18 @@
 # `main` ends. Prints 1, then drop n.
 
 (contract Noisy (struct [name:str]) "Says when it is dropped.")
-(impl Drop Noisy (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(impl Drop Noisy (def drop! (fn [n] (print "drop ") (println (get n :name)) nil)))
 (contract eat [own Noisy] nil "Takes a Noisy.")
-(defn eat [n] nil)
+(def eat (fn [n] nil))
 (contract Len (alias (fn own [] usize)) "A fn that owns what is dropped with it.")
 (contract Plain (alias (fn [] usize)) "A fn that owns nothing to drop.")
 (contract run [own (fn own [] usize)] usize "Calls a fn it took, and drops it.")
-(defn run [f] (f))
+(def run (fn [f] (f)))
 (contract call [own (fn [] usize)] usize "Calls a fn that owns nothing to drop.")
-(defn call [f] (f))
+(def call (fn [f] (f)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def n (Noisy :name "n"))
   (def f:Plain (fn own [] (len (get n :name))))
-  (println (show (f))))
+  (println (show (f)))))
 (main)

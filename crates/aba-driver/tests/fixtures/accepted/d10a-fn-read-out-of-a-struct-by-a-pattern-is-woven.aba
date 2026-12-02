@@ -4,8 +4,8 @@
 (contract Go (alias (fn [] nil)) "A fn to weave.")
 (contract Job (struct [name:str go:Go]) "A job.")
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def j (Job :name "a" :go (fn [] (println "woven") nil)))
   (match j (Job :go g) (weave g))
-  (println "end"))
+  (println "end")))
 (main)

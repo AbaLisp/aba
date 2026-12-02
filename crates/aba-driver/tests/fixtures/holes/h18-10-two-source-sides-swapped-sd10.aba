@@ -2,5 +2,5 @@
 (contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
 (contract Three<^a ^b> (struct [p:Pairing<^a ^b> n:i64]) "Holds a Pairing.")
 (contract f<^a ^b> [own Vector<Pairing<^a ^b>> ^a str ^b str] Vector<Pairing<^a ^b>> "Pushes a swapped one.")
-(defn f [ps a b] (var v ps) (push! v (Pairing :left b :right a)) v)
+(def f (fn [ps a b] (var v ps) (push! v (Pairing :left b :right a)) v))
 (println "ran")

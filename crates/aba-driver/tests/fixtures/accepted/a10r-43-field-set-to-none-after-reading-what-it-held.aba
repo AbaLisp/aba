@@ -19,17 +19,17 @@
 
 (contract Slot (struct [item:Option<String> uses:i64]) "A slot.")
 (contract touch! [mut Slot] nil "Uses it.")
-(defn touch! [s]
+(def touch! (fn [s]
   (match (get s :item)
     (Some t) (do (push! t "!") (when (> (len t) 2) (put! s :item None)))
-    None (put! s :uses (+ (get s :uses) 1))))
+    None (put! s :uses (+ (get s :uses) 1)))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var s (Slot :item (Some (own-text "a")) :uses 0))
   (touch! s)
   (touch! s)
   (touch! s)
   (print (show (get s :item)))
   (print " ")
-  (println (show (get s :uses))))
+  (println (show (get s :uses)))))
 (main)

@@ -8,20 +8,20 @@ use aba_driver::session::Outcome;
 use crate::support::{failure, run};
 
 const FIRST: &str = r#"(contract first<T> [Vector<T>] Option<Ref<T>> "The first item.")
-(defn first [v] (get v 0))"#;
+(def first (fn [v] (get v 0)))"#;
 const INDEX_OF: &str = r#"(contract index-of<T:Equal> [Vector<T> T] Option<usize> "Where an item is.")
-(defn index-of [items x]
+(def index-of (fn [items x]
   (for [i 0 (len items)]
     (match (get items i)
       (Some item) (when (== item x) (return (Some i)))
       None nil))
-  None)"#;
+  None))"#;
 const POINT: &str = r#"(contract Point (struct [x:f64 y:f64]) "A point.")"#;
 const STACK: &str = r#"(contract Stack<T> (struct [items:Vector<T>]) "A stack.")
 (contract top<T> [Stack<T>] Option<Ref<T>> "The last item.")
-(defn top [s]
+(def top (fn [s]
   (def n (len (get s :items)))
-  (if (== n 0) None (get (get s :items) (- n 1))))"#;
+  (if (== n 0) None (get (get s :items) (- n 1)))))"#;
 const TREE: &str = r#"(contract Tree<T> (variant (Leaf T) Empty) "A value or nothing.")"#;
 
 fn last(source: &str) -> String {
@@ -70,7 +70,7 @@ fn a_generic_call_works_out_its_types_from_its_arguments() {
         (
             with(&[
                 r#"(contract empty<T> [] Vector<T> "Nothing yet.")"#,
-                "(defn empty [] [])",
+                "(def empty (fn [] []))",
                 "(def v:Vector<i64> (empty))",
                 "(len v)",
             ]),
@@ -82,9 +82,9 @@ fn a_generic_call_works_out_its_types_from_its_arguments() {
 #[test]
 fn generic_functions_call_themselves_and_each_other() {
     let count = r#"(contract count<T> [Vector<T> usize] i64 "Items from i on.")
-(defn count [v i] (if (>= i (len v)) 0 (+ 1 (count v (+ i 1)))))"#;
+(def count (fn [v i] (if (>= i (len v)) 0 (+ 1 (count v (+ i 1))))))"#;
     let both = r#"(contract both<T> [Vector<T>] Vector<Option<Ref<T>>> "First, twice.")
-(defn both [v] [(first v) (first v)])"#;
+(def both (fn [v] [(first v) (first v)]))"#;
     assert_values(&[
         (with(&[count, "(count [1 2 3] 0)"]), "3:i64"),
         (
@@ -97,12 +97,12 @@ fn generic_functions_call_themselves_and_each_other() {
 #[test]
 fn bounds_say_what_a_body_may_do_and_what_a_call_must_give() {
     let describe = r#"(contract describe<T:Show> [T] str "Its text.")
-(defn describe [x] (show x))"#;
-    let show = r#"(impl Show Point (defn show [p] "a point"))"#;
+(def describe (fn [x] (show x)))"#;
+    let show = r#"(impl Show Point (def show (fn [p] "a point")))"#;
     let twice_copy = r#"(contract twice<T:Copy> [T] Vector<T> "Two of it.")
-(defn twice [x] [x x])"#;
+(def twice (fn [x] [x x]))"#;
     let say = r#"(contract say<T:Show> [T] nil "Print it.")
-(defn say [x] (println (show x)))"#;
+(def say (fn [x] (println (show x))))"#;
     assert_values(&[
         (
             with(&[POINT, show, describe, "(describe (Point :x 1.0 :y 2.0))"]),
@@ -122,13 +122,13 @@ fn bounds_say_what_a_body_may_do_and_what_a_call_must_give() {
         ),
         (
             r#"(contract same?<T> [T T] bool "Equal?")
-(defn same? [a b] (== a b))"#
+(def same? (fn [a b] (== a b)))"#
                 .to_string(),
             Code::MissingTrait,
         ),
         (
             r#"(contract twice<T> [T] Vector<T> "Two of it.")
-(defn twice [x] [x x])"#
+(def twice (fn [x] [x x]))"#
                 .to_string(),
             Code::UseAfterMove,
         ),
@@ -136,7 +136,7 @@ fn bounds_say_what_a_body_may_do_and_what_a_call_must_give() {
         (
             with(&[
                 describe,
-                "(contract one [] i64 \"One.\")\n(defn one [] 1)\n(describe one)",
+                "(contract one [] i64 \"One.\")\n(def one (fn [] 1))\n(describe one)",
             ]),
             Code::MissingTrait,
         ),
@@ -199,9 +199,9 @@ fn generic_structs_and_variants_are_made_for_their_types() {
 #[test]
 fn a_function_that_doubles_its_types_each_call_is_stopped() {
     let source = r#"(contract grow<T> [own T i64] i64 "Calls itself with a doubled type.")
-(defn grow [x n]
+(def grow (fn [x n]
   (def r:Result<T T> (Ok x))
-  (if (== n 0) 0 (grow r (- n 1))))
+  (if (== n 0) 0 (grow r (- n 1)))))
 (grow 1 3)"#;
     let failed = failure(source);
     assert_eq!(failed.kind, Kind::Error(Code::BadForm), "{failed:?}");

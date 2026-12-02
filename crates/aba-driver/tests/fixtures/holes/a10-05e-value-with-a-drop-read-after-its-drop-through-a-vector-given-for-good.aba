@@ -20,10 +20,10 @@
 
 (contract main [] nil "Runs.")
 (contract Noisy (struct [name:str]) "Says when it is dropped.")
-(impl Drop Noisy (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(impl Drop Noisy (def drop! (fn [n] (print "drop ") (println (get n :name)) nil)))
 (contract fill<^a> [own Vector<Ref<mut Vector<Ref<^a Noisy>>>> Ref<^a Noisy>] nil "Pushes s to each.")
-(defn fill [kept s] (var all kept) (each! [o all] (push! o s)))
-(defn main []
+(def fill (fn [kept s] (var all kept) (each! [o all] (push! o s))))
+(def main (fn []
   (var outs:Vector<Vector<Ref<Noisy>>> [[]])
   (do
     (def t (Noisy :name "inner"))
@@ -31,5 +31,5 @@
     (each! [o outs] (push! kept o))
     (fill kept t))
   (println "inner is gone")
-  (each [o outs] (each [n o] (println (get n :name)))))
+  (each [o outs] (each [n o] (println (get n :name))))))
 (main)

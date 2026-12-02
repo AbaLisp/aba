@@ -434,7 +434,7 @@ mod rt {
         stop(
             "this name has no value here",
             "",
-            "give it one with defn or def before it is used",
+            "give it one with def before it is used",
         )
     }
 

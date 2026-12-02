@@ -12,14 +12,14 @@
 #   }
 
 (contract first [Vector<str>] Ref<str> "Item 0, lent.")
-(defn first [v] (get v 0))
+(def first (fn [v] (get v 0)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v !["a" "b"])
   (match (get v 0) (Some x) (push! v (clone x)) None nil)
   (def x (first v))
   (put! v 1 (clone x))
   (def y (first v))
   (set! v ![(clone y)])
-  (println (show v)))
+  (println (show v))))
 (main)

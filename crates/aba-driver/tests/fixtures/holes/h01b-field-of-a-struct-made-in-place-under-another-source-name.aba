@@ -6,13 +6,13 @@
 #   // error: lifetime may not live long enough
 (contract Tok<^s> (struct [text:Ref<^s Vector<i64>>]) "One borrow.")
 (contract pick<^a ^b> [Ref<^a Vector<i64>> Ref<^b Vector<i64>>] Ref<^a Vector<i64>> "Says x, gives y.")
-(defn pick [x y] (get (Tok :text y) :text))
+(def pick (fn [x y] (get (Tok :text y) :text)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var a [1])
   (var b [2])
   (def l:Ref<Vector<i64>> (pick a b))
   (push! b 3)
   (println (show l))
-  (println (show b)))
+  (println (show b))))
 (main)

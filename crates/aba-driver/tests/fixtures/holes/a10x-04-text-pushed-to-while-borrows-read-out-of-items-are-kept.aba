@@ -3,18 +3,18 @@
 
 (contract Span<^a> (struct [text:Ref<^a str> own:str at:i64]) "A span.")
 (contract eat<^a> [own Vector<Span<^a>>] nil "Takes them.")
-(defn eat [v] nil)
+(def eat (fn [v] nil))
 (contract text-of<^a> [Span<^a>] Ref<^a str> "Its text.")
-(defn text-of [s] (get s :text))
+(def text-of (fn [s] (get s :text)))
 (contract own-of [Span] Ref<str> "Its own text.")
-(defn own-of [s] (get s :own))
+(def own-of (fn [s] (get s :own)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var a "a")
   (def spans [(Span :text a :own "o" :at 0)])
   (var ws:Vector<Ref<str>> [])
   (each [s spans] (push! ws (get s :text)))
   (eat spans)
   (push! a "!")
-  (println (show ws)))
+  (println (show ws))))
 (main)

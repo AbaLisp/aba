@@ -16,14 +16,14 @@ fn last(source: &str) -> String {
 #[test]
 fn a_fn_captures_the_names_around_it() {
     let adder = r#"(contract adder [i64] (fn [i64] i64) "Adds n.")
-(defn adder [n] (fn [x:i64] (+ x n)))"#;
+(def adder (fn [n] (fn [x:i64] (+ x n))))"#;
     let apply = r#"(contract apply [(fn [i64] i64) i64] i64 "f of x.")
-(defn apply [f x] (f x))"#;
+(def apply (fn [f x] (f x)))"#;
     let map = r#"(contract map<T U> [Vector<T> (fn [T] U)] Vector<U> "Each item changed.")
-(defn map [items f]
+(def map (fn [items f]
   (var out:Vector<U> [])
   (each [x items] (push! out (f x)))
-  out)"#;
+  out))"#;
     let cases = [
         (format!("{adder}\n((adder 2) 3)"), "5:i64"),
         (
@@ -90,13 +90,13 @@ fn a_fn_gives_back_a_number_it_changes() {
     // the name stands for the number around the fn, as the `n` of Rust's
     // `|| { n += 1; n }` does
     let result = run(r#"(contract f [] nil "Counts with a fn.")
-(defn f []
+(def f (fn []
   (var n 0)
   (def count (fn [] (set! n (+ n 1)) n))
   (println (show (count)))
   (println (show (count)))
   (def twice (* (count) 2))
-  (println (show [twice n])))
+  (println (show [twice n]))))
 (f)"#);
     assert_eq!(result.outcome, Outcome::Ran, "{}", result.text);
     assert_eq!(
@@ -110,7 +110,7 @@ fn a_fn_gives_back_a_number_it_changes() {
 
 const COUNTER: &str = r#"(contract Counter (alias (fn mut [] i64)) "A fn that counts.")
 (contract make-counter [] Counter "A counter that owns its count.")
-(defn make-counter [] (var n 0) (fn own [] (set! n (+ n 1)) n))
+(def make-counter (fn [] (var n 0) (fn own [] (set! n (+ n 1)) n)))
 (contract f [] nil "Runs.")
 "#;
 
@@ -128,10 +128,10 @@ fn a_fn_made_with_own_keeps_what_it_changes_between_calls() {
 (contract Point (struct [x:i64 y:i64]) "A point.")
 (contract Holder (struct [count:Counter label:str]) "Holds a counter.")
 (contract twice! [mut Counter] i64 "Calls it two times.")
-(defn twice! [c] (c) (c))
+(def twice! (fn [c] (c) (c)))
 (contract thrice [own Counter] i64 "Takes it, and calls it three times.")
-(defn thrice [c] (c) (c) (c))
-(defn f []
+(def thrice (fn [c] (c) (c) (c)))
+(def f (fn []
   (var c (make-counter))
   (var d (make-counter))
   (println (show [(c) (c) (d) (c)]))
@@ -156,7 +156,7 @@ fn a_fn_made_with_own_keeps_what_it_changes_between_calls() {
   (println (show (count)))
   (var late 0)
   (def job (dread (fn own [] (set! late (+ late 1)) (yield) (set! late (+ late 10)) late)))
-  (println (show [(resume job) (resume job)])))
+  (println (show [(resume job) (resume job)]))))
 (f)"#
     ));
     assert_eq!(
@@ -181,63 +181,63 @@ fn a_fn_that_owns_what_it_changes_has_one_holder_that_may_change() {
     let cases = [
         // called through a name made with def
         (
-            "(defn f [] (def c (make-counter)) (c) nil)",
+            "(def f (fn [] (def c (make-counter)) (c) nil))",
             Code::MutArgumentNotVar,
         ),
         // or a parameter only lent to read
         (
-            "(contract peek [Counter] i64 \"Calls it.\")\n(defn peek [c] (c))",
+            "(contract peek [Counter] i64 \"Calls it.\")\n(def peek (fn [c] (c)))",
             Code::MutArgumentNotVar,
         ),
         // or a field of a struct made with def
         (
-            "(contract Holder (struct [count:Counter]) \"H.\")\n(defn f [] (def h (Holder :count (make-counter))) ((get h :count)) nil)",
+            "(contract Holder (struct [count:Counter]) \"H.\")\n(def f (fn [] (def h (Holder :count (make-counter))) ((get h :count)) nil))",
             Code::MutArgumentNotVar,
         ),
         // given where a fn that changes nothing of its own is asked for
         (
-            "(contract Plain (alias (fn [] i64)) \"P.\")\n(defn f [] (var n 0) (def c:Plain (fn own [] (set! n (+ n 1)) n)) nil)",
+            "(contract Plain (alias (fn [] i64)) \"P.\")\n(def f (fn [] (var n 0) (def c:Plain (fn own [] (set! n (+ n 1)) n)) nil))",
             Code::TypeMismatch,
         ),
         // given to another name, it is gone
         (
-            "(defn f [] (var c (make-counter)) (var d c) (d) (c) nil)",
+            "(def f (fn [] (var c (make-counter)) (var d c) (d) (c) nil))",
             Code::UseAfterMove,
         ),
         // so is one a dread took
         (
-            "(defn f [] (var c (make-counter)) (def job (dread c)) (c) nil)",
+            "(def f (fn [] (var c (make-counter)) (def job (dread c)) (c) nil))",
             Code::UseAfterMove,
         ),
         // and it is not copied
         (
-            "(defn f [] (var c (make-counter)) (var d (clone c)) (d) nil)",
+            "(def f (fn [] (var c (make-counter)) (var d (clone c)) (d) nil))",
             Code::UseAfterMove,
         ),
         // a name it took is gone from around it
         (
-            "(defn f [] (var seen:Vector<i64> []) (var add (fn own [x:i64] (push! seen x) (len seen))) (add 1) (len seen) nil)",
+            "(def f (fn [] (var seen:Vector<i64> []) (var add (fn own [x:i64] (push! seen x) (len seen))) (add 1) (len seen) nil))",
             Code::UseAfterMove,
         ),
         // a def cannot be taken to change
         (
-            "(defn f [] (def n 0) (var c (fn own [] (set! n (+ n 1)) n)) (c) nil)",
+            "(def f (fn [] (def n 0) (var c (fn own [] (set! n (+ n 1)) n)) (c) nil))",
             Code::SetNotVar,
         ),
         // what it owns stays in it: it is not given away
         (
-            "(defn f [] (var seen:Vector<i64> []) (var take (fn own [] (push! seen 1) seen)) nil)",
+            "(def f (fn [] (var seen:Vector<i64> []) (var take (fn own [] (push! seen 1) seen)) nil))",
             Code::UseAfterMove,
         ),
         // nor is a borrow of it given back
         (
-            "(contract Lends (alias (fn mut [] Ref<Vector<i64>>)) \"L.\")\n(defn f [] (var seen:Vector<i64> []) (var lend:Lends (fn own [] (push! seen 1) seen)) nil)",
+            "(contract Lends (alias (fn mut [] Ref<Vector<i64>>)) \"L.\")\n(def f (fn [] (var seen:Vector<i64> []) (var lend:Lends (fn own [] (push! seen 1) seen)) nil))",
             Code::BorrowConflict,
         ),
         // what it changes keeps no borrow of what it owns, as Rust
         // refuses `move || { refs.push(&a); refs.len() }`
         (
-            "(defn f [] (def a \"a\") (var refs:Vector<Ref<str>> []) (var keep (fn own [] (push! refs a) (len refs))) nil)",
+            "(def f (fn [] (def a \"a\") (var refs:Vector<Ref<str>> []) (var keep (fn own [] (push! refs a) (len refs))) nil))",
             Code::BadBorrow,
         ),
     ];
@@ -261,11 +261,11 @@ fn a_fn_that_owns_what_it_changes_is_not_called_with_its_holder() {
             r#"(contract W (struct [f:Hook n:i64]) "Holds a fn that takes its holder.")
 (contract Hook (alias (fn mut [{mode}W] i64)) "Takes the holder.")
 (contract f [] nil "Calls the fn with what holds it.")
-(defn f []
+(def f (fn []
   (var total 0)
   (var w (W :f (fn own [me] (set! total (+ total 1)) total) :n 0))
   ((get w :f) w)
-  nil)
+  nil))
 (f)"#
         );
         assert_eq!(
@@ -283,18 +283,18 @@ fn a_fn_with_no_contract_may_return_early() {
     // returns, as Rust works out a closure's
     let printed = lines(
         r#"(contract f [] nil "Runs.")
-(defn f []
+(def f (fn []
   (def limit 3)
   (def over (fn [x:i64] (when (> x 100) (return false)) (> x limit)))
   (def find (fn [v:Vector<i64>] (each [x v] (when (> x limit) (return (Some x)))) None))
   (println (show [(over 5) (over 500)]))
-  (println (show (find [1 9 3]))))
+  (println (show (find [1 9 3])))))
 (f)"#,
     );
     assert_eq!(printed, ["[true false]", "(Some 9)"]);
     // what it returns early is of that type too
     let source = r#"(contract f [] nil "Runs.")
-(defn f [] (def over (fn [x:i64] (when (> x 100) (return "big")) (> x 3))) nil)"#;
+(def f (fn [] (def over (fn [x:i64] (when (> x 100) (return "big")) (> x 3))) nil))"#;
     assert_eq!(failure(source).kind, Kind::Error(Code::TypeMismatch));
 }
 
@@ -303,18 +303,18 @@ fn a_fn_with_no_contract_may_return_early() {
 #[test]
 fn a_fn_made_with_once_gives_away_what_it_captured_and_runs_once() {
     const SETUP: &str = r#"(contract Noisy (struct [name:str]) "Says when it is dropped.")
-(impl Drop Noisy (defn drop! [n] (println (get n :name)) nil))
+(impl Drop Noisy (def drop! (fn [n] (println (get n :name)) nil)))
 (contract eat [own Noisy] nil "Takes it; it drops here.")
-(defn eat [n] nil)
+(def eat (fn [n] nil))
 (contract run-once [(fn once [] nil)] nil "Calls f, once.")
-(defn run-once [f] (f))"#;
+(def run-once (fn [f] (f)))"#;
     let result = crate::support::run(&format!(
         r#"{SETUP}
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def n (Noisy :name "eaten"))
   (run-once (fn once [] (eat n)))
-  (println "after"))
+  (println "after")))
 (main)"#
     ));
     assert_eq!(
@@ -325,7 +325,7 @@ fn a_fn_made_with_once_gives_away_what_it_captured_and_runs_once() {
     );
     // called a second time, it has been given away
     let twice = format!(
-        "{SETUP}\n(contract twice [(fn once [] nil)] nil \"Calls f twice.\")\n(defn twice [f] (f) (f))"
+        "{SETUP}\n(contract twice [(fn once [] nil)] nil \"Calls f twice.\")\n(def twice (fn [f] (f) (f)))"
     );
     assert_eq!(
         crate::support::borrow_class(failure(&twice).kind),
@@ -333,7 +333,7 @@ fn a_fn_made_with_once_gives_away_what_it_captured_and_runs_once() {
     );
     // a plain fn cannot give away what it captured
     let plain = format!(
-        "{SETUP}\n(contract f [] nil \"F.\")\n(defn f [] (def n (Noisy :name \"n\")) (def g (fn [] (eat n))) (g) (g) nil)"
+        "{SETUP}\n(contract f [] nil \"F.\")\n(def f (fn [] (def n (Noisy :name \"n\")) (def g (fn [] (eat n))) (g) (g) nil))"
     );
     assert!(matches!(failure(&plain).kind, Kind::Error(_)));
 }

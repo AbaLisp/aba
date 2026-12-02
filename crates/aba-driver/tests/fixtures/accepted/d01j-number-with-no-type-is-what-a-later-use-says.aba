@@ -12,13 +12,13 @@
 #   }
 
 (contract count [Vector<u64>] usize "How many.")
-(defn count [v] (len v))
+(def count (fn [v] (len v)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var sizes ![])
   (push! sizes 1)
   (println (show (count sizes)))
   (var plain ![])
   (push! plain 1)
-  (println (show plain)))
+  (println (show plain))))
 (main)

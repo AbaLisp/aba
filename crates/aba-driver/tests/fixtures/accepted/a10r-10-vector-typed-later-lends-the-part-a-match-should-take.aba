@@ -12,12 +12,12 @@
 #   }
 
 (contract names [own Option<str> own Option<str>] Vector<str> "What they hold.")
-(defn names [o p]
+(def names (fn [o p]
   (var out ![])
   (match o (Some x) (push! out x) None nil)
   (match p (Some y) (push! out y) None nil)
-  out)
+  out))
 (contract main [] nil "Runs.")
-(defn main []
-  (println (show (names (Some "a") None))))
+(def main (fn []
+  (println (show (names (Some "a") None)))))
 (main)

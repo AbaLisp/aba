@@ -13,11 +13,11 @@
 #   }
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v ![5 2 4 1])
   (def n (len v))
   (for [i 0 n]
     (for [j 0 (- (- n 1) i)]
       (when (> (get v j) (get v (+ j 1))) (swap! v j (+ j 1)))))
-  (println (show v)))
+  (println (show v))))
 (main)

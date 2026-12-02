@@ -3,17 +3,17 @@
 
 (contract P (struct [a:Vector<i64> b:Vector<i64>]) "Two vectors.")
 (contract eat [own P] nil "Takes it.")
-(defn eat [p] nil)
+(def eat (fn [p] nil))
 (contract size [P] usize "Its size.")
-(defn size [p] (len (get p :a)))
+(def size (fn [p] (len (get p :a))))
 (contract apart! [mut P] nil "Pushes to a through a fn, and to b here.")
-(defn apart! [p] (def f (fn [] (push! (get p :a) 1) nil)) (push! (get p :b) 2) (f))
+(def apart! (fn [p] (def f (fn [] (push! (get p :a) 1) nil)) (push! (get p :b) 2) (f)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var p (P :a [1] :b []))
   (def f (fn [] (push! (get p :a) 1) nil))
   (def r:Ref<mut P> p)
   (push! (get r :b) 1)
   (f)
-  (println (show (get p :b))))
+  (println (show (get p :b)))))
 (main)

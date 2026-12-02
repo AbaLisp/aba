@@ -18,14 +18,14 @@
 
 (contract State (variant Idle (Run i64) Done) "A state.")
 (contract step! [mut State] nil "One step.")
-(defn step! [s]
+(def step! (fn [s]
   (match s
     State/Idle (set! s (State/Run 1))
     (State/Run n) (if (> n 2) (set! s State/Done) (set! n (+ n 1)))
-    State/Done nil))
+    State/Done nil)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var s State/Idle)
   (for [i 0 5] (step! s))
-  (println (match s State/Idle "idle" (State/Run n) "run" State/Done "done")))
+  (println (match s State/Idle "idle" (State/Run n) "run" State/Done "done"))))
 (main)

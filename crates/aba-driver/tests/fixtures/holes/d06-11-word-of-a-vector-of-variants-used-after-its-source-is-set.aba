@@ -3,11 +3,11 @@
 
 (contract Tok<^s> (variant (Word Ref<^s str>) End) "A token.")
 (contract first<^s> [Vector<Tok<^s>>] Ref<^s str> "The first word.")
-(defn first [ts] (match (get ts 0) (Some t) (match t (Tok/Word w) w Tok/End (panic "e")) None (panic "n")))
+(def first (fn [ts] (match (get ts 0) (Some t) (match t (Tok/Word w) w Tok/End (panic "e")) None (panic "n"))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var s "abc")
   (def w (first [(Tok/Word s)]))
   (set! s "zzz")
-  (println w))
+  (println w)))
 (main)

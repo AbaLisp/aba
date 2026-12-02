@@ -16,15 +16,15 @@
 #   }
 
 (contract fib! [usize mut Vector<i64>] i64 "Fib with a memo.")
-(defn fib! [n memo]
+(def fib! (fn [n memo]
   (while (<= (len memo) n)
     (def k (len memo))
     (def x:i64 (if (< k 2) (unwrap (i64 k)) (+ (get memo (- k 1)) (get memo (- k 2)))))
     (push! memo x))
-  (get memo n))
+  (get memo n)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var memo ![])
   (println (show (fib! 10 memo)))
-  (println (show (len memo))))
+  (println (show (len memo)))))
 (main)

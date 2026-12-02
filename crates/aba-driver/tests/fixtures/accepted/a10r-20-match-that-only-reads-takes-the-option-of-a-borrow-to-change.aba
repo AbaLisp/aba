@@ -15,7 +15,7 @@
 #   }
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var a:i64 5)
   (var best:Option<Ref<mut i64>> (Some a))
   (var n:i64 0)
@@ -24,5 +24,5 @@
     (when big (set! n (+ n 1)))
     (set! n (+ n 1)))
   (match best (Some b) (set! b n) None nil)
-  (println (show a)))
+  (println (show a))))
 (main)

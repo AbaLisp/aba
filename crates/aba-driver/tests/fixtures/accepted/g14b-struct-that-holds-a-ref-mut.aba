@@ -15,13 +15,13 @@
 
 (contract Writer<^a> (struct [out:Ref<^a mut Vector<str>> indent:i64]) "Writes lines into a vector it was lent.")
 (contract line! [mut Writer str] nil "Adds a line.")
-(defn line! [w text] (push! (get w :out) (clone text)))
+(def line! (fn [w text] (push! (get w :out) (clone text))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var lines:Vector<str> ![])
   (do
     (var w (Writer :out lines :indent 0))
     (line! w "a")
     (line! w "b"))
-  (println (show lines)))
+  (println (show lines))))
 (main)

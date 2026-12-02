@@ -3,10 +3,10 @@
 
 (contract Two<^a ^b> (variant (Both Ref<^a str> Ref<^b str>) (Left Ref<^a str>) Neither) "Two borrows.")
 (contract flip<^x ^y> [own Two<^x ^y>] Two<^y ^x> "Flipped.")
-(defn flip [t] (match t (Two/Both l r) (Two/Both r l) (Two/Left l) Two/Neither Two/Neither Two/Neither))
+(def flip (fn [t] (match t (Two/Both l r) (Two/Both r l) (Two/Left l) Two/Neither Two/Neither Two/Neither)))
 (contract mix!<^a ^b> [mut Two<^a ^b> own Two<^a ^b>] nil "Sets it to the flip, under the wrong names.")
-(defn mix! [t other] (set! t (flip other)))
+(def mix! (fn [t other] (set! t (flip other))))
 (contract main [] nil "Runs.")
-(defn main []
-  (println "x"))
+(def main (fn []
+  (println "x")))
 (main)

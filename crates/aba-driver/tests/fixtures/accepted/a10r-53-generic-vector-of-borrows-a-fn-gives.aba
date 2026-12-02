@@ -13,13 +13,13 @@
 #   }
 
 (contract make-vec<T> [usize own (fn [usize] T)] Vector<T> "n items, each from f.")
-(defn make-vec [n f]
+(def make-vec (fn [n f]
   (var out ![])
   (for [i 0 n] (push! out (f i)))
-  out)
+  out))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def names !["a" "b"])
   (def refs:Vector<Ref<str>> (make-vec 2 (fn [i:usize] (def s:Ref<str> (get names i)) s)))
-  (println (show refs)))
+  (println (show refs))))
 (main)

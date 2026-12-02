@@ -2,15 +2,15 @@
 # Rust takes the same: `fn call_it<'a>(f: &dyn Fn() -> &'a String) -> &'a String { f() }`.
 
 (contract size [Ref<str>] usize "How long.")
-(defn size [s] (len s))
+(def size (fn [s] (len s)))
 (contract Pick (alias (fn [] Ref<str>)) "A fn that lends a text.")
 (contract Tok (struct [text:str n:i64]) "A token.")
 (contract call-it [Pick] Ref<str> "Calls a fn it was lent, and gives back what that gave.")
-(defn call-it [f] (f))
+(def call-it (fn [f] (f)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def fallback "none")
   (def pick:Pick (fn [] fallback))
   (println (call-it pick))
-  (println fallback))
+  (println fallback)))
 (main)

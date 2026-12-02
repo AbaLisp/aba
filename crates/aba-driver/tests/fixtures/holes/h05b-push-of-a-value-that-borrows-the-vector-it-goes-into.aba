@@ -11,8 +11,8 @@
 #   }
 (contract Plain<^s> (struct [name:str kids:Vector<Ref<^s Plain>>]) "A node.")
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var ns [(Plain :name "a" :kids [])])
   (push! ns (Plain :name "b" :kids [(get ns 0)]))
-  (println (show ns)))
+  (println (show ns))))
 (main)

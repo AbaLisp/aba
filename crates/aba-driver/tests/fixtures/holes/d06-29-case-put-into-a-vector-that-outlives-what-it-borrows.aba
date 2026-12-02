@@ -4,9 +4,9 @@
 (contract Two<^a ^b> (variant (Both Ref<^a str> Ref<^b str>) (Left Ref<^a str>) Neither) "Two borrows.")
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a "a")
   (var ts [(Two/Left a)])
   (do (def b "b") (put! ts 0 (Two/Both a b)))
-  (println (show ts)))
+  (println (show ts))))
 (main)

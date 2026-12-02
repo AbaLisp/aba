@@ -22,32 +22,32 @@
 @public
 (contract Image (struct [native:NativeImage]))
 (impl Drop Image
-  (defn drop! [image]
+  (def drop! (fn [image]
     (unsafe (raw-unload (get image :native)))
     (println "released image")
-    nil))
+    nil)))
 
 @public
 (contract open [] Result<Image str>)
-(defn open []
+(def open (fn []
   (def native (unsafe (raw-image 2 2 (Color :r 23 :g 47 :b 89 :a 255))))
   (if (unsafe (raw-valid native))
     (Ok (Image :native native))
-    (Err "raylib did not allocate the image")))
+    (Err "raylib did not allocate the image"))))
 
 @public
 (contract Pixels<^owner> (struct [data:Ref<^owner Ptr> len:usize]))
 
 @public
 (contract pixels [^owner Image] Pixels<^owner>)
-(defn pixels [image]
+(def pixels (fn [image]
   # GenImageColor above creates a 2 by 2 image in 8-bit RGBA format.
   (def data:Ref<Ptr> (get (get image :native) :data))
-  (Pixels :data data :len 4))
+  (Pixels :data data :len 4)))
 
 @public
 (contract pixel-at [Pixels usize] Result<Color str>)
-(defn pixel-at [view index]
+(def pixel-at (fn [view index]
   (if (< index (get view :len))
     (do
       (def offset (* index 4))
@@ -57,8 +57,8 @@
                  :g (try (memory/read-u8 bytes (+ offset 1)))
                  :b (try (memory/read-u8 bytes (+ offset 2)))
                  :a (try (memory/read-u8 bytes (+ offset 3))))))
-    (Err "pixel is out of bounds")))
+    (Err "pixel is out of bounds"))))
 
 @public
 (contract unload [own Image] nil)
-(defn unload [image] nil)
+(def unload (fn [image] nil))

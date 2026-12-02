@@ -2,10 +2,10 @@
 # Rust refuses the same: the item borrows a local of the function.
 
 (contract bad! [] Option<Ref<mut Vector<i64>>> "Gives a borrow of its own vector.")
-(defn bad! []
+(def bad! (fn []
   (var v [[1] [2]])
   (var it (iter! v))
-  (next! it))
+  (next! it)))
 (contract main [] nil "Runs.")
-(defn main [] (match (bad!) (Some x) (push! x 1) None nil))
+(def main (fn [] (match (bad!) (Some x) (push! x 1) None nil)))
 (main)

@@ -11,13 +11,13 @@
 #   }
 
 (contract Res (struct [name:str]) "A resource.")
-(impl Drop Res (defn drop! [r] (println (get r :name)) nil))
+(impl Drop Res (def drop! (fn [r] (println (get r :name)) nil)))
 (contract make [str] Res "A new one.")
-(defn make [n] (Res :name (clone n)))
+(def make (fn [n] (Res :name (clone n))))
 (contract size [Res] usize "How long its name is.")
-(defn size [r] (len (get r :name)))
+(def size (fn [r] (len (get r :name))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (println (show (size (make "temp"))))
-  (println "end"))
+  (println "end")))
 (main)

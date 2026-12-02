@@ -2,12 +2,12 @@
 # Rust takes the same, `match k { 0 => cur = &mut v[0], 1 => v.push(vec![9]), _ => cur.push(4) }`, and prints [[1, 1], [2]].
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v:Vector<Vector<i64>> ![![1] ![2]])
   (var spare:Vector<i64> ![0])
   (var cur:Ref<mut Vector<i64>> spare)
   (var k 0)
   (match k 0 (set! cur (get v 0)) 1 (push! v ![9]) _ (push! cur 4))
   (push! cur 1)
-  (println (show v)))
+  (println (show v))))
 (main)

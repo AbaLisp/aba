@@ -12,13 +12,13 @@
 #   }
 
 (contract N (struct [name:str]) "Says when it is dropped.")
-(impl Drop N (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(impl Drop N (def drop! (fn [n] (print "drop ") (println (get n :name)) nil)))
 (contract H (struct [n:N k:i64]) "Holds one.")
 (contract k-of [H] i64 "Its k.")
-(defn k-of [h] (get h :k))
+(def k-of (fn [h] (get h :k)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def v ![(H :n (N :name "in") :k 4)])
   (println (show (k-of (get v 0))))
-  (println "end"))
+  (println "end")))
 (main)

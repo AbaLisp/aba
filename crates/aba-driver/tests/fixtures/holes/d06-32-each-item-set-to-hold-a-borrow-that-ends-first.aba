@@ -5,9 +5,9 @@
 (contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a "a")
   (var v [(Two/Left a)])
   (do (def b "b") (each! [t v] (set! t (Two/Both a b))))
-  (println (show v)))
+  (println (show v))))
 (main)

@@ -2,12 +2,12 @@
 # Rust refuses the same: a later round pushes to `v` while `cur` points into it.
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v [[1] [2]])
   (var spare [0])
   (var cur:Ref<mut Vector<i64>> spare)
   (var k 0)
   (loop (if (== k 0) (set! cur (get v 0)) (push! v [9])) (set! k (+ k 1)) (when (> k 1) (break)))
   (push! cur 1)
-  (println (show v)))
+  (println (show v))))
 (main)

@@ -1,14 +1,14 @@
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 (contract Tok<^s> (struct [text:Ref<^s str> word:str]) "A word of a text.")
 (contract first-tok [Vector<Tok>] Ref<Tok> "Item 0, lent.")
-(defn first-tok [v] (get v 0))
+(def first-tok (fn [v] (get v 0)))
 (contract f [Option<i64>] nil "t1 and t2 are emptied while r points into one of them.")
-(defn f [o]
+(def f (fn [o]
   (def a "a")
   (var t1 [(Tok :text a :word "one")])
   (var t2 [(Tok :text a :word "two")])
   (def r (first-tok (match o (Some x) t1 None t2)))
   (set! t1 [])
   (set! t2 [])
-  (println (get r :word)))
+  (println (get r :word))))
 (f None)

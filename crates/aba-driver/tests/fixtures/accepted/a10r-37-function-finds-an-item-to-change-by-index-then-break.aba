@@ -16,14 +16,14 @@
 #   }
 
 (contract first-long! [mut Vector<String>] Option<Ref<mut String>> "The first long one.")
-(defn first-long! [v]
+(def first-long! (fn [v]
   (var found:Option<Ref<mut String>> None)
   (for [i 0 (len v)]
     (when (> (len (get v i)) 1) (set! found (Some (get v i))) (break)))
-  found)
+  found))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v ![(own-text "a") (own-text "bb")])
   (match (first-long! v) (Some s) (push! s "!") None nil)
-  (println (show v)))
+  (println (show v))))
 (main)

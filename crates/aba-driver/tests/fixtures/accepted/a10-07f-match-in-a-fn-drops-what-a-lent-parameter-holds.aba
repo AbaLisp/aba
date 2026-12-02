@@ -25,15 +25,15 @@
 
 (contract main [] nil "Runs.")
 (contract Noisy (struct [name:str]) "Says when it is dropped.")
-(impl Drop Noisy (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(impl Drop Noisy (def drop! (fn [n] (print "drop ") (println (get n :name)) nil)))
 (contract twice [Option<Noisy>] usize "Twice.")
-(defn twice [o]
+(def twice (fn [o]
   (def f (fn [] (match o (Some n) (len (get n :name)) None 0)))
-  (+ (f) (f)))
-(defn main []
+  (+ (f) (f))))
+(def main (fn []
   (def o (Some (Noisy :name "n")))
   (println (show (twice o)))
   (println "back")
   (match o (Some n) (println (get n :name)) None nil)
-  (println "end"))
+  (println "end")))
 (main)

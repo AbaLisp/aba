@@ -11,9 +11,9 @@
 #   }
 (contract Counter (alias (fn mut [] usize)) "A fn that owns what it changes.")
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v [1 2 3])
   (each [i [0 1]]
     (var f:Counter (fn own [] (push! v 1) (len v)))
-    (println (show (f)))))
+    (println (show (f))))))
 (main)

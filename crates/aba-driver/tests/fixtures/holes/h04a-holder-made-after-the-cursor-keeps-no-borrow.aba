@@ -19,11 +19,11 @@
 # Here `hs` is not told it holds a borrow of `a`: `a` is dropped first,
 # and the guard in `hs` reads it after.
 (contract Res (struct [name:str]) "A resource that says when it is dropped.")
-(impl Drop Res (defn drop! [r] (println "  dropped:") (println (get r :name)) nil))
+(impl Drop Res (def drop! (fn [r] (println "  dropped:") (println (get r :name)) nil)))
 (contract Guard<^s> (struct [r:Ref<^s Res>]) "Reads what it borrows as it is dropped.")
-(impl Drop Guard (defn drop! [g] (println "  guard reads:") (println (get (get g :r) :name)) nil))
+(impl Drop Guard (def drop! (fn [g] (println "  guard reads:") (println (get (get g :r) :name)) nil)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var first:Vector<Guard> [])
   (var at:Ref<mut Vector<Guard>> first)
   (var hs:Vector<Guard> [])
@@ -31,5 +31,5 @@
   (set! at rh)
   (def a (Res :name "a"))
   (push! at (Guard :r a))
-  (println "end"))
+  (println "end")))
 (main)

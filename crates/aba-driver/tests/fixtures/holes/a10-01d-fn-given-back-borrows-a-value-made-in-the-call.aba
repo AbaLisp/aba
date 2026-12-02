@@ -12,8 +12,8 @@
 (contract main [] nil "Runs.")
 (contract Op (alias (fn [] usize)) "A fn.")
 (contract reader<^a> [Ref<^a Vector<i64>>] (fn ^a [] usize) "Reads.")
-(defn reader [v] (fn [] (len v)))
-(defn main []
+(def reader (fn [v] (fn [] (len v))))
+(def main (fn []
   (def f (reader [1 2 3]))
-  (println (show (f))))
+  (println (show (f)))))
 (main)

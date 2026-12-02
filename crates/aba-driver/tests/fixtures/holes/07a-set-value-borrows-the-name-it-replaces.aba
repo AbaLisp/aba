@@ -1,13 +1,13 @@
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 (contract Noisy (struct [name:str]) "Says when dropped.")
-(impl Drop Noisy (defn drop! [n] (print "dropped ") (println (get n :name)) nil))
+(impl Drop Noisy (def drop! (fn [n] (print "dropped ") (println (get n :name)) nil)))
 (contract peek [Noisy] Ref<Noisy> "A look at it.")
-(defn peek [n] n)
+(def peek (fn [n] n))
 (contract f [] nil "The value of the set! puts a borrow of n in rs, then n is replaced.")
-(defn f []
+(def f (fn []
   (var rs:Vector<Ref<Noisy>> [])
   (var n (Noisy :name "old"))
   (set! n (do (push! rs (peek n)) (Noisy :name "new")))
   (println "after the set!")
-  (each [r rs] (println (get r :name))))
+  (each [r rs] (println (get r :name)))))
 (f)

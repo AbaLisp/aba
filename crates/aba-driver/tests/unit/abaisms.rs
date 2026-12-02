@@ -81,7 +81,7 @@ total"#;
 #[test]
 fn abaisms_take_turns_at_yield() {
     let source = r#"(contract worker [own str] nil "Say its name twice, pausing between.")
-(defn worker [name] (weave (fn [] (do (print (show name)) (print " ") (println (show 1))) (yield) (do (print (show name)) (print " ") (println (show 2))))))
+(def worker (fn [name] (weave (fn [] (do (print (show name)) (print " ") (println (show 1))) (yield) (do (print (show name)) (print " ") (println (show 2)))))))
 (do (worker "a") (worker "b"))"#;
     let printed: Vec<String> = text(source)
         .lines()

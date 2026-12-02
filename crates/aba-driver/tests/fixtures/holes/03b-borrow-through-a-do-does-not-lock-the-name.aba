@@ -1,14 +1,14 @@
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 (contract Tok<^s> (struct [text:Ref<^s str> word:str]) "A word of a text.")
 (contract first-tok [Vector<Tok>] Ref<Tok> "Item 0, lent.")
-(defn first-tok [v] (get v 0))
+(def first-tok (fn [v] (get v 0)))
 (contract f [] nil "toks changes while r points into it.")
-(defn f []
+(def f (fn []
   (def a "a")
   (var toks [(Tok :text a :word "first")])
   (def r (first-tok (do toks)))
   (put! (get toks 0) :word "changed")
   (println (get r :word))
   (set! toks [])
-  (println (get r :word)))
+  (println (get r :word))))
 (f)

@@ -3,9 +3,9 @@
 
 (contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
 (contract f<^a ^b> [^a str ^b str i64] Pairing<^a ^b> "A pairing.")
-(defn f [a b k]
+(def f (fn [a b k]
   (var p (Pairing :left a :right b))
   (if (== k 0) (set! p (Pairing :left a :right a)) nil)
   (match k 1 (set! p (Pairing :left a :right b)) _ nil)
-  p)
+  p))
 (println "ran")

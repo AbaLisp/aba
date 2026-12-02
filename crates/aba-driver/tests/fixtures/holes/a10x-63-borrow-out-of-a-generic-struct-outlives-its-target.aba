@@ -3,9 +3,9 @@
 
 (contract Wrapper<T> (struct [inner:T tag:i64]) "A wrapper.")
 (contract get-inner<T> [Wrapper<T>] Ref<T> "What it holds.")
-(defn get-inner [w] (get w :inner))
+(def get-inner (fn [w] (get w :inner)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def r:Ref<str> (do (def s "s") (def w:Wrapper<Ref<str>> (Wrapper :inner s :tag 1)) (get-inner w)))
-  (println r))
+  (println r)))
 (main)

@@ -14,12 +14,12 @@
 
 (contract Stats (struct [counts:Vector<i64> name:String]) "Counts, and a name.")
 (contract first [Vector<i64>] i64 "Item 0.")
-(defn first [v] (match (get v 0) (Some x) x None 0))
+(def first (fn [v] (match (get v 0) (Some x) x None 0)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var s (Stats :counts ![1 2] :name (own-text "n")))
   (put! (get s :counts) 0 (+ (first (get s :counts)) 1))
   (push! (get s :name) (clone (get s :name)))
   (push! (get s :name) (show (len (get s :name))))
-  (println (show s)))
+  (println (show s))))
 (main)

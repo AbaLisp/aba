@@ -1,6 +1,6 @@
 # aba/collections/set: items with no repeats, and set math. These are the
 # contracts; the bodies are yours to write, in set.aba beside this file.
-# Until every one has a defn, (import aba/collections/set) says which are
+# Until every one is defined, (import aba/collections/set) says which are
 # missing.
 
 @public

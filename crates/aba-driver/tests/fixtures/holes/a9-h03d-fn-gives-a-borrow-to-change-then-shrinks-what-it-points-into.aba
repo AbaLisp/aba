@@ -15,12 +15,12 @@
 # stops with "this borrow points at a value that is gone".
 (contract GetMut (alias (fn [] Ref<mut Vector<i64>>)) "Gives a borrow to change.")
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var rows [[1] [2] [3]])
   (def f!:GetMut (fn [] (when (> (len rows) 1) (match (pop! rows) (Some p) nil None nil)) (get rows (- (len rows) 1))))
   (def r1:Ref<mut Vector<i64>> (f!))
   (def r2:Ref<mut Vector<i64>> (f!))
   (push! r1 10)
   (push! r2 20)
-  (println "end"))
+  (println "end")))
 (main)

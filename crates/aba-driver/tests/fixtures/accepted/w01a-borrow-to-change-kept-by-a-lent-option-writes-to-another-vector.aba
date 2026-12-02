@@ -16,16 +16,16 @@
 # Here the 4 is pushed onto `third`: the borrow `aim!` put into `o` points
 # at the slot its parameter `v` was in, which is `other` while `use!` runs.
 (contract aim!<^a> [mut Option<Ref<^a mut Vector<i64>>> ^a mut Vector<i64>] nil "Points it at v.")
-(defn aim! [o v] (set! o (Some v)))
+(def aim! (fn [o v] (set! o (Some v))))
 (contract use! [own Option<Ref<mut Vector<i64>>> mut Vector<i64>] nil "Pushes through it.")
-(defn use! [o other] (match o (Some c) (push! c 4) None nil))
+(def use! (fn [o other] (match o (Some c) (push! c 4) None nil)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var second ![1 2 3])
   (var third ![7 8 9])
   (var o:Option<Ref<mut Vector<i64>>> None)
   (aim! o second)
   (use! o third)
   (println (show second))
-  (println (show third)))
+  (println (show third))))
 (main)

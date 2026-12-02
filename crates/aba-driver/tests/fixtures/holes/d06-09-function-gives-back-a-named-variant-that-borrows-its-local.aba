@@ -3,8 +3,8 @@
 
 (contract Tok<^s> (variant (Word Ref<^s str>) End) "A token.")
 (contract word [] Tok "A token of nothing that lasts.")
-(defn word [] (def s "x") (def t (Tok/Word s)) t)
+(def word (fn [] (def s "x") (def t (Tok/Word s)) t))
 (contract main [] nil "Runs.")
-(defn main []
-  (println (show (word))))
+(def main (fn []
+  (println (show (word)))))
 (main)

@@ -7,81 +7,81 @@
 @public
 (contract map<T U> [Vector<T> (fn [T] U)] Vector<U>
   "Each item changed by f, in order.")
-(defn map [items f]
+(def map (fn [items f]
   (var out:Vector<U> ![])
   (each [x items] (push! out (f x)))
-  out)
+  out))
 
 @public
 (contract filter<T> [Vector<T> (fn [T] bool)] Vector<T>
   "The items f says yes to, in order.")
-(defn filter [items keep?]
+(def filter (fn [items keep?]
   (var out:Vector<T> ![])
   (each [x items]
     (when (keep? x) (push! out (clone x))))
-  out)
+  out))
 
 @public
 (contract fold<T A> [Vector<T> own A (fn [own A T] A)] A
   "Every item folded into one value, from the first: f of the total so far
   and the next item.")
-(defn fold [items start f]
+(def fold (fn [items start f]
   (var total start)
   (each [x items] (set! total (f total x)))
-  total)
+  total))
 
 @public
 (contract find<T> [^items Vector<T> (fn [T] bool)] Option<Ref<^items T>>
   "The first item f says yes to, lent.")
-(defn find [items match?]
+(def find (fn [items match?]
   (each [x items]
     (when (match? x) (return (Some x))))
-  None)
+  None))
 
 @public
 (contract any?<T> [Vector<T> (fn [T] bool)] bool
   "Whether f says yes to some item.")
-(defn any? [items yes?]
+(def any? (fn [items yes?]
   (each [x items]
     (when (yes? x) (return true)))
-  false)
+  false))
 
 @public
 (contract all?<T> [Vector<T> (fn [T] bool)] bool
   "Whether f says yes to every item.")
-(defn all? [items yes?]
+(def all? (fn [items yes?]
   (each [x items]
     (unless (yes? x) (return false)))
-  true)
+  true))
 
 @public
 (contract index-of<T:Equal> [Vector<T> T] Option<usize>
   "Where an item first appears.")
-(defn index-of [items wanted]
+(def index-of (fn [items wanted]
   (for [i 0 (len items)]
     (match (get items i)
       (Some x) (when (== x wanted) (return (Some i)))
       None nil))
-  None)
+  None))
 
 @public
 (contract contains?<T:Equal> [Vector<T> T] bool
   "Whether an item is in the vector.")
-(defn contains? [items wanted]
+(def contains? (fn [items wanted]
   (match (index-of items wanted)
     (Some _) true
-    None false))
+    None false)))
 
 @public
 (contract last<T> [Vector<T>] Option<Ref<T>>
   "The last item, lent, if there is one.")
-(defn last [items]
-  (if (== (len items) 0) None (get items (- (len items) 1))))
+(def last (fn [items]
+  (if (== (len items) 0) None (get items (- (len items) 1)))))
 
 @public
 (contract reverse<T> [Vector<T>] Vector<T>
   "The items, last first.")
-(defn reverse [items]
+(def reverse (fn [items]
   (var out:Vector<T> ![])
   (var i (len items))
   (while (> i 0)
@@ -89,4 +89,4 @@
     (match (get items i)
       (Some x) (push! out (clone x))
       None nil))
-  out)
+  out))

@@ -3,8 +3,8 @@
 
 (contract Two<^a ^b> (variant (Both Ref<^a str> Ref<^b str>) (Left Ref<^a str>) Neither) "Two borrows.")
 (contract flip<^x ^y> [own Two<^x ^y>] Two<^y ^x> "Flipped, wrongly: gives it back as it is.")
-(defn flip [t] t)
+(def flip (fn [t] t))
 (contract main [] nil "Runs.")
-(defn main []
-  (println "x"))
+(def main (fn []
+  (println "x")))
 (main)

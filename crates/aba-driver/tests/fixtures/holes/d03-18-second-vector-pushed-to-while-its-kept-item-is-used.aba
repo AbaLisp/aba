@@ -2,16 +2,16 @@
 # Rust refuses the same: `b.push(..)` while the item `pick2(&mut a, &mut b)` gave is used after.
 
 (contract pick2! [mut Vector<Vector<i64>> mut Vector<Vector<i64>>] Option<Ref<mut Vector<i64>>> "The last row of the second.")
-(defn pick2! [a b]
+(def pick2! (fn [a b]
   (var found:Option<Ref<mut Vector<i64>>> None)
   (each! [row b] (set! found (Some row)))
-  found)
+  found))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var a [[1]])
   (var b [[2]])
   (def got (pick2! a b))
   (push! b [9])
   (match got (Some r) (push! r 5) None nil)
-  (println (show b)))
+  (println (show b))))
 (main)

@@ -2,10 +2,10 @@
 # Rust takes the same, `if k == 0 { v.push(3) } else { *r = 5 }`, and prints [1, 2, 3].
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v:Vector<i64> ![1 2])
   (def r:Ref<mut i64> (get v 0))
   (def k 0)
   (if (== k 0) (push! v 3) (set! r 5))
-  (println (show v)))
+  (println (show v))))
 (main)

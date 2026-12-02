@@ -14,12 +14,12 @@
 
 (contract Token<^s> (struct [text:Ref<^s str> line:i64]) "A token.")
 (contract text-of<^s> [Token<^s>] Ref<^s str> "The text.")
-(defn text-of [t] (get t :text))
+(def text-of (fn [t] (get t :text)))
 (contract first-text<^s> [Vector<Token<^s>>] Option<Ref<^s str>> "The first token's text.")
-(defn first-text [ts] (match (get ts 0) (Some t) (Some (text-of t)) None None))
+(def first-text (fn [ts] (match (get ts 0) (Some t) (Some (text-of t)) None None)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def src "hello")
   (def r (do (def ts ![(Token :text src :line 1)]) (first-text ts)))
-  (println (show r)))
+  (println (show r))))
 (main)

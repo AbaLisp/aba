@@ -2,11 +2,11 @@
 # Rust refuses the same: `v.push(..)` while an item of `v.iter_mut()` is used after.
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v [[1] [2]])
   (var it (iter! v))
   (def a (next! it))
   (push! v [9])
   (match a (Some x) (push! x 1) None nil)
-  (println (show v)))
+  (println (show v))))
 (main)

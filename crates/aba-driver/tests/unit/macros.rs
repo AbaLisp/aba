@@ -1,5 +1,5 @@
 //! Macros: templates that turn a form into other forms before it is
-//! checked. `when`, `let`, `defn`, `and` and the rest are macros too.
+//! checked. `when`, `let`, `and` and the rest are macros too.
 
 use aba_core::errors::codes::Code;
 use aba_core::errors::diagnostic::Kind;

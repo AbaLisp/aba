@@ -4,10 +4,10 @@
 (contract Op (alias (fn [] i64)) "A fn.")
 (contract Task (struct [name:str run:Op]) "A task.")
 (contract mk [own (fn [] i64)] Dread<i64> "A dread of it.")
-(defn mk [f] (dread f))
+(def mk (fn [f] (dread f)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var d (mk (fn [] 0)))
   (do (var v [1 2 3]) (set! d (mk (fn [] (len v)))) (println (show v)))
-  (println (show (resume d))))
+  (println (show (resume d)))))
 (main)

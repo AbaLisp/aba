@@ -14,12 +14,12 @@
 # Here the old value is dropped by the set!, and read after through the
 # borrow the new value holds.
 (contract Node<^s> (struct [name:str kids:Vector<Ref<^s Node>>]) "A node that says when it is dropped.")
-(impl Drop Node (defn drop! [n] (println "  dropped:") (println (get n :name)) nil))
+(impl Drop Node (def drop! (fn [n] (println "  dropped:") (println (get n :name)) nil)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var n (Node :name "old" :kids []))
   (set! n (Node :name "new" :kids [n]))
   (println "after the set!")
   (each [k (get n :kids)] (println (get k :name)))
-  (println "end"))
+  (println "end")))
 (main)

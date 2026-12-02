@@ -4,13 +4,13 @@
 # Rust takes the same with a named closure type: the borrow `pick()` gives ends before `pick` does.
 
 (contract size [Ref<str>] usize "How long.")
-(defn size [s] (len s))
+(def size (fn [s] (len s)))
 (contract Pick (alias (fn [] Ref<str>)) "A fn that lends a text.")
 (contract Tok (struct [text:str n:i64]) "A token.")
 (contract maker [] Pick "A fn that lends what it owns.")
-(defn maker [] (def mine "owned") (fn [] mine))
+(def maker (fn [] (def mine "owned") (fn [] mine)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def pick (maker))
-  (println (pick)))
+  (println (pick))))
 (main)

@@ -11,10 +11,10 @@
 #   pub fn main() { println!("{}", f(true)); }
 
 (contract f [bool] usize "Makes values whose type one branch says.")
-(defn f [c]
+(def f (fn [c]
   (def x (if c (Some 1) None))
   (def v (if c ![1] ![]))
   (def r:Result<usize str> (if c (Ok 1) (Err "bad")))
   (def w (match x None ![] (Some n) ![n]))
-  (+ (+ (len v) (len w)) (match r (Ok n) n (Err e) (len e))))
+  (+ (+ (len v) (len w)) (match r (Ok n) n (Err e) (len e)))))
 (println (show (f true)))

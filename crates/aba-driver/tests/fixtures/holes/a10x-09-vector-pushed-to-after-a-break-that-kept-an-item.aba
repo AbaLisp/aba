@@ -2,11 +2,11 @@
 # Rust refuses the same: `v.push(1)` while `slot`, set just before the `break`, is used after.
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v [3 0 5 0])
   (var slot:Option<Ref<mut i64>> None)
   (for [i 0 (len v)]
     (when (== (get v i) 0) (set! slot (Some (get v i))) (break)))
   (push! v 1)
-  (match slot (Some s) (set! s 7) None nil))
+  (match slot (Some s) (set! s 7) None nil)))
 (main)

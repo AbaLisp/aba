@@ -1033,10 +1033,12 @@ impl Checker {
         }
         let Some((function, defined)) = self.generics.get(key) else {
             return Err(
-                Diagnostic::error(Code::BadForm, format!("`{key}` has no defn yet"))
+                Diagnostic::error(Code::BadForm, format!("`{key}` has no def yet"))
                     .at(span)
                     .label("a generic function is made for its types when called")
-                    .help(format!("define it with (defn {key} ...) before calling it")),
+                    .help(format!(
+                        "define it with (def {key} (fn ...)) before calling it"
+                    )),
             );
         };
         if id.len() > MAX_TYPES_TEXT {

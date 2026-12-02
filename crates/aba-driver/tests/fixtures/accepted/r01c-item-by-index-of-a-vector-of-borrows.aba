@@ -16,16 +16,16 @@
 #   }
 
 (contract longest<^a> [Vector<Ref<^a str>>] Ref<^a str> "The longest.")
-(defn longest [v]
+(def longest (fn [v]
   (var b:Ref<^a str> (get v 0))
   (each [x v] (when (> (len x) (len b)) (set! b x)))
-  b)
+  b))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a "aa")
   (def b "bbbb")
   (var out:Vector<Ref<str>> ![a b])
   (def w:Ref<str> (get out 0))
   (push! out w)
-  (println (longest out)))
+  (println (longest out))))
 (main)

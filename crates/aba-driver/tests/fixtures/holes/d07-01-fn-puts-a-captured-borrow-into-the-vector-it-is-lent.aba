@@ -3,15 +3,15 @@
 # `f(&mut out)`, and `word` does not live as long as `out`.
 
 (contract keep!<^a> [mut Vector<Ref<^a str>> Ref<^a str>] nil "Keeps the borrow.")
-(defn keep! [out s] (push! out s))
+(def keep! (fn [out s] (push! out s)))
 (contract Keeper! (alias (fn [mut Vector<Ref<str>>] nil)) "A fn that puts a borrow into what it is lent.")
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var out:Vector<Ref<str>> [])
   (do (def word "inner")
       (def r:Ref<str> word)
       (def f!:Keeper! (fn [o] (push! o r)))
       (f! out)
       (println word))
-  (println (show out)))
+  (println (show out))))
 (main)

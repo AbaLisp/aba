@@ -2,11 +2,11 @@
 # Rust refuses the same: `v` is moved while an item of it is used after.
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v [[1] [2]])
   (var it (iter! v))
   (def a (next! it))
   (def w v)
   (match a (Some x) (push! x 1) None nil)
-  (println (show w)))
+  (println (show w))))
 (main)

@@ -2,11 +2,11 @@
 # Rust refuses the same: `rows.push(..)` while the `Vec<&mut T>` from `all(&mut rows)` is used.
 
 (contract all!<T> [mut Vector<T>] Vector<Ref<mut T>> "Each item, to change.")
-(defn all! [v] (var out []) (each! [x v] (push! out x)) out)
+(def all! (fn [v] (var out []) (each! [x v] (push! out x)) out))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var rows [[1] [2] [3]])
   (var kept (all! rows))
   (push! rows [4])
-  (each! [r kept] (push! r 3)))
+  (each! [r kept] (push! r 3))))
 (main)

@@ -2,13 +2,13 @@
 # With a `Noisy` that has `impl Drop`, Rust drops what a closure owns in the order it captured them: `a`, then `b`.
 
 (contract Noisy (struct [name:str]) "Says when it is dropped.")
-(impl Drop Noisy (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(impl Drop Noisy (def drop! (fn [n] (print "drop ") (println (get n :name)) nil)))
 (contract eat [own Noisy] nil "Takes a Noisy.")
-(defn eat [n] nil)
+(def eat (fn [n] nil))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a (Noisy :name "a")) (def b (Noisy :name "b"))
   (def f (fn own [] (+ (len (get a :name)) (len (get b :name)))))
   (println (show (f)))
-  (println "end"))
+  (println "end")))
 (main)

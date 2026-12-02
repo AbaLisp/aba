@@ -1,6 +1,6 @@
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def nums:Vector<i64> ![1 2])
-  (def y:i64 (match (get nums 0) 1 (get nums 1) _ 0)) (println (show y)))
+  (def y:i64 (match (get nums 0) 1 (get nums 1) _ 0)) (println (show y))))
 (main)

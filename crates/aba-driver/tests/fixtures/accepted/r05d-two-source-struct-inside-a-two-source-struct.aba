@@ -20,11 +20,11 @@
 (contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
 (contract Three<^a ^b> (struct [p:Pairing<^a ^b> n:i64]) "Holds a Pairing.")
 (contract make<^a ^b> [^a str ^b str] Three<^a ^b> "Makes one.")
-(defn make [a b] (Three :p (Pairing :left a :right b) :n 1))
+(def make (fn [a b] (Three :p (Pairing :left a :right b) :n 1)))
 (contract wrap<^a ^b> [own Pairing<^a ^b>] Three<^a ^b> "Wraps one.")
-(defn wrap [p] (Three :p p :n 1))
+(def wrap (fn [p] (Three :p p :n 1)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a "l")
   (def r:Ref<str>
     (do (def b "r")
@@ -32,5 +32,5 @@
         (def u (wrap (Pairing :left a :right b)))
         (println (show ![(show (get t :n)) (clone (get (get u :p) :right))]))
         (get (get t :p) :left)))
-  (println r))
+  (println r)))
 (main)

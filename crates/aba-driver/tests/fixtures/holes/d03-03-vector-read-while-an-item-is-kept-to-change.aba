@@ -2,10 +2,10 @@
 # Rust refuses the same: `v` is read while an item of `v.iter_mut()` is used after.
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v [[1] [2]])
   (var it (iter! v))
   (def a (next! it))
   (println (show v))
-  (match a (Some x) (push! x 1) None nil))
+  (match a (Some x) (push! x 1) None nil)))
 (main)

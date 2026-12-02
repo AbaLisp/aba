@@ -2,10 +2,10 @@
 # Rust refuses the same: `inner` does not live long enough for the `&mut` cells kept in `all`.
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var all:Vector<Ref<mut i64>> [])
   (do (var inner [[1]])
       (def r:Ref<mut Vector<i64>> (get inner 0))
       (each! [c r] (push! all c)))
-  (each! [c all] (set! c 2)))
+  (each! [c all] (set! c 2))))
 (main)

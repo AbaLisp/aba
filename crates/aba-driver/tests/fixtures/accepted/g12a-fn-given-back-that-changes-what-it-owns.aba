@@ -14,15 +14,15 @@
 # of the fn's type, and `let mut c` is `(var c ..)`.
 
 (contract make-counter [] (fn mut [] i64) "A counter that owns its count.")
-(defn make-counter [] (var n 0) (fn own [] (set! n (+ n 1)) n))
+(def make-counter (fn [] (var n 0) (fn own [] (set! n (+ n 1)) n)))
 (contract make-acc [] (fn mut [i64] usize) "A fn that owns a vector and grows it.")
-(defn make-acc [] (var seen:Vector<i64> ![]) (fn own [x:i64] (push! seen x) (len seen)))
+(def make-acc (fn [] (var seen:Vector<i64> ![]) (fn own [x:i64] (push! seen x) (len seen))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var c (make-counter))
   (println (show (c)))
   (println (show (c)))
   (var acc (make-acc))
   (println (show (acc 5)))
-  (println (show (acc 6))))
+  (println (show (acc 6)))))
 (main)

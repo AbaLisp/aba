@@ -7,8 +7,3 @@
   ([[] first & body] `(do ,first ,@body))
   ([[name value & more] first & body]
     `(do (def ,name ,value) (let [,@more] ,first ,@body))))
-
-(defmacro defn
-  "Define a function, the same as def with fn: (defn double [n] (* n 2))."
-  [name params first & body]
-  `(def ,name (fn ,params ,first ,@body)))

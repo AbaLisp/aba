@@ -9,10 +9,10 @@
 #   }
 
 (contract set-it! [mut Option<i64>] nil "Sets it.")
-(defn set-it! [o] (set! o (Some 7)))
+(def set-it! (fn [o] (set! o (Some 7))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var o None)
   (set-it! o)
-  (println (show o)))
+  (println (show o))))
 (main)

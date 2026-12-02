@@ -13,11 +13,11 @@
 
 (contract main [] nil "Runs.")
 (contract set-it<^a> [own Option<Ref<mut Vector<Ref<^a str>>>> Ref<^a str>] nil "Pushes s.")
-(defn set-it [o s] (match o (Some v) (push! v s) None nil))
+(def set-it (fn [o s] (match o (Some v) (push! v s) None nil)))
 (contract first!<T> [mut Vector<T>] Option<Ref<mut T>> "The first item, to change.")
-(defn first! [v] (var it (iter! v)) (next! it))
-(defn main []
+(def first! (fn [v] (var it (iter! v)) (next! it)))
+(def main (fn []
   (var outs:Vector<Vector<Ref<str>>> [[]])
   (do (def t "inner") (set-it (first! outs) t))
-  (println (show outs)))
+  (println (show outs))))
 (main)

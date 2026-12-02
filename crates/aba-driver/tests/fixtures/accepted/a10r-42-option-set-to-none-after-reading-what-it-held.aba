@@ -16,15 +16,15 @@
 #   }
 
 (contract trim! [mut Option<Vector<i64>>] nil "Grows it, then drops it when long.")
-(defn trim! [o]
+(def trim! (fn [o]
   (match o
     (Some v) (do (push! v 1) (when (> (len v) 2) (set! o None)))
-    None nil))
+    None nil)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var o:Option<Vector<i64>> (Some ![5]))
   (trim! o)
   (println (show o))
   (trim! o)
-  (println (show o)))
+  (println (show o))))
 (main)

@@ -12,9 +12,9 @@ use crate::support::{core_only, failure, run};
 const POINT: &str = r#"(contract Point (struct [x:f64 y:f64]) "A point.")
 (def p (Point :x 1.0 :y 2.0))
 "#;
-const SHOW: &str = r#"(impl Show Point (defn show [p] "a point"))
+const SHOW: &str = r#"(impl Show Point (def show (fn [p] "a point")))
 "#;
-const REPR: &str = r#"(impl Repr Point (defn repr [p] "P"))
+const REPR: &str = r#"(impl Repr Point (def repr (fn [p] "P")))
 "#;
 
 /// The last line a source printed, after checking it ran.
@@ -96,10 +96,10 @@ fn the_core_alone_can_build_text_from_any_value() {
 #[test]
 fn a_bound_of_show_or_repr_takes_any_type() {
     let describe = r#"(contract describe<T:Show> [T] str "Its text.")
-(defn describe [x] (show x))
+(def describe (fn [x] (show x)))
 "#;
     let all = r#"(contract all<T:Repr> [Vector<T>] str "Their text.")
-(defn all [v] (repr v))
+(def all (fn [v] (repr v)))
 "#;
     let shown = r#"(contract Shown<T:Show> (struct [v:T]) "Shown.")
 "#;
@@ -122,15 +122,15 @@ fn a_bound_of_show_or_repr_takes_any_type() {
 fn a_function_has_no_text_and_a_parameter_needs_its_bound() {
     for (source, code) in [
         (
-            "(contract one [] i64 \"One.\")\n(defn one [] 1)\n(show one)".to_string(),
+            "(contract one [] i64 \"One.\")\n(def one (fn [] 1))\n(show one)".to_string(),
             Code::MissingTrait,
         ),
         (
-            "(contract one [] i64 \"One.\")\n(defn one [] 1)\n(repr one)".to_string(),
+            "(contract one [] i64 \"One.\")\n(def one (fn [] 1))\n(repr one)".to_string(),
             Code::MissingTrait,
         ),
         (
-            "(contract d<T> [T] str \"No bound.\")\n(defn d [x] (show x))".to_string(),
+            "(contract d<T> [T] str \"No bound.\")\n(def d (fn [x] (show x)))".to_string(),
             Code::MissingTrait,
         ),
         ("(show 1 2)".to_string(), Code::WrongArgumentCount),
@@ -148,7 +148,7 @@ fn a_function_has_no_text_and_a_parameter_needs_its_bound() {
 #[test]
 fn a_value_that_needs_dropping_is_only_shown_from_a_name() {
     let noisy = r#"(contract Noisy (struct [name:str]) "Says when it goes.")
-(impl Drop Noisy (defn drop! [n] (println "drop")))
+(impl Drop Noisy (def drop! (fn [n] (println "drop"))))
 "#;
     assert_values(&[(
         format!(

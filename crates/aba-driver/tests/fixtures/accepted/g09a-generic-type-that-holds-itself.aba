@@ -12,7 +12,7 @@
 
 (contract List<T> (variant Nil (Cons T List<T>)) "A linked list of any item.")
 (contract length<T> [List<T>] i64 "How many items.")
-(defn length [l] (match l List/Nil 0 (List/Cons _ rest) (+ 1 (length rest))))
+(def length (fn [l] (match l List/Nil 0 (List/Cons _ rest) (+ 1 (length rest)))))
 (contract Node<T> (struct [value:T next:Option<Node<T>>]) "A cell of any item.")
 (def l:List<i64> (List/Cons 1 List/Nil))
 (def n:Node<i64> (Node :value 1 :next None))

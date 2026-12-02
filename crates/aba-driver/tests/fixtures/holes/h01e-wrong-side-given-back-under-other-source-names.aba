@@ -1,10 +1,10 @@
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 (contract Pairing<^a ^b> (struct [left:Ref<^a Vector<i64>> right:Ref<^b Vector<i64>>]) "Two borrows.")
 (contract wrong<^x ^y> [Pairing<^x ^y>] Ref<^x Vector<i64>> "Gives the right one under the left name.")
-(defn wrong [p] (get p :right))
+(def wrong (fn [p] (get p :right)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var a [1])
   (def l:Ref<Vector<i64>> (do (var b [2]) (def p (Pairing :left a :right b)) (wrong p)))
-  (println (show l)))
+  (println (show l))))
 (main)

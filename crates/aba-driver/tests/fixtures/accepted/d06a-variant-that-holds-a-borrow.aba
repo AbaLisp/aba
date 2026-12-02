@@ -20,17 +20,17 @@
 
 (contract Ast<^s> (variant (Name Ref<^s str>) (Call Ref<^s str> Vector<Ast<^s>>) (Lit i64)) "A tree with borrowed names.")
 (contract names!<^s> [Ast<^s> mut Vector<Ref<^s str>>] nil "Every name.")
-(defn names! [a out]
+(def names! (fn [a out]
   (match a
     (Ast/Name n) (push! out n)
     (Ast/Lit _) nil
-    (Ast/Call f args) (do (push! out f) (each [x args] (names! x out)))))
+    (Ast/Call f args) (do (push! out f) (each [x args] (names! x out))))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def f "f") (def x "x")
   (def a (Ast/Call f ![(Ast/Name x) (Ast/Lit 1)]))
   (var out:Vector<Ref<str>> ![])
   (names! a out)
   (println (show a))
-  (println (show out)))
+  (println (show out))))
 (main)

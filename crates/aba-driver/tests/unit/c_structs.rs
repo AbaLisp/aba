@@ -122,7 +122,7 @@ fn only_plain_c_data_goes_in_a_c_struct() {
         (
             r#"@(extern "C")
 (contract Fd (struct [n:i32]) "No.")
-(impl Drop Fd (defn drop! [f] nil))"#,
+(impl Drop Fd (def drop! (fn [f] nil)))"#,
             Code::BadForm,
         ),
     ] {

@@ -3,8 +3,8 @@
 
 (contract Tok<^s> (variant (Word Ref<^s str>) End) "A token.")
 (contract make [str] Tok "A token of a local.")
-(defn make [x] (def s (clone x)) (Tok/Word s))
+(def make (fn [x] (def s (clone x)) (Tok/Word s)))
 (contract main [] nil "Runs.")
-(defn main []
-  (println (show (make "a"))))
+(def main (fn []
+  (println (show (make "a")))))
 (main)

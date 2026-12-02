@@ -4,8 +4,8 @@
 (contract Tok<^s> (variant (Word Ref<^s str>) End) "A token.")
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var toks:Vector<Tok> [])
   (do (def s "gone") (push! toks (Tok/Word s)))
-  (println (show toks)))
+  (println (show toks))))
 (main)

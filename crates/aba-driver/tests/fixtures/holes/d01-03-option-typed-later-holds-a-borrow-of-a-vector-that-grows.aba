@@ -3,10 +3,10 @@
 # which is then pushed to while `cur` is still read.
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var rows [[1] [2]])
   (var cur None)
   (set! cur (Some (get rows 0)))
   (push! rows [9])
-  (println (show cur)))
+  (println (show cur))))
 (main)

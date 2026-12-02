@@ -11,11 +11,11 @@
 #   }
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def ws !["a" "bb"])
   (def fallback "none")
   (def find (fn [n:usize] (each [w ws] (when (== (len w) n) (return (Some w)))) None))
   (def pick (fn [n:usize] (each [w ws] (when (== (len w) n) (return w))) fallback))
   (println (show (find 2)))
-  (println (pick 1)))
+  (println (pick 1))))
 (main)

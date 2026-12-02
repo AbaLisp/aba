@@ -12,7 +12,7 @@
 
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v ![1 2 3 4])
   (var it (iter! v))
   (def a (next! it))
@@ -20,5 +20,5 @@
   (match a
     (Some x) (match b (Some y) (do (def t (+ x 0)) (set! x (+ y 0)) (set! y t)) None nil)
     None nil)
-  (println (show v)))
+  (println (show v))))
 (main)

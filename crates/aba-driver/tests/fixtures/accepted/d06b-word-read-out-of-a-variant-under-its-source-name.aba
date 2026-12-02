@@ -3,10 +3,10 @@
 
 (contract Tok<^s> (variant (Word Ref<^s str>) End) "A token.")
 (contract text<^s> [Tok<^s>] Ref<^s str> "The word.")
-(defn text [t] (match t (Tok/Word w) w Tok/End (panic "end")))
+(def text (fn [t] (match t (Tok/Word w) w Tok/End (panic "end"))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def s "abc")
   (def w (text (Tok/Word s)))
-  (println w))
+  (println w)))
 (main)

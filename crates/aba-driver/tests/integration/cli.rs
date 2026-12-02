@@ -528,7 +528,7 @@ fn a_system_that_refuses_the_deep_stack_gets_an_error_not_a_stack_overflow() {
 fn a_drop_that_panics_as_the_program_ends_exits_one() {
     let source = r#"(use aba/def)
 (contract R (struct [id:i64]) "A value whose drop fails.")
-(impl Drop R (defn drop! [r] (panic "cleanup failed") nil))
+(impl Drop R (def drop! (fn [r] (panic "cleanup failed") nil)))
 (def a (R :id 1))"#;
     let output = aba(&["--eval", source]);
     let text = stdout(&output);
@@ -566,18 +566,18 @@ fn aba_test_runs_each_test_and_says_which_failed() {
         &file,
         r#"(use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 (contract double [i64] i64 "Twice n.")
-(defn double [n] (* n 2))
+(def double (fn [n] (* n 2)))
 @static
 (def limit 10)
 @test
 (contract doubles [] nil "Two doubled is four.")
-(defn doubles [] (when (!= (double 2) 4) (panic "not four")) nil)
+(def doubles (fn [] (when (!= (double 2) 4) (panic "not four")) nil))
 @test
 (contract reads-a-static [] nil "The limit is ten.")
-(defn reads-a-static [] (when (!= limit 10) (panic "not ten")) nil)
+(def reads-a-static (fn [] (when (!= limit 10) (panic "not ten")) nil))
 @test
 (contract fails [] nil "Fails on purpose.")
-(defn fails [] (println "about to fail") (panic "on purpose") nil)
+(def fails (fn [] (println "about to fail") (panic "on purpose") nil))
 (println "top level")"#,
     )
     .unwrap();
@@ -599,7 +599,7 @@ fn aba_test_runs_each_test_and_says_which_failed() {
     // a test takes nothing and gives nil
     std::fs::write(
         &file,
-        "(use aba/def)\n@test\n(contract twice [i64] i64 \"No.\")\n(defn twice [n] (* n 2))",
+        "(use aba/def)\n@test\n(contract twice [i64] i64 \"No.\")\n(def twice (fn [n] (* n 2)))",
     )
     .unwrap();
     let output = aba(&["test", file.to_str().unwrap()]);
@@ -618,7 +618,7 @@ fn aba_test_discovers_a_custom_test_annotation() {
         r#"(use aba/def)
 (defannotation smoke-test :on [function-contract] [] `[test])
 @smoke-test (contract opens-config [] nil)
-(defn opens-config [] nil)
+(def opens-config (fn [] nil))
 "#,
     )
     .unwrap();

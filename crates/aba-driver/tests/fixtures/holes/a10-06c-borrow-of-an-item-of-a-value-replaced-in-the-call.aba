@@ -17,10 +17,10 @@
 (contract View<^a> (struct [text:Ref<^a str> n:i64]) "A look at a text.")
 (contract Shelf<^a> (struct [top:Vector<View<^a>> n:i64]) "A shelf.")
 (contract first<T> [Vector<T>] Ref<T> "First.")
-(defn first [v] (get v 0))
-(defn main []
+(def first (fn [v] (get v 0)))
+(def main (fn []
   (def s "s")
   (var sh (Shelf :top [(View :text s :n 1)] :n 0))
   (def r (first (replace! sh :top [])))
-  (println (get r :text)))
+  (println (get r :text))))
 (main)

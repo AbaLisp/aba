@@ -1,5 +1,5 @@
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 (contract Token<^s> (struct [text:Ref<^s str> line:i64 own:str]) "A token.")
 (contract owns<^s> [Vector<Token<^s>>] Vector<Ref<^s str>> "Says the source, gives texts the vector owns.")
-(defn owns [ts] (var out:Vector<Ref<^s str>> []) (each [t ts] (push! out (get t :own))) out)
+(def owns (fn [ts] (var out:Vector<Ref<^s str>> []) (each [t ts] (push! out (get t :own))) out))
 (println "ran")

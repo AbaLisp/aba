@@ -1469,7 +1469,7 @@ fn lower_trait(args: &[Form], span: Span) -> Result<Expr, Diagnostic> {
 }
 
 fn lower_impl(args: &[Form], span: Span) -> Result<Expr, Diagnostic> {
-    let help = "(impl Area Point (defn area [p] 0.0)), or (impl Show Stack<T> [T:Show] ...)";
+    let help = "(impl Area Point (def area (fn [p] 0.0))), or (impl Show Stack<T> [T:Show] ...)";
     let [trait_name, ty, rest @ ..] = args else {
         return Err(bad_form(span, "`impl` needs a trait and a type", help));
     };
@@ -1495,7 +1495,7 @@ fn lower_impl(args: &[Form], span: Span) -> Result<Expr, Diagnostic> {
     let mut functions = Vec::new();
     for form in rest {
         let lowered = lower(form)?;
-        let bad = || bad_form(form.span, "an impl holds defn forms", help);
+        let bad = || bad_form(form.span, "an impl holds (def NAME (fn ...)) forms", help);
         let ExprKind::Def { binder, value, .. } = lowered.kind else {
             return Err(bad());
         };

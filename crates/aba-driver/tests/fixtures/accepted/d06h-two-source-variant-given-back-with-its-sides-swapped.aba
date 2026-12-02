@@ -3,9 +3,9 @@
 
 (contract Two<^a ^b> (variant (Both Ref<^a str> Ref<^b str>) (Left Ref<^a str>) Neither) "Two borrows.")
 (contract flip<^x ^y> [Two<^x ^y>] Two<^y ^x> "Flipped.")
-(defn flip [t] (match t (Two/Both l r) (Two/Both r l) (Two/Left l) Two/Neither Two/Neither Two/Neither))
+(def flip (fn [t] (match t (Two/Both l r) (Two/Both r l) (Two/Left l) Two/Neither Two/Neither Two/Neither)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a "a") (def b "b")
-  (println (show (flip (Two/Both a b)))))
+  (println (show (flip (Two/Both a b))))))
 (main)

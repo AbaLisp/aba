@@ -3,10 +3,10 @@
 
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var rows [[1] [2] [3]])
   (var kept:Vector<Ref<mut Vector<i64>>> [])
   (each! [row rows] (push! kept row))
   (match (get kept 0) (Some r) (push! r 5) None nil)
-  (println (show rows)))
+  (println (show rows))))
 (main)

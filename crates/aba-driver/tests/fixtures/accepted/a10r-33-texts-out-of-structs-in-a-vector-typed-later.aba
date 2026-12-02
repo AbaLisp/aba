@@ -14,14 +14,14 @@
 
 (contract Span<^a> (struct [text:Ref<^a str> at:i64]) "A span.")
 (contract eat<^a> [own Vector<Span<^a>>] nil "Takes them.")
-(defn eat [v] nil)
+(def eat (fn [v] nil))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a "a")
   (def b "b")
   (def spans ![(Span :text a :at 0) (Span :text b :at 1)])
   (var ws ![])
   (each [s spans] (push! ws (get s :text)))
   (eat spans)
-  (println (show ws)))
+  (println (show ws))))
 (main)

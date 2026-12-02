@@ -13,14 +13,14 @@
 #       if let Some(c) = cur { println!("{}", c.name); }
 #   }
 (contract Res (struct [name:str]) "A resource that says when it is dropped.")
-(impl Drop Res (defn drop! [r] (print "drop ") (println (get r :name)) nil))
+(impl Drop Res (def drop! (fn [r] (print "drop ") (println (get r :name)) nil)))
 (contract make [str] Res "A new one.")
-(defn make [n] (print "make ") (println n) (Res :name (clone n)))
+(def make (fn [n] (print "make ") (println n) (Res :name (clone n))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var cur:Option<Ref<Res>> None)
   (def f (fn [x:Res] (set! cur (Some x))))
   (do (def tmp (make "short")) (f tmp))
   (println "tmp is gone")
-  (match cur (Some c) (println (get c :name)) None nil))
+  (match cur (Some c) (println (get c :name)) None nil)))
 (main)

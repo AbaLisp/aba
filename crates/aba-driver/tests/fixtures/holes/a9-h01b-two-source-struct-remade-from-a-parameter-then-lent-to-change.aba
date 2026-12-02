@@ -16,24 +16,24 @@
 # Here `left-of` is accepted, and its caller follows the contract: the
 # result is taken to borrow only what `p` holds under ^a.
 (contract Res (struct [name:str]) "A resource that says when it is dropped.")
-(impl Drop Res (defn drop! [r] (print "drop ") (println (get r :name)) nil))
+(impl Drop Res (def drop! (fn [r] (print "drop ") (println (get r :name)) nil)))
 (contract make [str] Res "A new one.")
-(defn make [n] (print "make ") (println n) (Res :name (clone n)))
+(def make (fn [n] (print "make ") (println n) (Res :name (clone n))))
 (contract Pairing<^a ^b> (struct [left:Ref<^a Res> right:Ref<^b Res>]) "Two borrows.")
 (contract mix!<^x> [mut Pairing<^x ^x>] nil "Makes left the right.")
-(defn mix! [p] (put! p :left (get p :right)))
+(def mix! (fn [p] (put! p :left (get p :right))))
 (contract left-of<^a ^b> [Pairing<^a ^b>] Ref<^a Res> "Left, it says.")
-(defn left-of [p]
+(def left-of (fn [p]
   (var q (Pairing :left (get p :left) :right (get p :right)))
   (mix! q)
-  (get q :left))
+  (get q :left)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a (make "long"))
   (def r:Ref<Res>
     (do (def b (make "short"))
         (def p (Pairing :left a :right b))
         (left-of p)))
   (println "b is gone")
-  (println (get r :name)))
+  (println (get r :name))))
 (main)

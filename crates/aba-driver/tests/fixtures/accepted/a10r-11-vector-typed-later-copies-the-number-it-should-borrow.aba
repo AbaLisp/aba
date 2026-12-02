@@ -10,14 +10,14 @@
 #   }
 
 (contract pair! [^a mut i64 ^a mut i64] Vector<Ref<^a mut i64>> "Both, to change.")
-(defn pair! [a b] (var out ![]) (push! out a) (push! out b) out)
+(def pair! (fn [a b] (var out ![]) (push! out a) (push! out b) out))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var x 1)
   (var y 2)
   (var ps (pair! x y))
   (each! [r ps] (set! r (+ r 10)))
   (print (show x))
   (print " ")
-  (println (show y)))
+  (println (show y))))
 (main)

@@ -21,18 +21,18 @@
 
 (contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
 (contract pick<^a ^b> [^a str ^a str ^b str bool] Pairing<^a ^b> "One of two lefts.")
-(defn pick [a1 a2 b first]
-  (if first (Pairing :left a1 :right b) (Pairing :left a2 :right b)))
+(def pick (fn [a1 a2 b first]
+  (if first (Pairing :left a1 :right b) (Pairing :left a2 :right b))))
 (contract by-match<^a ^b> [^a str ^b str Option<i64>] Pairing<^a ^b> "From a match.")
-(defn by-match [a b o]
-  (match o (Some _) (Pairing :left a :right b) None (Pairing :left a :right b)))
+(def by-match (fn [a b o]
+  (match o (Some _) (Pairing :left a :right b) None (Pairing :left a :right b))))
 (contract logged<^a ^b> [^a str ^b str] Pairing<^a ^b> "Says it makes one.")
-(defn logged [a b] (do (println "making") (Pairing :left a :right b)))
+(def logged (fn [a b] (do (println "making") (Pairing :left a :right b))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a "l") (def a2 "l2") (def b "r")
   (def p (pick a a2 b false))
   (def q (by-match a b None))
   (def r (logged a b))
-  (println (show ![(get p :left) (get q :right) (get r :left)])))
+  (println (show ![(get p :left) (get q :right) (get r :left)]))))
 (main)

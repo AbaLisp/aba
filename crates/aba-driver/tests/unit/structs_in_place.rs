@@ -19,9 +19,9 @@ fn structs_in_locals_nest_change_and_return_as_before() {
 (contract Line (struct [a:Point b:Point]) "Two points.")
 (contract E (struct []) "Nothing.")
 (contract mid [Line] Point "The middle.")
-(defn mid [l] (Point :x (/ (+ (get (get l :a) :x) (get (get l :b) :x)) 2) :y (get (get l :b) :y)))
+(def mid (fn [l] (Point :x (/ (+ (get (get l :a) :x) (get (get l :b) :x)) 2) :y (get (get l :b) :y))))
 (contract f [] str "Locals, nesting, set!, put!, returns.")
-(defn f []
+(def f (fn []
   (var l (Line :a (Point :x 0 :y 0) :b (Point :x 10 :y 4)))
   (def m (mid l))
   (put! l :a m)
@@ -30,7 +30,7 @@ fn structs_in_locals_nest_change_and_return_as_before() {
   (def e (E))
   (println (show (get l :a))) (println (show (get l :b))) (println (show q))
   (println (show e))
-  (show (get (get l :a) :y)))
+  (show (get (get l :a) :y))))
 (println (f))
 (def top (Point :x 1 :y 2))
 (println (show top))
@@ -61,15 +61,15 @@ fn borrows_and_lends_of_structs_reach_the_same_values() {
 (contract Line (struct [a:Point b:Point]) "Two points.")
 (contract E (struct []) "Nothing.")
 (contract x-of! [mut Point] Ref<mut i64> "x.")
-(defn x-of! [p] (get p :x))
+(def x-of! (fn [p] (get p :x)))
 (contract a-of! [mut Line] Ref<mut Point> "a.")
-(defn a-of! [l] (get l :a))
+(def a-of! (fn [l] (get l :a)))
 (contract at! [mut Vector<Point> usize] Ref<mut Point> "Item.")
-(defn at! [v i] (get v i))
+(def at! (fn [v i] (get v i)))
 (contract bump! [mut Point] nil "Changes p.")
-(defn bump! [p] (put! p :x (+ (get p :x) 100)) nil)
+(def bump! (fn [p] (put! p :x (+ (get p :x) 100)) nil))
 (contract g [] str "Borrows and lends.")
-(defn g []
+(def g (fn []
   (var p (Point :x 1 :y 2))
   (do (def r (x-of! p)) (set! r 5))
   (bump! p)
@@ -81,7 +81,7 @@ fn borrows_and_lends_of_structs_reach_the_same_values() {
   (def old (replace! p (Point :x -1 :y -1)))
   (println (show p)) (println (show old)) (println (show (get l :a)))
   (println (show (get l :b)))
-  (show v))
+  (show v)))
 (println (g))"#;
     assert_eq!(
         printed(source),
@@ -101,11 +101,11 @@ fn structs_flow_through_matches_channels_closures_and_drops() {
 (contract Line (struct [a:Point b:Point]) "Two points.")
 (contract E (struct []) "Nothing.")
 (contract Noisy (struct [id:i64]) "Says when it goes.")
-(impl Drop Noisy (defn drop! [n] (println (show [-1 (get n :id)]))))
+(impl Drop Noisy (def drop! (fn [n] (println (show [-1 (get n :id)])))))
 (contract eat [own Noisy] nil "Takes it.")
-(defn eat [n] nil)
+(def eat (fn [n] nil))
 (contract h [] str "Matches, closures, channels, drops.")
-(defn h []
+(def h (fn []
   (def v [(Point :x 1 :y 2) (Point :x 3 :y 4)])
   (def first (match (get v 0) (Some p) (clone p) None (Point :x 0 :y 0)))
   (def ch:Chan<Point> (chan 2))
@@ -121,7 +121,7 @@ fn structs_flow_through_matches_channels_closures_and_drops() {
   (each [p v] (set! total (+ total (get p :x))))
   (println (show first)) (println (show taken))
   (println (show [(k) total]))
-  (show (if (< total 3) first taken)))
+  (show (if (< total 3) first taken))))
 (println (h))
 (println "after")"#;
     assert_eq!(
@@ -144,25 +144,25 @@ fn structs_flow_through_matches_channels_closures_and_drops() {
 fn structs_through_traits_generics_dreads_and_top_level_names() {
     let source = r#"@(derive Equal Copy) (contract Point (struct [x:i64 y:i64]) "A point.")
 (contract Tag (struct [n:i64]) "Says when it goes.")
-(impl Drop Tag (defn drop! [t] (println (show [-1 (get t :n)]))))
+(impl Drop Tag (def drop! (fn [t] (println (show [-1 (get t :n)])))))
 (trait Area "Has an area." (contract area [Self] i64 "Its area."))
-(impl Area Point (defn area [p] (* (get p :x) (get p :y))))
-(impl Show Point (defn show [p] (show [(get p :x) (get p :y)])))
+(impl Area Point (def area (fn [p] (* (get p :x) (get p :y)))))
+(impl Show Point (def show (fn [p] (show [(get p :x) (get p :y)]))))
 (contract twice<T:Copy> [T] Vector<T> "Two of it.")
-(defn twice [x] [x x])
+(def twice (fn [x] [x x]))
 (contract walk [Point i64] Point "Steps n times.")
-(defn walk [p n] (if (== n 0) p (walk (Point :x (+ (get p :x) 1) :y (get p :y)) (- n 1))))
+(def walk (fn [p n] (if (== n 0) p (walk (Point :x (+ (get p :x) 1) :y (get p :y)) (- n 1)))))
 (contract parse [bool] Result<Point str> "Maybe a point.")
-(defn parse [ok] (if ok (Ok (Point :x 4 :y 5)) (Err "no")))
+(def parse (fn [ok] (if ok (Ok (Point :x 4 :y 5)) (Err "no"))))
 (contract use-try [bool] Result<i64 str> "Tries.")
-(defn use-try [ok] (def p (try (parse ok))) (Ok (get p :y)))
+(def use-try (fn [ok] (def p (try (parse ok))) (Ok (get p :y))))
 (contract tags [] i64 "Drops through break and return.")
-(defn tags []
+(def tags (fn []
   (var i 0)
   (loop (def t (Tag :n i)) (set! i (+ i 1)) (if (< i 3) nil (break)))
   (def kept (Tag :n 10))
   (if (< i 5) (return i) nil)
-  0)
+  0))
 (println (show (area (Point :x 3 :y 4))))
 (println (show (Point :x 1 :y 2)))
 (println (show (twice (Point :x 7 :y 7))))
@@ -174,11 +174,11 @@ fn structs_through_traits_generics_dreads_and_top_level_names() {
 (println (show (resume d)))
 (def g (Point :x 2 :y 3))
 (contract sum [Point] i64 "x + y.")
-(defn sum [p] (+ (get p :x) (get p :y)))
+(def sum (fn [p] (+ (get p :x) (get p :y))))
 (println (show (sum g)))
 (var gp (Point :x 1 :y 1))
 (contract grow! [mut Point] nil "Grows.")
-(defn grow! [p] (put! p :y 99) nil)
+(def grow! (fn [p] (put! p :y 99) nil))
 (grow! gp)
 (println (show gp))"#;
     assert_eq!(
@@ -206,19 +206,19 @@ fn structs_through_traits_generics_dreads_and_top_level_names() {
 fn vectors_of_structs_keep_them_in_one_block_as_before() {
     let source = r#"@(derive Equal Hash) (contract Point (struct [x:i64 y:i64]) "A point.")
 (contract Tag (struct [n:i64]) "Says when it goes.")
-(impl Drop Tag (defn drop! [t] (println (show [-1 (get t :n)]))))
+(impl Drop Tag (def drop! (fn [t] (println (show [-1 (get t :n)])))))
 (contract at! [mut Vector<Point> usize] Ref<mut Point> "Item i.")
-(defn at! [v i] (get v i))
+(def at! (fn [v i] (get v i)))
 (contract y-at! [mut Vector<Point> usize] Ref<mut i64> "Item i's y.")
-(defn y-at! [v i] (get (get v i) :y))
+(def y-at! (fn [v i] (get (get v i) :y)))
 (contract peek [Vector<Point> usize] Ref<Point> "Item i, read.")
-(defn peek [v i] (get v i))
+(def peek (fn [v i] (get v i)))
 (contract bump! [mut i64] nil "Adds one.")
-(defn bump! [n] (set! n (+ n 1)) nil)
+(def bump! (fn [n] (set! n (+ n 1)) nil))
 (contract shift! [mut Point] nil "Moves it.")
-(defn shift! [p] (put! p :x (+ (get p :x) 1000)) nil)
+(def shift! (fn [p] (put! p :x (+ (get p :x) 1000)) nil))
 (contract r [] str "Vectors of points.")
-(defn r []
+(def r (fn []
   (var v:Vector<Point> [])
   (for [i 0 5] (push! v (Point :x i :y (* i i))))
   (put! v 1 (Point :x 11 :y 111))
@@ -243,7 +243,7 @@ fn vectors_of_structs_keep_them_in_one_block_as_before() {
   (send! ch v)
   (def back (take! ch))
   (do (def tags [(Tag :n 1) (Tag :n 2)]) (println "tags"))
-  (show back))
+  (show back)))
 (println (r))
 (var gv [(Point :x 1 :y 2)])
 (push! gv (Point :x 3 :y 4))
@@ -285,7 +285,7 @@ fn arrays_of_c_structs_cross_to_bytes_and_back() {
 (println (show (len bytes)))
 (println (show (Two bytes)))
 (contract firsts [] i32 "Reads back.")
-(defn firsts [] (match (Two bytes) (Ok back) (match (get (get back :items) 1) (Some p) (get p :b) None 0) (Err _) -1))
+(def firsts (fn [] (match (Two bytes) (Ok back) (match (get (get back :items) 1) (Some p) (get p :b) None 0) (Err _) -1)))
 (println (show (firsts)))"#;
     assert_eq!(
         printed(source),
@@ -303,16 +303,16 @@ fn options_results_and_variants_of_structs_keep_a_tag_and_their_values() {
 @(derive Equal) (contract Shape (variant (Dot Point) (Line Point Point) Empty) "A shape.")
 (contract Pin (struct [at:Option<Point> n:i64]) "Maybe at a point.")
 (contract find [Vector<Point> i64] Option<Point> "The first with x.")
-(defn find [v x]
+(def find (fn [v x]
   (var found:Option<Point> None)
   (each [p v] (when (== (get p :x) x) (set! found (Some (clone p)))))
-  found)
+  found))
 (contract half [Point] Result<Point str> "Halves when even.")
-(defn half [p] (if (== (% (get p :x) 2) 0) (Ok (Point :x (/ (get p :x) 2) :y (get p :y))) (Err "odd")))
+(def half (fn [p] (if (== (% (get p :x) 2) 0) (Ok (Point :x (/ (get p :x) 2) :y (get p :y))) (Err "odd"))))
 (contract size [Shape] i64 "How many points.")
-(defn size [s] (match s (Shape/Dot p) (get p :x) (Shape/Line a b) (+ (get a :x) (get b :x)) Shape/Empty 0))
+(def size (fn [s] (match s (Shape/Dot p) (get p :x) (Shape/Line a b) (+ (get a :x) (get b :x)) Shape/Empty 0)))
 (contract t [] str "Tagged values holding points.")
-(defn t []
+(def t (fn []
   (def v [(Point :x 1 :y 2) (Point :x 4 :y 5)])
   (def a (find v 4))
   (def b (find v 9))
@@ -337,7 +337,7 @@ fn options_results_and_variants_of_structs_keep_a_tag_and_their_values() {
   (println (show (== (Shape/Dot (Point :x 1 :y 1)) (Shape/Dot (Point :x 1 :y 1)))))
   (println (show (get v 1)))
   (println (show (match (get v 1) (Some p) (get p :y) None -1)))
-  (show (size (Shape/Line (Point :x 10 :y 0) (Point :x 20 :y 0)))))
+  (show (size (Shape/Line (Point :x 10 :y 0) (Point :x 20 :y 0))))))
 (println (t))
 (def top (Some (Point :x 5 :y 6)))
 (println (show top))"#;
@@ -369,17 +369,17 @@ fn structs_holding_text_vectors_and_drops_keep_their_order() {
     let source = r#"@(derive Equal) (contract Person (struct [name:str age:i64]) "A person.")
 (contract Team (struct [lead:Person members:Vector<Person> tag:str]) "A team.")
 (contract Noisy (struct [name:str]) "Says when it goes.")
-(impl Drop Noisy (defn drop! [n] (println (get n :name))))
+(impl Drop Noisy (def drop! (fn [n] (println (get n :name)))))
 (contract Pair (struct [a:Noisy b:Noisy]) "Two.")
 (contract Cell (struct [value:i64 next:Option<Cell>]) "A list cell.")
 (contract eat [own Noisy] nil "Takes it.")
-(defn eat [n] nil)
+(def eat (fn [n] nil))
 (contract rename! [mut Person own str] nil "New name.")
-(defn rename! [p name] (put! p :name name) nil)
+(def rename! (fn [p name] (put! p :name name) nil))
 (contract older [Person] Person "A year on.")
-(defn older [p] (Person :name (clone (get p :name)) :age (+ (get p :age) 1)))
+(def older (fn [p] (Person :name (clone (get p :name)) :age (+ (get p :age) 1))))
 (contract h [] str "Structs holding heap values.")
-(defn h []
+(def h (fn []
   (var p (Person :name "ada" :age 36))
   (rename! p "Ada")
   (def q (older p))
@@ -398,7 +398,7 @@ fn structs_holding_text_vectors_and_drops_keep_their_order() {
   (println (show cell))
   (println (show (match (get cell :next) (Some n) (get n :value) None 0)))
   (println (show (== q (Person :name "Ada" :age 37))))
-  (show (get q :name)))
+  (show (get q :name))))
 (println (h))
 (println "after")
 (def top (Person :name "top" :age 1))
@@ -434,13 +434,13 @@ fn structs_held_as_one_value_borrow_change_and_compare_as_before() {
 @(derive Equal) (contract Line (struct [a:Point b:Point]) "Two points.")
 (contract Named (struct [name:str at:Point tags:Vector<str>]) "Held.")
 (contract Tag (struct [n:i64]) "Says when it goes.")
-(impl Drop Tag (defn drop! [t] (println (show [-1 (get t :n)]))))
+(impl Drop Tag (def drop! (fn [t] (println (show [-1 (get t :n)])))))
 (contract x-of! [mut Point] Ref<mut i64> "x.")
-(defn x-of! [p] (get p :x))
+(def x-of! (fn [p] (get p :x)))
 (contract a-of! [mut Line] Ref<mut Point> "a.")
-(defn a-of! [l] (get l :a))
+(def a-of! (fn [l] (get l :a)))
 (contract bump! [mut Point] nil "Changes p.")
-(defn bump! [p] (put! p :x (+ (get p :x) 100)) nil)
+(def bump! (fn [p] (put! p :x (+ (get p :x) 100)) nil))
 (var gl (Line :a (Point :x 1 :y 1) :b (Point :x 2 :y 2)))
 (do (def ra (a-of! gl)) (put! ra :y 50))
 (println (show gl))
@@ -456,7 +456,7 @@ fn structs_held_as_one_value_borrow_change_and_compare_as_before() {
 (println (show (== gl (Line :a (Point :x 33 :y 9) :b (Point :x 5 :y 7)))))
 (var nm (Named :name "n" :at (Point :x 1 :y 2) :tags ["a"]))
 (contract tag! [mut Named] nil "Tags.")
-(defn tag! [n] (put! n :tags ["a" "b"]) (put! n :at (Point :x 7 :y 20)) nil)
+(def tag! (fn [n] (put! n :tags ["a" "b"]) (put! n :at (Point :x 7 :y 20)) nil))
 (tag! nm)
 (println (show nm))
 (println (repr nm))
@@ -496,7 +496,7 @@ fn equal_hash_and_show_read_structs_where_they_are_as_before() {
 @(derive Equal Hash) (contract Shape (variant (Dot Point) (Seg Point Point) Empty) "A shape.")
 @(derive Equal Hash) (contract Named (struct [name:str at:Option<Point> r:Result<Point str> s:Shape]) "Held.")
 (contract Loud (struct [n:i64]) "Shown its own way.")
-(impl Show Loud (defn show [l] (show [-7 (get l :n)])))
+(impl Show Loud (def show (fn [l] (show [-7 (get l :n)]))))
 (def p (Point :x 1 :y 2))
 (var gp (Point :x 1 :y 2))
 (def ps [(Point :x 1 :y 2) (Point :x 5 :y 6)])
@@ -547,15 +547,15 @@ fn equal_hash_and_show_read_structs_where_they_are_as_before() {
 #[test]
 fn structs_with_drops_are_dropped_where_they_are_in_the_same_order() {
     let source = r#"(contract Tag (struct [n:i64]) "Says when it goes.")
-(impl Drop Tag (defn drop! [t] (println (show [-1 (get t :n)]))))
+(impl Drop Tag (def drop! (fn [t] (println (show [-1 (get t :n)])))))
 (contract Pair (struct [a:Tag b:Tag]) "Two tags.")
 (contract Loud (struct [name:str inner:Tag]) "Says when it goes, then its tag.")
-(impl Drop Loud (defn drop! [l] (println (show (get l :name)))))
+(impl Drop Loud (def drop! (fn [l] (println (show (get l :name))))))
 (contract Kind (variant (One Tag) (Two Tag Tag) Zero) "Holds tags.")
 (contract make [i64] Tag "A tag.")
-(defn make [n] (Tag :n n))
+(def make (fn [n] (Tag :n n)))
 (contract scope [] nil "Locals go at the end.")
-(defn scope []
+(def scope (fn []
   (def p (Pair :a (Tag :n 1) :b (Tag :n 2)))
   (def l (Loud :name "x" :inner (Tag :n 3)))
   (make 4)
@@ -567,22 +567,22 @@ fn structs_with_drops_are_dropped_where_they_are_in_the_same_order() {
   (def z Kind/Zero)
   (def r:Result<Tag str> (Ok (Tag :n 12)))
   (println "end")
-  nil)
+  nil))
 (scope)
 (contract vec [] nil "A vector of tags.")
-(defn vec []
+(def vec (fn []
   (var v [(Tag :n 20) (Tag :n 21)])
   (push! v (Tag :n 22))
   (def popped (pop! v))
   (println "vec end")
-  nil)
+  nil))
 (vec)
 (contract pairs [] nil "A vector of pairs.")
-(defn pairs []
+(def pairs (fn []
   (def v [(Pair :a (Tag :n 30) :b (Tag :n 31)) (Pair :a (Tag :n 32) :b (Tag :n 33))])
   (def louds [(Loud :name "a" :inner (Tag :n 34))])
   (println "pairs end")
-  nil)
+  nil))
 (pairs)
 (var g (Pair :a (Tag :n 40) :b (Tag :n 41)))
 (set! g (Pair :a (Tag :n 42) :b (Tag :n 43)))
@@ -627,19 +627,19 @@ fn structs_with_drops_are_dropped_where_they_are_in_the_same_order() {
 fn vectors_of_structs_push_pop_and_lend_their_fields_as_before() {
     let source = r#"(contract Person (struct [name:str tags:Vector<str>]) "Held.")
 (contract tags-of! [mut Vector<Person> usize] Ref<mut Vector<str>> "Tags of one.")
-(defn tags-of! [v i] (get (get v i) :tags))
+(def tags-of! (fn [v i] (get (get v i) :tags)))
 (contract name-of! [mut Vector<Person> usize] Ref<mut str> "Name of one.")
-(defn name-of! [v i] (get (get v i) :name))
+(def name-of! (fn [v i] (get (get v i) :name)))
 (contract f [] str "Pushes through a borrow.")
-(defn f []
+(def f (fn []
   (var v [(Person :name "a" :tags ["x"]) (Person :name "b" :tags [])])
   (do (def t (tags-of! v 1)) (push! t "y") (push! t "z"))
   (do (def n (name-of! v 0)) (set! n "A"))
-  (show v))
+  (show v)))
 (println (f))
 (contract Point (struct [x:i64 y:i64]) "A point.")
 (contract g [] str "Pops and puts.")
-(defn g []
+(def g (fn []
   (var ps [(Point :x 1 :y 2) (Point :x 3 :y 4)])
   (def last (pop! ps))
   (push! ps (Point :x 5 :y 6))
@@ -648,7 +648,7 @@ fn vectors_of_structs_push_pop_and_lend_their_fields_as_before() {
   (def who (pop! people))
   (def none (pop! people))
   (println (show last)) (println (show who)) (println (show none))
-  (show ps))
+  (show ps)))
 (println (g))"#;
     assert_eq!(
         printed(source),
@@ -667,13 +667,13 @@ fn closures_keep_what_they_capture_in_place_as_before() {
     let source = r#"@(derive Equal Copy) (contract Point (struct [x:i64 y:i64]) "A point.")
 (contract Person (struct [name:str age:i64]) "Held.")
 (contract adder [Point] (fn [Point] Point) "Adds p.")
-(defn adder [p] (fn [q] (Point :x (+ (get p :x) (get q :x)) :y (+ (get p :y) (get q :y)))))
+(def adder (fn [p] (fn [q] (Point :x (+ (get p :x) (get q :x)) :y (+ (get p :y) (get q :y))))))
 (contract greeter [own Person i64] (fn [i64] str) "Greets.")
-(defn greeter [who n] (fn [k] (show [(get who :age) n k])))
+(def greeter (fn [who n] (fn [k] (show [(get who :age) n k]))))
 (contract both [Point own Option<Point> i64] (fn [] str) "Captures three.")
-(defn both [p o n] (fn [] (show [(show p) (show o) (show n)])))
+(def both (fn [p o n] (fn [] (show [(show p) (show o) (show n)]))))
 (contract run [] str "Uses the closures.")
-(defn run []
+(def run (fn []
   (def add (adder (Point :x 1 :y 2)))
   (println (show (add (Point :x 10 :y 20))))
   (def greet (greeter (Person :name "a" :age 30) 7))
@@ -682,7 +682,7 @@ fn closures_keep_what_they_capture_in_place_as_before() {
   (println (b))
   (var total (Point :x 0 :y 0))
   (for [i 0 3] (set! total (add total)))
-  (show total))
+  (show total)))
 (println (run))"#;
     assert_eq!(
         printed(source),
@@ -699,12 +699,12 @@ fn closures_keep_what_they_capture_in_place_as_before() {
 fn top_level_structs_are_kept_as_their_fields_as_before() {
     let source = r#"@(derive Equal Copy) (contract Point (struct [x:i64 y:i64]) "A point.")
 (contract Tag (struct [n:i64]) "Says when it goes.")
-(impl Drop Tag (defn drop! [t] (println (show [-1 (get t :n)]))))
+(impl Drop Tag (def drop! (fn [t] (println (show [-1 (get t :n)])))))
 (contract Held (struct [name:str at:Point tag:Tag]) "Holds a tag.")
 (contract bump! [mut Point] nil "Changes p.")
-(defn bump! [p] (put! p :x (+ (get p :x) 100)) nil)
+(def bump! (fn [p] (put! p :x (+ (get p :x) 100)) nil))
 (contract x-of! [mut Point] Ref<mut i64> "x.")
-(defn x-of! [p] (get p :x))
+(def x-of! (fn [p] (get p :x)))
 (contract origin Point "The origin.")
 @static
 (def origin (Point :x 0 :y 0))
@@ -712,7 +712,7 @@ fn top_level_structs_are_kept_as_their_fields_as_before() {
 (def unit (Point :x 1 :y 2))
 (var gp (Point :x 1 :y 2))
 (contract read [] i64 "Reads globals.")
-(defn read [] (+ (get origin :x) (get unit :x)))
+(def read (fn [] (+ (get origin :x) (get unit :x))))
 (println (show [(read) (get gp :y)]))
 (set! gp (Point :x 5 :y 6))
 (put! gp :y 60)
@@ -735,7 +735,7 @@ fn top_level_structs_are_kept_as_their_fields_as_before() {
 @static
 (def kept (Point :x 8 :y 9))
 (contract moved [] Point "Copies a global.")
-(defn moved [] kept)
+(def moved (fn [] kept))
 (println (show (moved)))
 (def d (dread (fn [] (do (yield) (get kept :x)))))
 (resume d)
@@ -766,7 +766,7 @@ fn each_and_next_give_items_of_structs_where_they_are_as_before() {
     let source = r#"(contract Point (struct [x:i64 y:i64]) "A point.")
 (contract Person (struct [name:str tags:Vector<str>]) "Held.")
 (contract walk [] nil "Goes over vectors.")
-(defn walk []
+(def walk (fn []
   (def ps [(Point :x 1 :y 2) (Point :x 3 :y 4)])
   (each [p ps] (println (show p)))
   (def people [(Person :name "a" :tags ["x"]) (Person :name "b" :tags [])])
@@ -780,7 +780,7 @@ fn each_and_next_give_items_of_structs_where_they_are_as_before() {
   (println (show (next! it)))
   (println (show (next! it)))
   (println (show (next! it)))
-  nil)
+  nil))
 (walk)"#;
     assert_eq!(
         printed(source),
@@ -803,11 +803,11 @@ fn each_and_next_give_items_of_structs_where_they_are_as_before() {
 #[test]
 fn equal_through_impls_reads_structs_where_they_are_as_before() {
     let source = r#"(contract Point (struct [x:i64 y:i64]) "A point.")
-(impl Equal Point (defn == [a b] (== (get a :x) (get b :x))))
+(impl Equal Point (def == (fn [a b] (== (get a :x) (get b :x)))))
 @(derive Equal) (contract Pair (struct [p:Point n:i64]) "Derived, a hook inside.")
 @(derive Equal) (contract Kind (variant (One Point) (Two Point Point) Zero) "Cases.")
 (contract check [] nil "Compares through hooks.")
-(defn check []
+(def check (fn []
   (def p (Pair :p (Point :x 1 :y 0) :n 1))
   (def q (Pair :p (Point :x 1 :y 9) :n 1))
   (def r (Pair :p (Point :x 2 :y 0) :n 1))
@@ -823,7 +823,7 @@ fn equal_through_impls_reads_structs_where_they_are_as_before() {
   (def o:Result<Point str> (Ok (Point :x 4 :y 0)))
   (def e:Result<Point str> (Err "no"))
   (println (show [(== o o) (== o e) (== e e)]))
-  nil)
+  nil))
 (check)"#;
     assert_eq!(
         printed(source),
@@ -842,11 +842,11 @@ fn types_that_hold_themselves_are_boxed_as_in_rust_as_before() {
 @(derive Equal Hash) (contract Tree (variant Leaf (Node Tree i64 Tree)) "A tree.")
 @(derive Equal) (contract Ints (variant Nil (Cons i64 Ints)) "A list.")
 (contract sum [Tree] i64 "Adds a tree.")
-(defn sum [t] (match t Tree/Leaf 0 (Tree/Node l v r) (+ (sum l) (+ v (sum r)))))
+(def sum (fn [t] (match t Tree/Leaf 0 (Tree/Node l v r) (+ (sum l) (+ v (sum r))))))
 (contract count [Ints] i64 "Length.")
-(defn count [l] (match l Ints/Nil 0 (Ints/Cons _ rest) (+ 1 (count rest))))
+(def count (fn [l] (match l Ints/Nil 0 (Ints/Cons _ rest) (+ 1 (count rest)))))
 (contract run [] nil "Self-holding values.")
-(defn run []
+(def run (fn []
   (def c (Cell :value 1 :next (Some (Cell :value 2 :next None))))
   (println (show c))
   (def d (Cell :value 1 :next (Some (Cell :value 2 :next None))))
@@ -867,7 +867,7 @@ fn types_that_hold_themselves_are_boxed_as_in_rust_as_before() {
   (var maybe:Option<Cell> None)
   (set! maybe (Some (Cell :value 9 :next None)))
   (println (show maybe))
-  nil)
+  nil))
 (run)"#;
     assert_eq!(
         printed(source),
@@ -894,7 +894,7 @@ fn channels_carry_structs_as_their_values_as_before() {
     let source = r#"(contract Point (struct [x:i64 y:i64]) "A point.")
 (contract Person (struct [name:str tags:Vector<str>]) "Held.")
 (contract run [] nil "Sends structs.")
-(defn run []
+(def run (fn []
   (def ch:Chan<Point> (chan 2))
   (send! ch (Point :x 1 :y 2))
   (send! ch (Point :x 3 :y 4))
@@ -920,7 +920,7 @@ fn channels_carry_structs_as_their_values_as_before() {
   (close! out)
   (var it out)
   (println (show (next! it)))
-  nil)
+  nil))
 (run)"#;
     assert_eq!(
         printed(source),
@@ -963,7 +963,7 @@ fn dreads_give_back_structs_as_their_values_as_before() {
 (def c (Cell :value 6 :next None))
 (println (show c))
 (contract h [] Point "In a function.")
-(defn h [] (do (def q (dread (fn [] (Point :x 10 :y 11)))) (match (resume q) (Some r) r None (Point :x 0 :y 0))))
+(def h (fn [] (do (def q (dread (fn [] (Point :x 10 :y 11)))) (match (resume q) (Some r) r None (Point :x 0 :y 0)))))
 (println (show (h)))"#;
     assert_eq!(
         printed(source),
@@ -984,14 +984,14 @@ fn dreads_give_back_structs_as_their_values_as_before() {
 #[test]
 fn show_repr_and_hash_through_impls_read_structs_where_they_are_as_before() {
     let source = r#"(contract Point (struct [x:i64 y:i64]) "A point.")
-(impl Show Point (defn show [p] (show [(get p :x) (get p :y)])))
-(impl Repr Point (defn repr [p] (show [-1 (get p :x)])))
-(impl Hash Point (defn hash [p] (hash (get p :x))))
-(impl Equal Point (defn == [a b] (== (get a :x) (get b :x))))
+(impl Show Point (def show (fn [p] (show [(get p :x) (get p :y)]))))
+(impl Repr Point (def repr (fn [p] (show [-1 (get p :x)]))))
+(impl Hash Point (def hash (fn [p] (hash (get p :x)))))
+(impl Equal Point (def == (fn [a b] (== (get a :x) (get b :x)))))
 @(derive Hash Equal) (contract Pair (struct [p:Point n:i64 tag:str]) "Derived, impls inside.")
 @(derive Hash Equal) (contract Kind (variant (One Point) (Two Point Point) Zero) "Cases.")
 (contract run [] nil "Shows and hashes through impls.")
-(defn run []
+(def run (fn []
   (def a (Pair :p (Point :x 1 :y 2) :n 3 :tag "t"))
   (def b (Pair :p (Point :x 1 :y 9) :n 3 :tag "t"))
   (println (show a))
@@ -1008,7 +1008,7 @@ fn show_repr_and_hash_through_impls_read_structs_where_they_are_as_before() {
   (def r:Result<Point str> (Ok (Point :x 1 :y 1)))
   (println (show r))
   (println (repr (Point :x 3 :y 3)))
-  nil)
+  nil))
 (run)"#;
     assert_eq!(
         printed(source),
@@ -1030,12 +1030,12 @@ fn show_repr_and_hash_through_impls_read_structs_where_they_are_as_before() {
 #[test]
 fn vectors_of_structs_through_impls_read_items_where_they_are_as_before() {
     let source = r#"(contract Point (struct [x:i64 y:i64]) "A point.")
-(impl Show Point (defn show [p] (show [(get p :x)])))
-(impl Hash Point (defn hash [p] (hash (get p :x))))
-(impl Equal Point (defn == [a b] (== (get a :x) (get b :x))))
+(impl Show Point (def show (fn [p] (show [(get p :x)]))))
+(impl Hash Point (def hash (fn [p] (hash (get p :x)))))
+(impl Equal Point (def == (fn [a b] (== (get a :x) (get b :x)))))
 @(derive Hash Equal) (contract Pair (struct [p:Point n:i64]) "Impls inside.")
 (contract run [] nil "Vectors through impls.")
-(defn run []
+(def run (fn []
   (def v [(Point :x 1 :y 2) (Point :x 3 :y 4)])
   (def w [(Point :x 1 :y 9) (Point :x 3 :y 9)])
   (def u [(Point :x 1 :y 9)])
@@ -1049,7 +1049,7 @@ fn vectors_of_structs_through_impls_read_items_where_they_are_as_before() {
   (var s (Point :x 0 :y 0))
   (def old (replace! s (Point :x 8 :y 8)))
   (println (show [old s]))
-  nil)
+  nil))
 (run)"#;
     assert_eq!(
         printed(source),
@@ -1070,10 +1070,10 @@ fn the_repl_shows_and_drops_structs_where_they_are_as_before() {
         r#"(contract Point (struct [x:i64 y:i64]) "P.")"#,
         r#"(Point :x 1 :y 2)"#,
         r#"(contract Tag (struct [n:i64]) "T.")"#,
-        r#"(impl Drop Tag (defn drop! [t] (println (show (get t :n)))))"#,
+        r#"(impl Drop Tag (def drop! (fn [t] (println (show (get t :n))))))"#,
         r#"(Tag :n 7)"#,
         r#"(contract Q (struct [p:Point s:str]) "Q.")"#,
-        r#"(impl Repr Point (defn repr [p] (show [-1 (get p :x)])))"#,
+        r#"(impl Repr Point (def repr (fn [p] (show [-1 (get p :x)]))))"#,
         r#"(Q :p (Point :x 3 :y 4) :s "q")"#,
         r#"(Point :x 5 :y 6)"#,
         r#"(Some (Point :x 8 :y 9))"#,

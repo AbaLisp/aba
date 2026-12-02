@@ -9,10 +9,10 @@
 #   }
 
 (contract fill! [mut Vector<str>] nil "Adds one.")
-(defn fill! [v] (push! v "x"))
+(def fill! (fn [v] (push! v "x")))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v ![])
   (fill! v)
-  (println (show v)))
+  (println (show v))))
 (main)

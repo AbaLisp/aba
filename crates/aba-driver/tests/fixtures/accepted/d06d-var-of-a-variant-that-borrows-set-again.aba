@@ -4,10 +4,10 @@
 (contract Tok<^s> (variant (Word Ref<^s str>) End) "A token.")
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a "a") (def b "b")
   (var t (Tok/Word a))
   (set! t (Tok/Word b))
   (match t (Tok/Word w) (println w) Tok/End nil)
-  (println (show (== 1 1))))
+  (println (show (== 1 1)))))
 (main)

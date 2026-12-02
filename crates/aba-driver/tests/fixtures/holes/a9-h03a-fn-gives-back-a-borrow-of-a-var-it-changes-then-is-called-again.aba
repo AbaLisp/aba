@@ -19,16 +19,16 @@
 # The result borrows `f` only to read, so `f` is called again while `r1`
 # lives, and the second call drops what `r1` points at.
 (contract Res (struct [name:str]) "A resource that says when it is dropped.")
-(impl Drop Res (defn drop! [r] (print "drop ") (println (get r :name)) nil))
+(impl Drop Res (def drop! (fn [r] (print "drop ") (println (get r :name)) nil)))
 (contract make [str] Res "A new one.")
-(defn make [n] (print "make ") (println n) (Res :name (clone n)))
+(def make (fn [n] (print "make ") (println n) (Res :name (clone n))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v [(make "first")])
   (var n 0)
   (def f (fn [] (set! n (+ n 1)) (when (> n 1) (match (pop! v) (Some p) (println "popped") None nil)) (get v 0)))
   (def r1:Option<Ref<Res>> (f))
   (def r2:Option<Ref<Res>> (f))
   (println "called twice")
-  (match r1 (Some x) (println (get x :name)) None nil))
+  (match r1 (Some x) (println (get x :name)) None nil)))
 (main)

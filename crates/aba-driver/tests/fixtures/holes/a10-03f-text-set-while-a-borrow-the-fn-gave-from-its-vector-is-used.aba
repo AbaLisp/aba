@@ -15,7 +15,7 @@
 #   rustc: error[E0506]: cannot assign to `t` because it is borrowed
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var words:Vector<Ref<str>> [])
   (def keep! (fn [s:Ref<str>] (push! words s) (match (get words 0) (Some w) w None s)))
   (var t "a")
@@ -23,5 +23,5 @@
   (keep! t)
   (def first:Ref<str> (keep! z))
   (set! t "b")
-  (println first))
+  (println first)))
 (main)

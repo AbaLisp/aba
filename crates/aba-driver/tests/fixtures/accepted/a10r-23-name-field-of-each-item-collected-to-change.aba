@@ -13,12 +13,12 @@
 
 (contract Item (struct [name:String tags:Vector<str>]) "An item.")
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var items ![(Item :name (own-text "a") :tags ![]) (Item :name (own-text "b") :tags ![])])
   (var names:Vector<Ref<mut String>> ![])
   (each! [it items] (push! names (get it :name)))
   (each! [n names] (push! n "!"))
   (print (text-view (get (get items 0) :name)))
   (print " ")
-  (println (text-view (get (get items 1) :name))))
+  (println (text-view (get (get items 1) :name)))))
 (main)

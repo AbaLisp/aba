@@ -20,12 +20,12 @@
 #   }
 
 (contract N (struct [name:String]) "Says when it is dropped.")
-(impl Drop N (defn drop! [n] (print "drop ") (println (text-view (get n :name))) nil))
+(impl Drop N (def drop! (fn [n] (print "drop ") (println (text-view (get n :name))) nil)))
 (contract mk [str] N "Makes one.")
-(defn mk [s] (N :name (own-text s)))
+(def mk (fn [s] (N :name (own-text s))))
 (contract Holder (struct [slot:Option<N> items:Vector<N>]) "Holds some.")
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var h (Holder :slot (Some (mk "slot")) :items ![(mk "i1")]))
   (put! h :slot (Some (mk "new")))
   (println "put")
@@ -35,5 +35,5 @@
   (put! h :items ![])
   (println "cleared")
   (put! h :slot None)
-  (println "end"))
+  (println "end")))
 (main)

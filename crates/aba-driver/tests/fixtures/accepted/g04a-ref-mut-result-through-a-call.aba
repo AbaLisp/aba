@@ -16,17 +16,17 @@
 
 (contract Item (struct [name:String qty:i64]) "A thing.")
 (contract item! [mut Vector<Item> usize] Ref<mut Item> "Item i, to change.")
-(defn item! [v i] (get v i))
+(def item! (fn [v i] (get v i)))
 (contract name! [mut Item] Ref<mut String> "Its name, to change.")
-(defn name! [it] (get it :name))
+(def name! (fn [it] (get it :name)))
 (contract item2! [mut Vector<Item> usize] Ref<mut Item> "What item! gives.")
-(defn item2! [v i] (item! v i))
+(def item2! (fn [v i] (item! v i)))
 (contract name-at! [mut Vector<Item> usize] Ref<mut String> "The name of item i, to change.")
-(defn name-at! [v i] (name! (item! v i)))
+(def name-at! (fn [v i] (name! (item! v i))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v ![(Item :name (own-text "a") :qty 1)])
   (push! (name-at! v 0) "!")
   (put! (item2! v 0) :qty 5)
-  (println (show v)))
+  (println (show v))))
 (main)

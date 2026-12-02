@@ -15,13 +15,13 @@
 
 (contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
 (contract left-of<^a ^b> [Pairing<^a ^b>] Ref<^a str> "The left one.")
-(defn left-of [p] (match p (Pairing :left x) x))
+(def left-of (fn [p] (match p (Pairing :left x) x)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a "left")
   (def l:Ref<str>
     (do (def b "right")
         (def p (Pairing :left a :right b))
         (left-of p)))
-  (println l))
+  (println l)))
 (main)

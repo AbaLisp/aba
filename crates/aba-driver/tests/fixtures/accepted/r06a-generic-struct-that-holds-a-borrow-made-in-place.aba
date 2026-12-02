@@ -15,11 +15,11 @@
 (contract Wrap<^a T> (struct [item:Ref<^a T>]) "Holds a borrow of any type.")
 (contract View<^a T> (struct [items:Ref<^a Vector<T>> at:usize]) "A view of a vector.")
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def x "a")
   (def p (Wrap :item x))
   (println (get p :item))
   (def v ![1 2 3])
   (def w (View :items v :at 0))
-  (println (show (get (get w :items) (get w :at)))))
+  (println (show (get (get w :items) (get w :at))))))
 (main)

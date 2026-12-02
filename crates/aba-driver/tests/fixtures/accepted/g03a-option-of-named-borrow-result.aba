@@ -12,12 +12,12 @@
 #   }
 
 (contract find [^s Vector<str> str] Option<Ref<^s str>> "The word equal to the key, lent from the words.")
-(defn find [words key]
+(def find (fn [words key]
   (each [w words] (when (== w key) (return (Some w))))
-  None)
+  None))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def words !["a" "b"])
   (def found (find words (show 1)))
-  (println (show found)))
+  (println (show found))))
 (main)

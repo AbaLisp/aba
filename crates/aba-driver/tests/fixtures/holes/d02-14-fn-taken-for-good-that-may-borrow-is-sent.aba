@@ -4,8 +4,8 @@
 (contract Op (alias (fn [] i64)) "A fn.")
 (contract Task (struct [name:str run:Op]) "A task.")
 (contract send-it [Chan<Op> own (fn [] i64)] nil "Sends it.")
-(defn send-it [ch f] (send! ch f))
+(def send-it (fn [ch f] (send! ch f)))
 (contract main [] nil "Runs.")
-(defn main []
-  (println "x"))
+(def main (fn []
+  (println "x")))
 (main)

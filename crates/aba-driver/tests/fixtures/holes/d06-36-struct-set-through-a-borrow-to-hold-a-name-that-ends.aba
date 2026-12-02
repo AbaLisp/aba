@@ -5,11 +5,11 @@
 (contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a "a")
   (var p (Pairing :left a :right a))
   (do (def b "b")
       (def r:Ref<mut Pairing> p)
       (set! r (Pairing :left a :right b)))
-  (println (get p :right)))
+  (println (get p :right))))
 (main)

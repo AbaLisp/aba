@@ -1,11 +1,11 @@
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 (contract Res (struct [name:str]) "A resource that says when it is dropped.")
-(impl Drop Res (defn drop! [r] (print "drop ") (println (get r :name)) nil))
+(impl Drop Res (def drop! (fn [r] (print "drop ") (println (get r :name)) nil)))
 (contract make [str] Res "A new one.")
-(defn make [n] (Res :name (clone n)))
+(def make (fn [n] (Res :name (clone n))))
 (contract Pairing<^a ^b> (struct [left:Ref<^a Res> right:Ref<^b Res>]) "Two borrows.")
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a (make "long"))
   (def b (make "other"))
   (var seen:Vector<Ref<Res>> ![])
@@ -19,5 +19,5 @@
   (var g (fn [s:str] (set! count (+ count 1)) (push! names (clone s))))
   (g "x")
   (g (get b :name))
-  (println (show ![count (len names)])))
+  (println (show ![count (len names)]))))
 (main)

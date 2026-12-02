@@ -13,11 +13,11 @@
 #   rustc: error[E0382]: use of moved value: `f`
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def o (Some [1 2 3]))
   (var sink:Vector<Vector<i64>> [])
   (def f (fn [] (match o (Some v) (push! sink v) None nil) nil))
   (f)
   (f)
-  (println (show sink)))
+  (println (show sink))))
 (main)

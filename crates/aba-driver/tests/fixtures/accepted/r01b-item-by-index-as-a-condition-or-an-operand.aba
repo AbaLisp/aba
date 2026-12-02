@@ -11,7 +11,7 @@
 #   println!("{}", nums.len() + nums[0] as usize);
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def flags ![true false])
   (def nums:Vector<usize> ![3 2 5])
   (if (get flags 0) (println "yes") (println "no"))
@@ -19,5 +19,5 @@
   (println (show (* 2 (get nums 1))))
   (println (show (== (get nums 1) 2)))
   (println (show (< (get nums 1) (get nums 2))))
-  (println (show (+ (len nums) (get nums 0)))))
+  (println (show (+ (len nums) (get nums 0))))))
 (main)

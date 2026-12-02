@@ -17,7 +17,7 @@
 
 (contract Tok<^a> (variant (Word Ref<^a str>) (Num i64) End) "A token.")
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a "a")
   (def ws:Vector<Ref<str>>
     (do
@@ -26,5 +26,5 @@
       (each [t toks]
         (match t (Tok/Word w) (push! out w) (Tok/Num n) nil Tok/End nil))
       out))
-  (println (show ws)))
+  (println (show ws))))
 (main)

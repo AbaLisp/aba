@@ -8,16 +8,16 @@
 # Here pick is accepted, so the caller believes the result borrows only
 # `a`, and `l` outlives `b`.
 (contract Res (struct [name:str]) "A resource that says when it is dropped.")
-(impl Drop Res (defn drop! [r] (println "dropped:") (println (get r :name)) nil))
+(impl Drop Res (def drop! (fn [r] (println "dropped:") (println (get r :name)) nil)))
 (contract Tok<^s> (struct [text:Ref<^s Res>]) "One borrow.")
 (contract pick<^a ^b> [Ref<^a Res> Ref<^b Res>] Tok<^a> "Says it holds x, holds y.")
-(defn pick [x y] (Tok :text y))
+(def pick (fn [x y] (Tok :text y)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a (Res :name "a"))
   (def l:Tok
     (do (def b (Res :name "b"))
         (pick a b)))
   (println "b is gone, and l still reads it:")
-  (println (get (get l :text) :name)))
+  (println (get (get l :text) :name))))
 (main)

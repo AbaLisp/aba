@@ -13,9 +13,9 @@
 #   }
 
 (contract for-each!<T> [Vector<T> mut (fn mut [T] nil)] nil "Calls f with each item.")
-(defn for-each! [items f] (each [x items] (f x)))
+(def for-each! (fn [items f] (each [x items] (f x))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var total:i64 0)
   (var add (fn own [x:i64] (set! total (+ total x)) (println (show total)) nil))
   (var inputs:Vector<i64> ![1 2 3])
@@ -23,5 +23,5 @@
   (var v:Vector<i64> ![4 5])
   (for-each! v add)
   (push! v 6)
-  (for-each! v add))
+  (for-each! v add)))
 (main)

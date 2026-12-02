@@ -15,18 +15,18 @@
 #   }
 
 (contract N (struct [name:str]) "Says when it is dropped.")
-(impl Drop N (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(impl Drop N (def drop! (fn [n] (print "drop ") (println (get n :name)) nil)))
 (contract mk [str] N "Makes one.")
-(defn mk [s] (N :name (clone s)))
+(def mk (fn [s] (N :name (clone s))))
 (contract size [N] usize "The length of its name.")
-(defn size [n] (len (get n :name)))
+(def size (fn [n] (len (get n :name))))
 (contract total [Vector<N>] usize "Both lengths.")
-(defn total [v] (+ (size (get v 0)) (size (get v 1))))
+(def total (fn [v] (+ (size (get v 0)) (size (get v 1)))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def v ![(mk "v1") (mk "v22")])
   (println (show (total v)))
   (var i 0)
   (while (< i (len v)) (println (show (size (get v i)))) (set! i (+ i 1)))
-  (println "end"))
+  (println "end")))
 (main)

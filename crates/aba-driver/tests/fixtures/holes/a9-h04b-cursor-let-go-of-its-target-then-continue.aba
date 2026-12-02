@@ -16,16 +16,16 @@
 #       println!("{}", rows.len());
 #   }
 (contract Res (struct [name:str]) "A resource that says when it is dropped.")
-(impl Drop Res (defn drop! [r] (print "drop ") (println (get r :name)) nil))
+(impl Drop Res (def drop! (fn [r] (print "drop ") (println (get r :name)) nil)))
 (contract make [str] Res "A new one.")
-(defn make [n] (print "make ") (println n) (Res :name (clone n)))
+(def make (fn [n] (print "make ") (println n) (Res :name (clone n))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var rows [[(make "a")] [(make "b")]])
   (var other [[(make "o")]])
   (var cur:Ref<mut Vector<Res>> (get rows 1))
   (for [i 0 2]
     (when (== i 1) (push! cur (make "late")))
     (set! cur (get other (do (match (pop! rows) (Some p) (println "popped") None nil) (if (== i 0) (continue) nil) 0))))
-  (println (show (len rows))))
+  (println (show (len rows)))))
 (main)

@@ -1,5 +1,5 @@
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 (contract Token<^s> (struct [text:Ref<^s str> line:i64 own:str]) "A token.")
 (contract item-of<^s> [Vector<Token<^s>>] Option<Ref<^s Token<^s>>> "Says the source, gives an item of the vector.")
-(defn item-of [ts] (get ts 0))
+(def item-of (fn [ts] (get ts 0)))
 (println "ran")

@@ -5,16 +5,16 @@ use aba_driver::session::{Event, Outcome, with_big_stack};
 use crate::support::{failure, run, run_steps};
 
 const DOUBLE: &str = r#"(contract double [i64] i64 "Double a number.")
-(defn double [n] (* n 2))"#;
+(def double (fn [n] (* n 2)))"#;
 
 const QUAD: &str = r#"(contract quad [i64] i64 "Four times a number.")
-(defn quad [n] (double (double n)))"#;
+(def quad (fn [n] (double (double n))))"#;
 
 const ADD: &str = r#"(contract add! [mut Vector<i64> i64] nil "Add an item.")
-(defn add! [items item] (push! items item))"#;
+(def add! (fn [items item] (push! items item)))"#;
 
 const DOWN: &str = r#"(contract down [i64] i64 "Count down to zero.")
-(defn down [n] (if (== n 0) 0 (down (- n 1))))"#;
+(def down (fn [n] (if (== n 0) 0 (down (- n 1)))))"#;
 
 #[test]
 fn an_expression_prints_its_value_and_type() {
@@ -102,16 +102,16 @@ fn functions_run_against_their_contracts() {
         ),
         (
             r#"(contract fact [i64] i64 "Factorial.")
-(defn fact [n] (if (< n 2) 1 (* n (fact (- n 1)))))
+(def fact (fn [n] (if (< n 2) 1 (* n (fact (- n 1))))))
 (fact 5)"#
                 .to_string(),
             "120:i64",
         ),
         (
             r#"(contract score [str usize] usize "Score a visitor.")
-(defn score [name visits]
+(def score (fn [name visits]
   (def doubled (* visits 2))
-  (+ doubled (len name)))
+  (+ doubled (len name))))
 (score "Ada" 2)"#
                 .to_string(),
             "7:usize",
@@ -158,10 +158,10 @@ fn failing_sources() -> Vec<(String, Code)> {
         ("(def x:int 1)".to_string(), Code::UnknownType),
         ("(enum E [A B])".to_string(), Code::BadForm),
         ("(quote x)".to_string(), Code::NotInV0),
-        ("(defn f [n] n)".to_string(), Code::MissingContract),
+        ("(def f (fn [n] n))".to_string(), Code::MissingContract),
         ("(def f (fn [n:i64] n))".to_string(), Code::MissingContract),
         (
-            "(contract d [i64] i64 \"D.\")\n(defn d [a b] a)".to_string(),
+            "(contract d [i64] i64 \"D.\")\n(def d (fn [a b] a))".to_string(),
             Code::ContractMismatch,
         ),
         (
@@ -187,7 +187,7 @@ fn failing_sources() -> Vec<(String, Code)> {
         (r#"(if true 1 "a")"#.to_string(), Code::TypeMismatch),
         ("(var c 0) (set! c \"a\")".to_string(), Code::TypeMismatch),
         (
-            "(contract d [i64] i64 \"D.\")\n(defn d [n] \"x\")".to_string(),
+            "(contract d [i64] i64 \"D.\")\n(def d (fn [n] \"x\"))".to_string(),
             Code::TypeMismatch,
         ),
         (
@@ -271,11 +271,11 @@ fn calls_more_than_ten_thousand_deep_panic() {
 
 #[test]
 fn a_panic_names_the_calls_that_led_to_it() {
-    let mut source = String::from("(contract boom [] i64 \"B.\")\n(defn boom [] (/ 1 0))\n");
+    let mut source = String::from("(contract boom [] i64 \"B.\")\n(def boom (fn [] (/ 1 0)))\n");
     let mut previous = "boom".to_string();
     for n in 1..=7 {
         source.push_str(&format!(
-            "(contract f{n} [] i64 \"F.\")\n(defn f{n} [] ({previous}))\n"
+            "(contract f{n} [] i64 \"F.\")\n(def f{n} (fn [] ({previous})))\n"
         ));
         previous = format!("f{n}");
     }
@@ -298,7 +298,7 @@ fn a_run_stops_at_the_first_failure_and_keeps_what_came_before() {
 fn doc_explains_forms_built_ins_and_types() {
     let names = [
         "def",
-        "defn",
+        "let",
         "contract",
         "len",
         "str",
@@ -366,12 +366,12 @@ fn an_unknown_name_is_told_of_a_close_name_an_import_brings() {
 fn a_generic_copy_made_by_a_form_that_fails_its_borrow_check_is_made_again() {
     let steps = crate::support::run_steps(&[
         r#"(contract at! [mut Vector<i64> usize] Ref<mut i64> "Item i, to change.")
-(defn at! [v i] (get v i))
+(def at! (fn [v i] (get v i)))
 (contract first-of<T> [Vector<T>] Option<Ref<T>> "The first item.")
-(defn first-of [v] (get v 0))"#,
+(def first-of (fn [v] (get v 0)))"#,
         // first-of<i64> is made here, and the form then fails
         r#"(contract bad [] nil "Fails the borrow check.")
-(defn bad [] (def k (first-of [1 2])) (var v [1]) (def r (at! v 0)) (pop! v) (set! r 1) nil)"#,
+(def bad (fn [] (def k (first-of [1 2])) (var v [1]) (def r (at! v 0)) (pop! v) (set! r 1) nil))"#,
         "(first-of [3 4])",
     ]);
     assert_eq!(steps[1].outcome, Outcome::Failed, "{}", steps[1].text);

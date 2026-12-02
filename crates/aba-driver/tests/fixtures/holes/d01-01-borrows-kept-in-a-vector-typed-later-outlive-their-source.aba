@@ -3,10 +3,10 @@
 # which is dropped at the end of its block while `kept` lives on.
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var kept [])
   (do
     (def names ["x" "y"])
     (each [s names] (push! kept s)))
-  (println (show kept)))
+  (println (show kept))))
 (main)

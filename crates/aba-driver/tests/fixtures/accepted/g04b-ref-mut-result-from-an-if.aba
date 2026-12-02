@@ -12,12 +12,12 @@
 
 (contract Item (struct [name:str qty:i64]) "A thing.")
 (contract pick! [^a mut Item ^a mut Item bool] Ref<^a mut Item> "One of two, to change.")
-(defn pick! [a b first?] (if first? a b))
+(def pick! (fn [a b first?] (if first? a b)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var a (Item :name "a" :qty 1))
   (var b (Item :name "b" :qty 1))
   (put! (pick! a b false) :qty 9)
   (println (show a))
-  (println (show b)))
+  (println (show b))))
 (main)

@@ -2,14 +2,14 @@
 # With a `Noisy` that has `impl Drop`, Rust takes the same: `fn maker() -> impl Fn() -> usize { let n = ..; move || n.name.len() }`.
 
 (contract Noisy (struct [name:str]) "Says when it is dropped.")
-(impl Drop Noisy (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(impl Drop Noisy (def drop! (fn [n] (print "drop ") (println (get n :name)) nil)))
 (contract eat [own Noisy] nil "Takes a Noisy.")
-(defn eat [n] nil)
+(def eat (fn [n] nil))
 (contract maker [] (fn own [] usize) "A fn that owns a Noisy.")
-(defn maker [] (def n (Noisy :name "made")) (fn own [] (len (get n :name))))
+(def maker (fn [] (def n (Noisy :name "made")) (fn own [] (len (get n :name)))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def f (maker))
   (println (show (f)))
-  (println "end"))
+  (println "end")))
 (main)

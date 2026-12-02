@@ -4,9 +4,9 @@
 (contract Tok<^s> (variant (Word Ref<^s str>) End) "A token.")
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def s "abc")
   (def t (Tok/Word s))
   (def u s)
-  (println (show t)))
+  (println (show t))))
 (main)

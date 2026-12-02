@@ -2,13 +2,13 @@
 # Rust refuses the same: `a.push_str(..)` while `words` holds a `&a`.
 
 (contract feed [own (fn mut [Ref<str>] i64) Ref<str>] i64 "Calls f with s.")
-(defn feed [f s] (var g f) (g s))
+(def feed (fn [f s] (var g f) (g s)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var a "a")
   (var words:Vector<Ref<str>> [])
   (def keep! (fn [s:Ref<str>] (push! words s) nil))
   (keep! a)
   (push! a "!")
-  (println (show words)))
+  (println (show words))))
 (main)

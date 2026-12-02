@@ -2,11 +2,11 @@
 # Rust takes the same: `move || { refs.pop(); refs.len() + size(&label) }`.
 
 (contract size [Ref<str>] usize "How long.")
-(defn size [s] (len s))
+(def size (fn [s] (len s)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a "a") (def label "label")
   (var refs:Vector<Ref<str>> ![a])
   (var f (fn own [] (pop! refs) (+ (len refs) (size label))))
-  (println (show (f))))
+  (println (show (f)))))
 (main)

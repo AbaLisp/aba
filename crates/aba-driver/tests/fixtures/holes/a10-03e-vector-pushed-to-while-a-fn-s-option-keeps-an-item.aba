@@ -14,12 +14,12 @@
 #   rustc: error[E0502]: cannot borrow `rows` as mutable because it is also borrowed as immutable
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var best:Option<Ref<Vector<i64>>> None)
   (def note! (fn [s:Ref<Vector<i64>>] (match best (Some b) (println (show b)) None nil) (set! best (Some s)) nil))
   (var rows [[1] [2]])
   (each [r rows] (note! r))
   (push! rows [3])
   (def z [9])
-  (note! z))
+  (note! z)))
 (main)

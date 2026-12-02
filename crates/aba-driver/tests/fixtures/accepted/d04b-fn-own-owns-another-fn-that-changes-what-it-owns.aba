@@ -2,12 +2,12 @@
 # Rust takes the same: `let mut outer = move || inner() + inner();` with an `inner` that is `FnMut`.
 
 (contract Noisy (struct [name:str]) "Says when it is dropped.")
-(impl Drop Noisy (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(impl Drop Noisy (def drop! (fn [n] (print "drop ") (println (get n :name)) nil)))
 (contract View<^a> (struct [text:Ref<^a str> n:i64]) "A look at a text.")
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var count 0)
   (var inner (fn own [] (set! count (+ count 1)) count))
   (var outer (fn own [] (+ (inner) (inner))))
-  (println (show (outer))))
+  (println (show (outer)))))
 (main)

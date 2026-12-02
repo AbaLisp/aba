@@ -1,6 +1,6 @@
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def nums ![1 2])
-  (match (get nums 0) 1 (println "one") _ (println "other")))
+  (match (get nums 0) 1 (println "one") _ (println "other"))))
 (main)

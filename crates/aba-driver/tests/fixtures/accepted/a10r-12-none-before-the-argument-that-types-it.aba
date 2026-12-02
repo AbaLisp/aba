@@ -7,12 +7,12 @@
 #   }
 
 (contract both<T> [own Option<T> own Option<T>] Vector<T> "What they hold.")
-(defn both [a b]
+(def both (fn [a b]
   (var out:Vector<T> ![])
   (match a (Some x) (push! out x) None nil)
   (match b (Some y) (push! out y) None nil)
-  out)
+  out))
 (contract main [] nil "Runs.")
-(defn main []
-  (println (show (both None (Some 2)))))
+(def main (fn []
+  (println (show (both None (Some 2))))))
 (main)

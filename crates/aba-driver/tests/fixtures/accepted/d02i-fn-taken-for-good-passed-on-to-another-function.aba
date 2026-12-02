@@ -4,13 +4,13 @@
 (contract Op (alias (fn [] i64)) "A fn.")
 (contract Task (struct [name:str run:Op]) "A task.")
 (contract call [own (fn [] usize)] usize "Calls it.")
-(defn call [f] (f))
+(def call (fn [f] (f)))
 (contract pass [own (fn [] usize)] usize "Passes it on.")
-(defn pass [f] (call f))
+(def pass (fn [f] (call f)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v ![1 2 3])
   (println (show (pass (fn [] (len v)))))
   (push! v 4)
-  (println (show v)))
+  (println (show v))))
 (main)

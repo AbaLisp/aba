@@ -17,7 +17,7 @@
 
 (contract State (variant (Run i64) Done) "A state.")
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var states ![(State/Run 1) (State/Run 2) State/Done])
   (each! [s states]
     (match s
@@ -25,5 +25,5 @@
       State/Done nil))
   (var d 0)
   (each [s states] (match s State/Done (set! d (+ d 1)) (State/Run _) nil))
-  (println (show d)))
+  (println (show d))))
 (main)

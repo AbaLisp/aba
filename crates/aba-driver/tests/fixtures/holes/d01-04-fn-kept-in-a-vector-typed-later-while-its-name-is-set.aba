@@ -3,10 +3,10 @@
 # which is then set while `fs` is still used.
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var n 0)
   (var fs [])
   (push! fs (fn [] (set! n (+ n 1)) n))
   (set! n 5)
-  (println (show (len fs))))
+  (println (show (len fs)))))
 (main)

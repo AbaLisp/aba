@@ -2,18 +2,18 @@
 # With a `Noisy` that has `impl Drop`, Rust takes the same for a parameter lent and for one taken.
 
 (contract Noisy (struct [name:str]) "Says when it is dropped.")
-(impl Drop Noisy (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(impl Drop Noisy (def drop! (fn [n] (print "drop ") (println (get n :name)) nil)))
 (contract eat [own Noisy] nil "Takes a Noisy.")
-(defn eat [n] nil)
+(def eat (fn [n] nil))
 (contract Len (alias (fn [] usize)) "A fn that gives a length.")
 (contract use-it [Noisy] usize "Reads one it was lent, through a fn.")
-(defn use-it [n] (def f (fn [] (len (get n :name)))) (f))
+(def use-it (fn [n] (def f (fn [] (len (get n :name)))) (f)))
 (contract take-it [own Noisy] usize "Reads one it took, through a fn.")
-(defn take-it [n] (def f (fn [] (len (get n :name)))) (f))
+(def take-it (fn [n] (def f (fn [] (len (get n :name)))) (f)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def n (Noisy :name "n"))
   (println (show (use-it n)))
   (println (show (take-it n)))
-  (println "end"))
+  (println "end")))
 (main)

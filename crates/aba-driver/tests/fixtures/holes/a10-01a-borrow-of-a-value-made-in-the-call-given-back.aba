@@ -11,8 +11,8 @@
 
 (contract main [] nil "Runs.")
 (contract pass [Ref<str>] Ref<str> "Passes.")
-(defn pass [s] s)
-(defn main []
+(def pass (fn [s] s))
+(def main (fn []
   (def r:Ref<str> (pass (show 5)))
-  (println r))
+  (println r)))
 (main)

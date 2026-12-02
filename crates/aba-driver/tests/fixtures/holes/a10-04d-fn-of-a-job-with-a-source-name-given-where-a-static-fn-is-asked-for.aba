@@ -18,12 +18,12 @@
 (contract Run<^a> (alias (fn ^a [] nil)) "A fn that borrows.")
 (contract Job<^a> (struct [name:str run:Run<^a>]) "A job.")
 (contract start [own (fn ^static [] nil)] nil "Weaves it.")
-(defn start [g] (weave g) nil)
+(def start (fn [g] (weave g) nil))
 (contract start-job<^a> [own Job<^a>] nil "Weaves a job.")
-(defn start-job [j] (match j (Job :run r) (start r)) nil)
-(defn main []
+(def start-job (fn [j] (match j (Job :run r) (start r)) nil))
+(def main (fn []
   (var v [1 2 3])
   (start-job (Job :name "j" :run (fn [] (println (show (len v))) nil)))
   (push! v 4)
-  (println "end"))
+  (println "end")))
 (main)

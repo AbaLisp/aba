@@ -3,11 +3,11 @@
 
 (contract Tok<^s> (variant (Word Ref<^s str>) End) "A token.")
 (contract lex<^s> [Ref<^s str>] Vector<Tok<^s>> "One word and the end.")
-(defn lex [code] ![(Tok/Word code) Tok/End])
+(def lex (fn [code] ![(Tok/Word code) Tok/End]))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def code "hi")
   (def toks (lex code))
   (println (show toks))
-  (println (show (len toks))))
+  (println (show (len toks)))))
 (main)

@@ -4,12 +4,12 @@
 (contract Count (alias (fn mut [] i64)) "A fn that counts.")
 (contract Next (alias (fn mut [] Option<Ref<str>>)) "A fn that gives the next word.")
 (contract run [own (fn mut [] usize)] usize "Calls it once.")
-(defn run [f] (var g f) (g))
+(def run (fn [f] (var g f) (g)))
 (contract spawn [own (fn ^static [] i64)] i64 "Takes a fn that borrows nothing.")
-(defn spawn [f] (f))
+(def spawn (fn [f] (f)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a "a")
   (var words:Vector<Ref<str>> ![a a])
-  (println (show (run (fn own [] (pop! words) (len words))))))
+  (println (show (run (fn own [] (pop! words) (len words)))))))
 (main)

@@ -2,15 +2,15 @@
 # Rust takes the same, `std::mem::replace(&mut h.slot, None);`, and prints: drop slot, end, drop i1.
 
 (contract N (struct [name:str]) "Says when it is dropped.")
-(impl Drop N (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(impl Drop N (def drop! (fn [n] (print "drop ") (println (get n :name)) nil)))
 (contract mk [str] N "Makes one.")
-(defn mk [s] (N :name (clone s)))
+(def mk (fn [s] (N :name (clone s))))
 (contract Holder (struct [slot:Option<N> items:Vector<N>]) "Holds some.")
 (contract reset! [mut Holder] nil "Sets both.")
-(defn reset! [h] (put! h :slot (Some (mk "fresh"))) (put! h :items ![]))
+(def reset! (fn [h] (put! h :slot (Some (mk "fresh"))) (put! h :items ![])))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var h (Holder :slot (Some (mk "slot")) :items ![(mk "i1")]))
   (replace! h :slot None)
-  (println "end"))
+  (println "end")))
 (main)

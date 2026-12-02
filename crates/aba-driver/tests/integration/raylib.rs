@@ -64,7 +64,7 @@ fn aba(dir: &Path, operation: &str, body: &str) -> std::process::Output {
         dir.join("example.aba"),
         format!(
             "(use aba/def) (use aba/io)\n(import raylib-image :as images)\n\
-             (contract run [] Result<nil str>)\n(defn run [] {body})\n(println (show (run)))\n"
+             (contract run [] Result<nil str>)\n(def run (fn [] {body}))\n(println (show (run)))\n"
         ),
     )
     .unwrap();

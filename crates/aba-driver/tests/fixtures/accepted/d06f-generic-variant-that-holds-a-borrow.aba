@@ -4,8 +4,8 @@
 (contract Tok<^s> (variant (Word Ref<^s str>) End) "A token.")
 (contract Opt<^a T> (variant (Has Ref<^a T>) Not) "A borrow of one, or none.")
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def n ![1 2])
   (def o (Opt/Has n))
-  (match o (Opt/Has v) (println (show v)) Opt/Not nil))
+  (match o (Opt/Has v) (println (show v)) Opt/Not nil)))
 (main)

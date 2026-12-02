@@ -18,32 +18,32 @@ const ITER: &str = r#"(trait Source<T>
   "Counts up to end.")
 
 (impl Source<i64> Counter
-  (defn pull! [c]
+  (def pull! (fn [c]
     (if (< (get c :n) (get c :end))
       (do (put! c :n (+ (get c :n) 1)) (Some (get c :n)))
-      None)))
+      None))))
 "#;
 
 const TOTAL: &str = r#"(contract total!<I:Source<i64>> [mut I] i64
   "The sum of every item.")
-(defn total! [items]
+(def total! (fn [items]
   (do (var sum 0)
       (var going true)
       (while going
         (match (pull! items)
           (Some x) (set! sum (+ sum x))
           None (set! going false)))
-      sum))
+      sum)))
 "#;
 
 const REPEAT: &str = r#"(contract Repeat<T> (struct [item:T times:i64])
   "One item, a number of times.")
 
 (impl Source<T> Repeat<T> [T:Copy]
-  (defn pull! [r]
+  (def pull! (fn [r]
     (if (> (get r :times) 0)
       (do (put! r :times (- (get r :times) 1)) (Some (get r :item)))
-      None)))
+      None))))
 "#;
 
 /// The value and type of a run's last form.
@@ -75,7 +75,7 @@ fn a_generic_type_gives_a_generic_trait_for_every_instance() {
 fn a_bound_may_name_another_parameter_which_the_impl_works_out() {
     let source = format!(
         "{ITER}(contract first-of!<T I:Source<T>> [mut I] Option<T> \"The first item.\")
-(defn first-of! [items] (pull! items))
+(def first-of! (fn [items] (pull! items)))
 (var c (Counter :n 0 :end 3))
 (first-of! c)"
     );
@@ -87,12 +87,12 @@ fn generic_trait_mistakes_are_errors() {
     let cases = [
         // one instance of a generic trait per type
         (
-            format!("{ITER}(impl Source<str> Counter (defn pull! [c] None))"),
+            format!("{ITER}(impl Source<str> Counter (def pull! (fn [c] None)))"),
             Code::AlreadyDefined,
         ),
         // the trait's types are given, all of them
         (
-            format!("{ITER}(impl Source Counter (defn pull! [c] None))"),
+            format!("{ITER}(impl Source Counter (def pull! (fn [c] None)))"),
             Code::UnknownType,
         ),
         (
@@ -100,7 +100,7 @@ fn generic_trait_mistakes_are_errors() {
             Code::UnknownType,
         ),
         (
-            format!("{ITER}(impl Source<i64 str> Counter (defn pull! [c] None))"),
+            format!("{ITER}(impl Source<i64 str> Counter (def pull! (fn [c] None)))"),
             Code::UnknownType,
         ),
         // a bound asks for one instance: Repeat<char> gives Source<char>
@@ -112,7 +112,7 @@ fn generic_trait_mistakes_are_errors() {
         (
             format!(
                 "{ITER}(contract Words (struct [n:i64]) \"W.\")
-(impl Source<i64> Words (defn pull! [w] (Some \"a\")))"
+(impl Source<i64> Words (def pull! (fn [w] (Some \"a\"))))"
             ),
             Code::TypeMismatch,
         ),

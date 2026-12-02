@@ -2,11 +2,11 @@
 # Rust refuses the same: `move || { let r = &a; refs.push(r); refs.len() }`.
 
 (contract size [Ref<str>] usize "How long.")
-(defn size [s] (len s))
+(def size (fn [s] (len s)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a "a")
   (var refs:Vector<Ref<str>> [])
   (var keep (fn own [] (def r:Ref<str> a) (push! refs r) (len refs)))
-  (println (show (keep))))
+  (println (show (keep)))))
 (main)

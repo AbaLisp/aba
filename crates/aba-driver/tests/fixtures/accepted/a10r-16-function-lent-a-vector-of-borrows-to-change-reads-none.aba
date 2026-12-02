@@ -16,16 +16,16 @@
 #   }
 
 (contract total [Vector<Ref<mut Vector<i64>>>] usize "The lengths.")
-(defn total [kept]
+(def total (fn [kept]
   (var t 0)
   (each [r kept] (set! t (+ t (len r))))
-  t)
+  t))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var rows:Vector<Vector<i64>> ![![1] ![2 3]])
   (var kept:Vector<Ref<mut Vector<i64>>> ![])
   (each! [row rows] (push! kept row))
   (println (show (total kept)))
   (each! [r kept] (push! r 0))
-  (println (show rows)))
+  (println (show rows))))
 (main)

@@ -3,7 +3,7 @@
 # and prints [3, 7, 5, 0].
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v:Vector<i64> ![3 0 5 0])
   (var slot:Option<Ref<mut i64>> None)
   (for [i 0 (len v)]
@@ -11,5 +11,5 @@
       true (do (set! slot (Some (get v i))) (break))
       false nil))
   (match slot (Some s) (set! s 7) None nil)
-  (println (show v)))
+  (println (show v))))
 (main)

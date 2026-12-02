@@ -4,10 +4,10 @@
 (contract Op (alias (fn [] usize)) "A fn.")
 (contract Task (struct [name:str run:Op]) "A task.")
 (contract run [Task] usize "Runs it.")
-(defn run [t] ((get t :run)))
+(def run (fn [t] ((get t :run))))
 (contract reg! [mut Vector<Task> Vector<i64>] nil "Keeps a task that reads the other argument.")
-(defn reg! [ts v] (push! ts (Task :name "t" :run (fn [] (len v)))))
+(def reg! (fn [ts v] (push! ts (Task :name "t" :run (fn [] (len v))))))
 (contract main [] nil "Runs.")
-(defn main []
-  (println "x"))
+(def main (fn []
+  (println "x")))
 (main)

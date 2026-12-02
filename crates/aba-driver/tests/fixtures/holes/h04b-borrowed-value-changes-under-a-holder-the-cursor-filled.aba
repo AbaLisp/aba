@@ -14,7 +14,7 @@
 #   }
 (contract Rows (alias Vector<Ref<Vector<i64>>>) "Borrowed rows.")
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var a:Rows [])
   (var at:Ref<mut Rows> a)
   (var b:Rows [])
@@ -24,5 +24,5 @@
   (push! at x)
   (push! x 3)
   (println (show b))
-  (println (show x)))
+  (println (show x))))
 (main)

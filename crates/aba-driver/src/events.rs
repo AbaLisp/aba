@@ -13,7 +13,7 @@ pub enum Event {
         value: String,
         ty: String,
     },
-    /// A contract head, printed for `contract` and for a function's `defn`.
+    /// A contract head, printed for `contract` and for a function's `def`.
     Contract(String),
     /// A `def` or `var` whose value is not a function, e.g. `a` and `i64`.
     Binding {

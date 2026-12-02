@@ -13,8 +13,8 @@
 (contract main [] nil "Runs.")
 (contract View<^a> (struct [text:Ref<^a str> n:i64]) "A look at a text.")
 (contract view<^a> [Ref<^a str>] View<^a> "Views.")
-(defn view [s] (View :text s :n 1))
-(defn main []
+(def view (fn [s] (View :text s :n 1)))
+(def main (fn []
   (def v (view (show 5)))
-  (println (get v :text)))
+  (println (get v :text))))
 (main)

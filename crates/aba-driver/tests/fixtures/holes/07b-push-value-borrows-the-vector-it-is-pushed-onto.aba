@@ -1,10 +1,10 @@
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 (contract first-row [Vector<Vector<i64>>] Ref<Vector<i64>> "Row 0, lent.")
-(defn first-row [v] (get v 0))
+(def first-row (fn [v] (get v 0)))
 (contract f [] nil "The pushed value puts a borrow of v in rs, then v grows.")
-(defn f []
+(def f (fn []
   (var rs:Vector<Ref<Vector<i64>>> [])
   (var v [[1]])
   (push! v (do (push! rs (first-row v)) [2]))
-  (println (show (len rs))))
+  (println (show (len rs)))))
 (f)

@@ -4,11 +4,11 @@
 (contract Two<^a ^b> (variant (Both Ref<^a str> Ref<^b str>) (Left Ref<^a str>) Neither) "Two borrows.")
 (contract Holder<^a ^b> (struct [t:Two<^a ^b> n:i64]) "Holds one.")
 (contract left!<^a ^b> [mut Holder<^a ^b> Ref<^a str>] nil "Sets the left through a field.")
-(defn left! [h l] (put! h :t (Two/Left l)))
+(def left! (fn [h l] (put! h :t (Two/Left l))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a "a") (def b "b")
   (var h (Holder :t (Two/Both a b) :n 1))
   (left! h a)
-  (println (show h)))
+  (println (show h))))
 (main)

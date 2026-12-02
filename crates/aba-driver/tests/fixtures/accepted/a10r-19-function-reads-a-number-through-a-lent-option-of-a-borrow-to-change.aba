@@ -15,13 +15,13 @@
 #   }
 
 (contract beats [Option<Ref<mut i64>> i64] bool "Whether x is more.")
-(defn beats [best x] (match best (Some b) (> x b) None true))
+(def beats (fn [best x] (match best (Some b) (> x b) None true)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v:Vector<i64> ![3 9 4])
   (var best:Option<Ref<mut i64>> None)
   (each! [x v]
     (when (beats best (+ x 0)) (set! best (Some x))))
   (match best (Some b) (set! b 0) None nil)
-  (println (show v)))
+  (println (show v))))
 (main)

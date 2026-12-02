@@ -11,9 +11,9 @@
 #   rustc: error[E0716]: temporary value dropped while borrowed
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var words:Vector<Ref<str>> [])
   (def keep! (fn [s:Ref<str>] (push! words s) 1))
   (keep! (show 5))
-  (println (show words)))
+  (println (show words))))
 (main)

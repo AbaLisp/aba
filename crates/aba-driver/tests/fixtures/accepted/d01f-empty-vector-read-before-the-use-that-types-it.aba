@@ -12,11 +12,11 @@
 #   }
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var a ![])
   (var i 0)
   (while (< i 3)
     (println (show a))
     (push! a i)
-    (set! i (+ i 1))))
+    (set! i (+ i 1)))))
 (main)

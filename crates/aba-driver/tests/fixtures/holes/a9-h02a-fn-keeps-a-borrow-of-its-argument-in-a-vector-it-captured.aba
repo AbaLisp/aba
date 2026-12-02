@@ -17,14 +17,14 @@
 # Here the fn puts a borrow of its argument into `seen`, which it captured
 # to change, and neither the fn nor the call tells `seen` what it holds.
 (contract Res (struct [name:str]) "A resource that says when it is dropped.")
-(impl Drop Res (defn drop! [r] (print "drop ") (println (get r :name)) nil))
+(impl Drop Res (def drop! (fn [r] (print "drop ") (println (get r :name)) nil)))
 (contract make [str] Res "A new one.")
-(defn make [n] (print "make ") (println n) (Res :name (clone n)))
+(def make (fn [n] (print "make ") (println n) (Res :name (clone n))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var seen:Vector<Ref<Res>> [])
   (def f (fn [x:Res] (push! seen x)))
   (do (def tmp (make "short")) (f tmp))
   (println "tmp is gone")
-  (each [s seen] (println (get s :name))))
+  (each [s seen] (println (get s :name)))))
 (main)

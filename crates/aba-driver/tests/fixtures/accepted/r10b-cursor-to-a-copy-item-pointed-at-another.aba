@@ -12,13 +12,13 @@
 #   }
 
 (contract slot! [mut Vector<i64> usize] Ref<mut i64> "Item i, lent to change.")
-(defn slot! [v i] (get v i))
+(def slot! (fn [v i] (get v i)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var nums ![1 2 3])
   (var cur:Ref<mut i64> (slot! nums 0))
   (set! cur 5)
   (set! cur (slot! nums 2))
   (set! cur 99)
-  (println (show nums)))
+  (println (show nums))))
 (main)

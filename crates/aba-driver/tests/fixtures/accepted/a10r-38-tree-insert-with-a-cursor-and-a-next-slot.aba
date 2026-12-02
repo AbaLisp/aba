@@ -25,22 +25,22 @@
 
 (contract Tree (struct [val:i64 left:Option<Tree> right:Option<Tree>]) "A tree.")
 (contract insert! [mut Tree i64] nil "Puts x in.")
-(defn insert! [t x]
+(def insert! (fn [t x]
   (var cur:Ref<mut Tree> t)
   (loop
     (def next:Ref<mut Option<Tree>> (if (< x (get cur :val)) (get cur :left) (get cur :right)))
     (match next
       (Some n) (set! cur n)
-      None (do (set! next (Some (Tree :val x :left None :right None))) (return nil)))))
+      None (do (set! next (Some (Tree :val x :left None :right None))) (return nil))))))
 (contract size [Tree] i64 "How many nodes.")
-(defn size [t]
+(def size (fn [t]
   (+ 1 (+ (match (get t :left) (Some l) (size l) None 0)
-          (match (get t :right) (Some r) (size r) None 0))))
+          (match (get t :right) (Some r) (size r) None 0)))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var t (Tree :val 5 :left None :right None))
   (insert! t 3)
   (insert! t 8)
   (insert! t 4)
-  (println (show (size t))))
+  (println (show (size t)))))
 (main)

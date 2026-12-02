@@ -2,5 +2,5 @@
 (contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
 (contract Three<^a ^b> (struct [p:Pairing<^a ^b> n:i64]) "Holds a Pairing.")
 (contract f<^a ^b> [^a str ^b str Option<i64>] Pairing<^a ^b> "Swapped in one arm.")
-(defn f [a b o] (match o (Some _) (Pairing :left a :right b) None (Pairing :left b :right a)))
+(def f (fn [a b o] (match o (Some _) (Pairing :left a :right b) None (Pairing :left b :right a))))
 (println "ran")

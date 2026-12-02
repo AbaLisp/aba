@@ -3,9 +3,9 @@
 
 (contract Pick (alias (fn [] Ref<str>)) "A fn that lends a text.")
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var fallback "none")
   (def r (do (def pick:Pick (fn [] fallback)) (pick)))
   (push! fallback "!")
-  (println r))
+  (println r)))
 (main)

@@ -156,7 +156,7 @@ fn a_contract_file_refuses_a_command() {
             "contract-file",
             &[
                 ("queue.contracts.aba", contracts.as_str()),
-                ("queue.aba", "(defn new [] [])"),
+                ("queue.aba", "(def new (fn [] []))"),
                 ("main.aba", "(import queue)"),
             ],
         );

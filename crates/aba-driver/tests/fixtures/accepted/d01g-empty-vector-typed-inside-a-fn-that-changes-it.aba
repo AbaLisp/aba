@@ -9,9 +9,9 @@
 #   }
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var out ![])
   (def add (fn [x:i64] (push! out x)))
   (add 3)
-  (println (show out)))
+  (println (show out))))
 (main)

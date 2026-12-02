@@ -58,7 +58,7 @@ fn text_changes_only_through_a_var_or_a_mut_parameter() {
         assert_eq!(failure(source).kind, Kind::Error(code), "{source}");
     }
     let shout = "(contract shout! [mut str] nil \"Add a !.\")
-(defn shout! [s] (push! s \"!\"))
+(def shout! (fn [s] (push! s \"!\")))
 (var t \"hi\")
 (shout! t)
 t";

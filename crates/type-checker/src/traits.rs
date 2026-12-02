@@ -494,9 +494,9 @@ impl Checker {
                     format!("`{head}` has no `{}`", method.name),
                 )
                 .at(span)
-                .label("every contract of the trait without a default needs a defn")
+                .label("every contract of the trait without a default needs a def")
                 .note(format!("`{}` is {}", method.name, method.head))
-                .help(format!("add (defn {} [...] ...)", method.bare())));
+                .help(format!("add (def {} (fn [...] ...))", method.bare())));
             };
             functions.push((method.name.clone(), function));
         }
@@ -1234,7 +1234,7 @@ impl Checker {
                 .at(args[index].span)
                 .label(format!("`{name}` needs {trait_name}"))
                 .help(format!(
-                    "add (impl {trait_name}<...> {self_ty} (defn {name} ...))"
+                    "add (impl {trait_name}<...> {self_ty} (def {name} (fn ...)))"
                 )),
             });
         };
@@ -1303,7 +1303,7 @@ impl Checker {
             .at(args[index].span)
             .label(format!("`{name}` needs {trait_name}"))
             .help(format!(
-                "add (impl {trait_name} {self_ty} (defn {name} ...))"
+                "add (impl {trait_name} {self_ty} (def {name} (fn ...)))"
             )));
         };
         let callee = NodeKind::Global(slot).of(Type::Function(Rc::new(function.clone())));

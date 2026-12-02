@@ -931,7 +931,7 @@ impl Checker {
                         )
                         .at(span)
                         .label("nothing to return from")
-                        .help("use return inside a defn"));
+                        .help("use return inside a fn"));
                     }
                     // the first look at a fn with no contract: what it
                     // returns early is noted, to work its result type out
@@ -3146,7 +3146,7 @@ impl Checker {
                 return Err(Diagnostic::error(Code::BadForm, "`try` outside a function")
                     .at(span)
                     .label("it returns from the function it is in")
-                    .help("use try inside a defn whose contract returns a Result or Option"));
+                    .help("use try inside a function whose contract returns a Result or Option"));
             }
         };
         let cannot = |label: String| {

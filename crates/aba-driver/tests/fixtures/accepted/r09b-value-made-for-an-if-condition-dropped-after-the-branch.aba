@@ -25,15 +25,15 @@
 #              body, drop L, body, drop L, end
 (contract Noisy (struct [name:str]) "Says when it goes.")
 (impl Drop Noisy
-  (defn drop! [n] (do (print "drop ") (println (get n :name)))))
+  (def drop! (fn [n] (do (print "drop ") (println (get n :name))))))
 (contract mk [str] Noisy "Makes one.")
-(defn mk [s] (Noisy :name (clone s)))
+(def mk (fn [s] (Noisy :name (clone s))))
 (contract size [Noisy] usize "How long its name is.")
-(defn size [n] (len (get n :name)))
+(def size (fn [n] (len (get n :name))))
 (contract long? [Noisy] bool "Whether it has a name.")
-(defn long? [n] (> (len (get n :name)) 0))
+(def long? (fn [n] (> (len (get n :name)) 0)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (if (long? (mk "a")) (println "in") (println "else"))
   (println "--")
   (def x (if (long? (mk "c")) (size (mk "d")) 0))
@@ -45,5 +45,5 @@
   (loop (if (long? (mk "L"))
           (do (println "body") (set! i (+ i 1)) (when (> i 1) (break)))
           (break)))
-  (println "end"))
+  (println "end")))
 (main)

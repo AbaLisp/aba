@@ -2,11 +2,11 @@
 # Rust refuses the same: `a` does not live long enough for the closure that keeps it.
 
 (contract feed [own (fn mut [Ref<str>] i64) Ref<str>] i64 "Calls f with s.")
-(defn feed [f s] (var g f) (g s))
+(def feed (fn [f s] (var g f) (g s)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var words:Vector<Ref<str>> [])
   (var keep! (fn own [s:Ref<str>] (push! words s) (len words)))
   (do (def a "a") (println (show (keep! a))) (println a))
-  (println (show (keep! "lit"))))
+  (println (show (keep! "lit")))))
 (main)

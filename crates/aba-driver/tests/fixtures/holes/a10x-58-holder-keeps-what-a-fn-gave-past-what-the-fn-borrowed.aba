@@ -2,18 +2,18 @@
 # Rust refuses the same: `names` does not live long enough for `out`.
 
 (contract make-vec<^a> [usize own (fn [usize] Ref<^a str>)] Vector<Ref<^a str>> "n items, each from f.")
-(defn make-vec [n f]
+(def make-vec (fn [n f]
   (var out [])
   (for [i 0 n] (push! out (f i)))
-  out)
+  out))
 (contract fill!<^a> [mut Vector<Ref<^a str>> own (fn [usize] Ref<^a str>)] nil "Puts one in.")
-(defn fill! [out f] (push! out (f 0)))
+(def fill! (fn [out f] (push! out (f 0))))
 (contract one<^a> [(fn [usize] Ref<^a str>)] Ref<^a str> "The first, from a fn it is lent.")
-(defn one [f] (f 0))
+(def one (fn [f] (f 0)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var out:Vector<Ref<str>> [])
   (do (def names ["a"])
       (fill! out (fn [i:usize] (def s:Ref<str> (get names i)) s)))
-  (println (show out)))
+  (println (show out))))
 (main)

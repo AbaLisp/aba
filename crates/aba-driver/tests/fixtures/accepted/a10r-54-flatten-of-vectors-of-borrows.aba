@@ -17,19 +17,19 @@
 #   }
 
 (contract flatten<T> [Vector<Vector<T>>] Vector<T> "All of them in one.")
-(defn flatten [vv]
+(def flatten (fn [vv]
   (var out ![])
   (each [v vv] (each [x v] (push! out (clone x))))
-  out)
+  out))
 (contract eat [own Vector<Vector<Ref<str>>>] nil "Takes it.")
-(defn eat [v] nil)
+(def eat (fn [v] nil))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a "a")
   (def b "b")
   (def vv:Vector<Vector<Ref<str>>> ![![a] ![b a]])
   (def flat (flatten vv))
   (eat vv)
   (println (show flat))
-  (println (show (flatten ![![1] ![2 3]]))))
+  (println (show (flatten ![![1] ![2 3]])))))
 (main)

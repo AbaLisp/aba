@@ -203,10 +203,10 @@ fn named_helpers_use_contracts_and_evaluate_arguments_in_order() {
 (use aba/def)
 (contract even? [i64] bool)
 (contract odd? [i64] bool)
-(defn even? [n] (if (== n 0) true (odd? (- n 1))))
-(defn odd? [n] (if (== n 0) false (even? (- n 1))))
+(def even? (fn [n] (if (== n 0) true (odd? (- n 1)))))
+(def odd? (fn [n] (if (== n 0) false (even? (- n 1)))))
 (contract both? [bool bool] bool)
-(defn both? [a b] (if a b false))
+(def both? (fn [a b] (if a b false)))
 (def n:i64 4)
 (println (show (both? (do (println "left") (even? n))
                       (do (println "right") (odd? 5)))))
@@ -218,7 +218,7 @@ fn named_helpers_use_contracts_and_evaluate_arguments_in_order() {
     scripts.refuses(
         r#"(use aba/def)
 (contract count [] i64)
-(defn count [] true)"#,
+(def count (fn [] true))"#,
         "bool",
     );
     scripts.refuses("(def n:i64 1)\n(set! n 2)", "cannot change");
@@ -251,8 +251,8 @@ fn imports_do_not_run_actions_and_contract_files_control_exports() {
         r#"(use aba/io)
 (use aba/def)
 (contract message [] str)
-(defn message [] "explicit")
-(defn setup [] (println (message)))
+(def message (fn [] "explicit"))
+(def setup (fn [] (println (message))))
 (def limit 9)
 (println "module action")"#,
     );
@@ -312,7 +312,7 @@ fn script_numbers_default_to_i32_and_check_overflow() {
         r#"(use aba/io)
 (use aba/def)
 (contract squared [i32] i32)
-(defn squared [n] (* n n))
+(def squared (fn [n] (* n n)))
 (def n 7)
 (println (show (squared n)))
 (def x:u8 255)
@@ -347,7 +347,7 @@ fn collections_distinguish_vectors_and_checked_indexing() {
         r#"(use aba/io)
 (use aba/def)
 (contract fixed [Array<i32 2>] i32)
-(defn fixed [items] (at items 1))
+(def fixed (fn [items] (at items 1)))
 (def a [6 7])
 (var v:Vector<i32> ![])
 (push! v (fixed a))
@@ -417,11 +417,11 @@ fn contracts_check_borrow_sources_ownership_and_suffixes() {
         r#"(use aba/io)
 (use aba/def)
 (contract first [Vector<str>] Ref<str>)
-(defn first [items] (at items 0))
+(def first (fn [items] (at items 0)))
 (contract pick [^left Vector<str> Vector<str>] Ref<^left str>)
-(defn pick [left right] (first left))
+(def pick (fn [left right] (first left)))
 (contract append-one! [mut Vector<str>] bool)
-(defn append-one! [items] (push! items "third") true)
+(def append-one! (fn [items] (push! items "third") true))
 (var left !["first"])
 (def right !["second"])
 (println (pick left right))
@@ -436,7 +436,7 @@ fn contracts_check_borrow_sources_ownership_and_suffixes() {
     scripts.refuses(
         r#"(use aba/def)
 (contract take-all [own Vector<i32>] usize)
-(defn take-all [items] (len items))
+(def take-all (fn [items] (len items)))
 (def v ![1])
 (take-all v)
 (len v)"#,
@@ -450,7 +450,7 @@ fn contracts_check_borrow_sources_ownership_and_suffixes() {
     scripts.refuses(
         r#"(use aba/def)
 (contract bad [Vector<str>] Ref<str>)
-(defn bad [source] (def local !["gone"]) (at local 0))"#,
+(def bad (fn [source] (def local !["gone"]) (at local 0)))"#,
         "borrow",
     );
 }
@@ -464,23 +464,23 @@ fn callbacks_and_traits_work_with_ordinary_library_collections() {
 (use aba/flow)
 (import aba/collections/map)
 (contract count-when<T:Equal> [Vector<T> T (fn [T] bool)] usize)
-(defn count-when [items wanted predicate]
+(def count-when (fn [items wanted predicate]
   (var count:usize 0)
   (each [item items]
     (if (if (predicate item) (== item wanted) false)
       (set! count (+ count 1))))
-  count)
+  count))
 (contract offset [i32] (fn [i32] i32))
-(defn offset [amount] (fn own [n] (+ amount n)))
+(def offset (fn [amount] (fn own [n] (+ amount n))))
 (contract Window<T> (struct [values:Vector<T>]))
 (contract contains?<T:Equal> [Window<T> T] bool)
-(defn contains? [set wanted]
+(def contains? (fn [set wanted]
   (each [item (get set :values)] (when (== item wanted) (return true)))
-  false)
+  false))
 (contract insert-once!<T:Equal> [mut Window<T> own T] bool)
-(defn insert-once! [set value]
+(def insert-once! (fn [set value]
   (if (contains? set value) false
-    (do (push! (get set :values) value) true)))
+    (do (push! (get set :values) value) true))))
 (println (show (count-when ![1 2 2] 2 (fn [n] (< n 3)))))
 (println (show (count-when !['a' 'b'] 'a' (fn [c:char] (== c 'a')))))
 (do (def add (offset 7)) (println (show (add 4))))
@@ -495,7 +495,7 @@ fn callbacks_and_traits_work_with_ordinary_library_collections() {
     scripts.refuses(
         r#"(use aba/def)
 (contract matches?<T:Equal> [T T] bool)
-(defn matches? [a b] (== a b))
+(def matches? (fn [a b] (== a b)))
 (contract Uncomparable (struct [value:i32]))
 (matches? (Uncomparable :value 1) (Uncomparable :value 1))"#,
         "Equal",
@@ -503,11 +503,11 @@ fn callbacks_and_traits_work_with_ordinary_library_collections() {
     scripts.refuses(
         r#"(use aba/def)
 (contract dangling [] (fn [] usize))
-(defn dangling []
+(def dangling (fn []
   (def items ![1])
   (def callback (fn [] (len items)))
   (len items)
-  callback)"#,
+  callback))"#,
         "borrow",
     );
 }
@@ -529,7 +529,7 @@ fn imports_resolve_each_files_own_relative_module() {
             r#"(import data)
 (use aba/def)
 @public (contract read [] i32)
-(defn read [] data/value)"#,
+(def read (fn [] data/value))"#,
         );
     }
     scripts.runs(
@@ -571,7 +571,7 @@ fn skipped_module_actions_do_not_consume_generic_instances() {
         r#"(use aba/def)
 (use aba/io)
 @public (contract same?<T:Equal> [T T] bool)
-(defn same? [a b] (== a b))
+(def same? (fn [a b] (== a b)))
 (println (show (same? 7 8)))"#,
     );
     scripts.runs(

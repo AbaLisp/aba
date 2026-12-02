@@ -27,10 +27,10 @@ const COUNTER: &str = r#"(contract Counter (struct [n:i64 end:i64])
   "Counts up to end.")
 
 (impl Iter<i64> Counter
-  (defn next! [c]
+  (def next! (fn [c]
     (if (< (get c :n) (get c :end))
       (do (put! c :n (+ (get c :n) 1)) (Some (get c :n)))
-      None)))
+      None))))
 "#;
 
 #[test]
@@ -176,12 +176,12 @@ fn library_each_goes_over_collections_channels_and_your_types() {
 #[test]
 fn a_bound_takes_the_cores_iterators_and_yours() {
     let total = r#"(contract total!<I:Iter<i64>> [mut I] i64 "The sum of every item.")
-(defn total! [items]
+(def total! (fn [items]
   (var sum 0)
   (loop (match (next! items)
           (Some x) (set! sum (+ sum x))
           None (break)))
-  sum)
+  sum))
 "#;
     assert_eq!(
         last(&format!("{total}(var it (iter [1 2 3]))\n(total! it)")),
@@ -215,7 +215,7 @@ fn iterator_mistakes_are_errors() {
 #[test]
 fn iter_bang_lends_each_item_to_change() {
     let result = run(r#"(contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v [1 2 3 4])
   (var it (iter! v))
   (def a (next! it))
@@ -232,7 +232,7 @@ fn iter_bang_lends_each_item_to_change() {
     (set! last (Some row)))
   (match last (Some row) (push! row 9) None nil)
   (push! rows [4])
-  (println (show rows)))
+  (println (show rows))))
 (main)"#);
     assert_eq!(result.outcome, Outcome::Ran, "{}", result.text);
     let printed: Vec<&str> = result
@@ -249,7 +249,7 @@ fn iter_bang_lends_each_item_to_change() {
 #[test]
 fn iter_bang_holds_its_vector_to_change() {
     let refused = |body: &str, code: Code| {
-        let source = format!("(contract main [] nil \"Runs.\")\n(defn main [] {body})");
+        let source = format!("(contract main [] nil \"Runs.\")\n(def main (fn [] {body}))");
         assert_eq!(failure(&source).kind, Kind::Error(code), "{source}");
     };
     // only a vector held by a var is lent to change

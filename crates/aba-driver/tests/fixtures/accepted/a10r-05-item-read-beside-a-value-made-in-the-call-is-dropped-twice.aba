@@ -18,21 +18,21 @@
 #   }
 
 (contract N (struct [name:str]) "Says when it is dropped.")
-(impl Drop N (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(impl Drop N (def drop! (fn [n] (print "drop ") (println (get n :name)) nil)))
 (contract mk [str] N "Makes one.")
-(defn mk [s] (N :name (clone s)))
+(def mk (fn [s] (N :name (clone s))))
 (contract H (struct [n:N k:i64]) "Holds one.")
 (contract size [N] usize "The length of its name.")
-(defn size [n] (len (get n :name)))
+(def size (fn [n] (len (get n :name))))
 (contract longer [N N] usize "The longer name's length.")
-(defn longer [a b] (if (> (len (get a :name)) (len (get b :name))) (len (get a :name)) (len (get b :name))))
+(def longer (fn [a b] (if (> (len (get a :name)) (len (get b :name))) (len (get a :name)) (len (get b :name)))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def h (H :n (mk "held") :k 1))
   (def n (+ (size (get h :n)) (size (mk "t"))))
   (println (show n))
   (def v ![(mk "v1") (mk "v22")])
   (println (show (longer (get v 0) (mk "tmp"))))
   (println (show (longer (mk "tmp2") (get v 1))))
-  (println "end"))
+  (println "end")))
 (main)

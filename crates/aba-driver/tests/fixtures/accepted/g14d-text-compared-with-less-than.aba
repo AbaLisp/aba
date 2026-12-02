@@ -12,12 +12,12 @@
 #   }
 
 (contract largest<T:Comp> [Vector<T>] Option<Ref<T>> "The largest, lent.")
-(defn largest [items]
+(def largest (fn [items]
   (var best:Option<Ref<T>> None)
   (each [x items]
     (match best
       (Some b) (when (< b x) (set! best (Some x)))
       None (set! best (Some x))))
-  best)
+  best))
 (println (show (< "a" "b")))
 (println (show (largest !["b" "c"])))

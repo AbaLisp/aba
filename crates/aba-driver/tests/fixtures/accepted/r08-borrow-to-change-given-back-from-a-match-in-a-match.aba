@@ -19,15 +19,15 @@
 
 (contract Node (struct [name:str kid:Option<Node>]) "A chain of names.")
 (contract kid! [mut Node] Option<Ref<mut Node>> "The kid, to change.")
-(defn kid! [n] (match (get n :kid) (Some k) (Some k) None None))
+(def kid! (fn [n] (match (get n :kid) (Some k) (Some k) None None)))
 (contract grandkid! [mut Node] Option<Ref<mut Node>> "The kid's kid, to change.")
-(defn grandkid! [n]
+(def grandkid! (fn [n]
   (match (kid! n)
     (Some k) (match (kid! k) (Some g) (Some g) None None)
-    None None))
+    None None)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var root (Node :name "root" :kid (Some (Node :name "a" :kid (Some (Node :name "b" :kid None))))))
   (match (grandkid! root) (Some g) (put! g :name "B") None nil)
-  (println (show root)))
+  (println (show root))))
 (main)

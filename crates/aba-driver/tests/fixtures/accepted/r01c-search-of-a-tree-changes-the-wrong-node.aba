@@ -20,16 +20,16 @@
 
 (contract Node (struct [name:str kids:Vector<Node>]) "A tree of names.")
 (contract find! [mut Node str] Option<Ref<mut Node>> "The node with that name, to change.")
-(defn find! [n name]
+(def find! (fn [n name]
   (when (== (get n :name) name) (return (Some n)))
   (each! [k (get n :kids)]
     (match (find! k name)
       (Some hit) (return (Some hit))
       None nil))
-  None)
+  None))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var root (Node :name "root" :kids ![(Node :name "a" :kids ![(Node :name "b" :kids ![])])]))
   (match (find! root "b") (Some n) (put! n :name "B") None nil)
-  (println (show root)))
+  (println (show root))))
 (main)

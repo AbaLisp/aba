@@ -16,11 +16,11 @@
 (contract main [] nil "Runs.")
 (contract Run<^a> (alias (fn ^a [] nil)) "A fn that borrows.")
 (contract start [own (fn ^static [] nil)] nil "Weaves it.")
-(defn start [g] (weave g) nil)
-(defn main []
+(def start (fn [g] (weave g) nil))
+(def main (fn []
   (var v [1 2 3])
   (def r:Run (fn [] (println (show (len v))) nil))
   (start r)
   (push! v 4)
-  (println "end"))
+  (println "end")))
 (main)

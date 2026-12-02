@@ -26,23 +26,23 @@
 (contract Op (alias (fn [i64] i64)) "An op.")
 (contract Button (struct [label:str on-click:Op]) "A button.")
 (contract decorate! [mut Button] nil "Wraps the handler in another.")
-(defn decorate! [b]
+(def decorate! (fn [b]
   (def old (replace! b :on-click (fn [x:i64] x)))
-  (put! b :on-click (fn own [x:i64] (+ 1 (old x)))))
+  (put! b :on-click (fn own [x:i64] (+ 1 (old x))))))
 (contract swap-back! [mut Button] nil "Takes the handler out and puts it back.")
-(defn swap-back! [b]
+(def swap-back! (fn [b]
   (def old (replace! b :on-click (fn [x:i64] x)))
-  (put! b :on-click old))
+  (put! b :on-click old)))
 (contract wrap-last! [mut Vector<Op>] nil "Wraps the last op.")
-(defn wrap-last! [ops]
-  (match (pop! ops) (Some old) (push! ops (fn own [x:i64] (+ 1 (old x)))) None nil))
+(def wrap-last! (fn [ops]
+  (match (pop! ops) (Some old) (push! ops (fn own [x:i64] (+ 1 (old x)))) None nil)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var b (Button :label "abc" :on-click (fn [x:i64] (* x 2))))
   (decorate! b)
   (swap-back! b)
   (println (show ((get b :on-click) 5)))
   (var ops:Vector<Op> ![(fn [x:i64] (* x 2))])
   (wrap-last! ops)
-  (each [f ops] (println (show (f 5)))))
+  (each [f ops] (println (show (f 5))))))
 (main)

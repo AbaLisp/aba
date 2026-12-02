@@ -3,11 +3,11 @@
 
 (contract Two<^a ^b> (variant (Both Ref<^a str> Ref<^b str>) (Left Ref<^a str>) Neither) "Two borrows.")
 (contract lefts!<^a ^b> [mut Vector<Two<^a ^b>>] nil "Keeps only the left of each.")
-(defn lefts! [v] (each! [t v] (match t (Two/Both l r) (set! t (Two/Left l)) (Two/Left l) nil Two/Neither nil)))
+(def lefts! (fn [v] (each! [t v] (match t (Two/Both l r) (set! t (Two/Left l)) (Two/Left l) nil Two/Neither nil))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a "a") (def b "b")
   (var v ![(Two/Both a b) Two/Neither])
   (lefts! v)
-  (println (show v)))
+  (println (show v))))
 (main)

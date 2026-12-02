@@ -16,13 +16,13 @@
 
 (contract Item (struct [name:str qty:i64]) "An item.")
 (contract pick! [mut Vector<Item> str] Option<Ref<mut Item>> "The last item with that name, to change.")
-(defn pick! [v name]
+(def pick! (fn [v name]
   (var found:Option<Ref<mut Item>> None)
   (each! [it v] (when (== (get it :name) name) (set! found (Some it))))
-  found)
+  found))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v ![(Item :name "a" :qty 1) (Item :name "a" :qty 2)])
   (match (pick! v "a") (Some it) (put! it :qty 5) None nil)
-  (println (show v)))
+  (println (show v))))
 (main)

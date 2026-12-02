@@ -17,13 +17,13 @@
 
 (contract Pair (struct [first:Vector<i64> second:str]) "A pair.")
 (contract eat [own Vector<i64>] usize "Takes a vector.")
-(defn eat [v] (len v))
+(def eat (fn [v] (len v)))
 (contract f [own Pair] usize "Gives one field away and reads the other.")
-(defn f [p]
+(def f (fn [p]
   (def n (eat (get p :first)))
-  (+ n (len (get p :second))))
+  (+ n (len (get p :second)))))
 (contract g [own Pair] usize "Takes one field out by match and reads the other.")
-(defn g [p]
-  (match p (Pair :first a) (+ (eat a) (len (get p :second)))))
+(def g (fn [p]
+  (match p (Pair :first a) (+ (eat a) (len (get p :second))))))
 (println (show (f (Pair :first ![1 2] :second "abc"))))
 (println (show (g (Pair :first ![1 2] :second "abc"))))

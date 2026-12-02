@@ -13,10 +13,10 @@
 
 (contract Index<^a> (struct [words:Vector<Ref<^a str>> hits:i64]) "An index of borrowed words.")
 (contract pick<^a> [Index<^a>] Option<Ref<^a str>> "The first word, lent from where the index found it.")
-(defn pick [ix] (match ix (Index :words ws) (match (get ws 0) (Some w) (Some w) None None)))
+(def pick (fn [ix] (match ix (Index :words ws) (match (get ws 0) (Some w) (Some w) None None))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a "one")
   (def l (do (def ix (Index :words ![a] :hits 0)) (pick ix)))
-  (println (show l)))
+  (println (show l))))
 (main)

@@ -20,17 +20,17 @@
 (contract Lexer<^s ^f> (struct [src:Ref<^s Vector<str>> file:Ref<^f str> pos:usize]) "A lexer.")
 (contract Span<^s ^f> (struct [text:Ref<^s str> file:Ref<^f str> at:usize]) "A word and where it is.")
 (contract nxt!<^s ^f> [mut Lexer<^s ^f>] Option<Span<^s ^f>> "The next word.")
-(defn nxt! [lx]
+(def nxt! (fn [lx]
   (def i (get lx :pos))
   (match (get (get lx :src) i)
     (Some w) (do (put! lx :pos (+ i 1)) (Some (Span :text w :file (get lx :file) :at i)))
-    None None))
+    None None)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def ws !["a" "b"])
   (def f "file.txt")
   (var lx (Lexer :src ws :file f :pos 0))
   (loop (match (nxt! lx)
           (Some s) (println (show ![(clone (get s :file)) (show (get s :at)) (clone (get s :text))]))
-          None (break))))
+          None (break)))))
 (main)

@@ -2,12 +2,12 @@
 # Rust refuses the same: the closure borrows `words`, and is not `'static`.
 
 (contract call-it! [mut (fn mut [Ref<str>] i64) Ref<str>] i64 "Calls a fn it was lent with s.")
-(defn call-it! [f s] (f s))
+(def call-it! (fn [f s] (f s)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var words:Vector<Ref<str>> [])
   (def d (dread (fn [] 0)))
   (def keep! (fn [s:Ref<str>] (push! words s) nil))
   (weave (fn [] (keep! "x") nil))
-  (println "x"))
+  (println "x")))
 (main)

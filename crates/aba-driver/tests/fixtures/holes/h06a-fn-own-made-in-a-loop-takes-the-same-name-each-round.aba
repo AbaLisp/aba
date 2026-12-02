@@ -15,12 +15,12 @@
 #
 # Here the checker accepts it, and the second round finds `v` gone.
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def v [1 2 3])
   (var i 0)
   (loop
     (when (> i 1) (break))
     (def f (fn own [] (len v)))
     (println (show (f)))
-    (set! i (+ i 1))))
+    (set! i (+ i 1)))))
 (main)

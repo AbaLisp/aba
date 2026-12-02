@@ -2,7 +2,7 @@
 # Rust refuses the same: the inner `break` leaves `slot` holding a row while the outer loop pushes to `v`.
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v [[1] [2]])
   (var slot:Option<Ref<mut Vector<i64>>> None)
   (var n 0)
@@ -12,5 +12,5 @@
     (set! n (+ n 1))
     (when (> n 2) (break))
     (push! v [9]))
-  (match slot (Some s) (push! s 7) None nil))
+  (match slot (Some s) (push! s 7) None nil)))
 (main)

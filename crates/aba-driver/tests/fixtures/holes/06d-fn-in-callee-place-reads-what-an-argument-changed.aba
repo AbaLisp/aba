@@ -1,7 +1,7 @@
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 (contract f [] nil "The fn borrows v; its argument empties v before the call.")
-(defn f []
+(def f (fn []
   (var v [1 2 3])
   (println (show ((fn [x:usize] (+ x (len v))) (do (set! v []) 1))))
-  (println (show v)))
+  (println (show v))))
 (f)

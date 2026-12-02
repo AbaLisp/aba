@@ -15,12 +15,12 @@
 
 (contract Item (struct [name:String qty:i64]) "A thing.")
 (contract name-at! [mut Vector<Item> usize] Ref<mut String> "The name of item i, to change.")
-(defn name-at! [v i]
+(def name-at! (fn [v i]
   (def it:Ref<mut Item> (get v i))
-  (get it :name))
+  (get it :name)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v ![(Item :name (own-text "a") :qty 1)])
   (push! (name-at! v 0) "!")
-  (println (show v)))
+  (println (show v))))
 (main)

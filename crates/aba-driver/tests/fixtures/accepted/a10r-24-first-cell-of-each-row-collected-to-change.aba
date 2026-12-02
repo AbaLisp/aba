@@ -13,12 +13,12 @@
 #   }
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var grid:Vector<Vector<i64>> ![![1 2] ![3]])
   (var heads:Vector<Ref<mut i64>> ![])
   (each! [row grid]
     (def c:Ref<mut i64> (get row 0))
     (push! heads c))
   (each! [c heads] (set! c 0))
-  (println (show grid)))
+  (println (show grid))))
 (main)

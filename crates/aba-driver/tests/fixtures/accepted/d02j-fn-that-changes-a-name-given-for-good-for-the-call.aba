@@ -4,10 +4,10 @@
 (contract Op (alias (fn [] i64)) "A fn.")
 (contract Task (struct [name:str run:Op]) "A task.")
 (contract twice [own (fn mut [] i64)] i64 "Calls it twice.")
-(defn twice [f] (var g f) (+ (g) (g)))
+(def twice (fn [f] (var g f) (+ (g) (g))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var n 0)
   (println (show (twice (fn [] (set! n (+ n 1)) n))))
-  (println (show n)))
+  (println (show n))))
 (main)

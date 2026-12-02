@@ -8,10 +8,10 @@ use aba_driver::session::Outcome;
 use crate::support::{failure, printed_lines, run};
 
 const EAT: &str = r#"(contract eat-all [own Vector<i64>] usize "Takes a vector for good.")
-(defn eat-all [w] (len w))"#;
+(def eat-all (fn [w] (len w)))"#;
 
 const WHOLE: &str = r#"(contract whole [Vector<i64>] Ref<Vector<i64>> "All of a vector, borrowed.")
-(defn whole [v] v)"#;
+(def whole (fn [v] v))"#;
 
 fn rejected(source: &str, code: Code) {
     let diagnostic = failure(source);
@@ -36,22 +36,22 @@ fn a_lent_parameter_cannot_be_given_away() {
     let cases = [
         // a read parameter, given back
         r#"(contract keep [Vector<i64>] Vector<i64> "Gives back what it was lent.")
-(defn keep [v] v)"#,
+(def keep (fn [v] v))"#,
         // bound to a name of its own
         r#"(contract keep [Vector<i64>] usize "Takes what it was lent.")
-(defn keep [v] (def mine v) (len mine))"#,
+(def keep (fn [v] (def mine v) (len mine)))"#,
         // put inside another value
         r#"(contract keep [Vector<i64>] Vector<Vector<i64>> "Wraps what it was lent.")
-(defn keep [v] [v])"#,
+(def keep (fn [v] [v]))"#,
         // passed on to a function that takes it for good
         r#"(contract keep [Vector<i64>] usize "Hands on what it was lent.")
-(defn keep [v] (eat-all v))"#,
+(def keep (fn [v] (eat-all v)))"#,
         // a mut parameter is lent too
         r#"(contract keep! [mut Vector<i64>] usize "Hands on what it was lent to change.")
-(defn keep! [v] (eat-all v))"#,
+(def keep! (fn [v] (eat-all v)))"#,
         // and so is a text
         r#"(contract keep [str] str "Gives back the text it was lent.")
-(defn keep [s] s)"#,
+(def keep (fn [s] s))"#,
     ];
     for case in cases {
         rejected(&format!("{EAT}\n{case}"), Code::UseAfterMove);
@@ -62,11 +62,11 @@ fn a_lent_parameter_cannot_be_given_away() {
 fn a_value_cannot_be_given_away_through_a_borrow() {
     let cases = [
         r#"(contract take [Vector<i64>] usize "Takes what a borrow points at.")
-(defn take [v] (def r (whole v)) (eat-all r))"#,
+(def take (fn [v] (def r (whole v)) (eat-all r)))"#,
         r#"(contract take [Vector<i64>] Vector<i64> "Gives back what a borrow points at.")
-(defn take [v] (whole v))"#,
+(def take (fn [v] (whole v)))"#,
         r#"(contract take [] usize "Binds what a borrow points at.")
-(defn take [] (var v [1 2 3]) (def r (whole v)) (def mine:Vector<i64> r) (len mine))"#,
+(def take (fn [] (var v [1 2 3]) (def r (whole v)) (def mine:Vector<i64> r) (len mine)))"#,
     ];
     for case in cases {
         rejected(&format!("{EAT}\n{WHOLE}\n{case}"), Code::UseAfterMove);
@@ -79,9 +79,9 @@ fn an_own_parameter_is_given_away_and_a_lent_one_is_read() {
         r#"{EAT}
 {WHOLE}
 (contract keep [own Vector<i64>] Vector<i64> "Gives back what it took.")
-(defn keep [v] v)
+(def keep (fn [v] v))
 (contract count [Vector<i64>] usize "Reads what it was lent, twice.")
-(defn count [v] (+ (len v) (len (whole v))))
+(def count (fn [v] (+ (len v) (len (whole v)))))
 (def x [1 2 3])
 (println (show (count x)))
 (def y (keep x))
@@ -98,11 +98,11 @@ fn clone_gives_a_copy_with_an_owner_of_its_own() {
         r#"{EAT}
 {WHOLE}
 (contract keep [Vector<i64>] Vector<i64> "A copy of what it was lent.")
-(defn keep [v] (clone v))
+(def keep (fn [v] (clone v)))
 (contract twice! [mut Vector<i64>] usize "Hands on a copy, and keeps the vector.")
-(defn twice! [v] (eat-all (clone v)))
+(def twice! (fn [v] (eat-all (clone v))))
 (contract through [Vector<i64>] Vector<i64> "A copy of what a borrow points at.")
-(defn through [v] (clone (whole v)))
+(def through (fn [v] (clone (whole v))))
 (var x [1 2 3])
 (def y (keep x))
 (push! x 4)
@@ -172,7 +172,7 @@ fn clone_copies_a_value_of_any_shape() {
 fn clone_takes_one_value_and_none_with_a_drop() {
     rejected(
         r#"(contract Noisy (struct [name:str]) "Says when it is dropped.")
-(impl Drop Noisy (defn drop! [n] (println (get n :name)) nil))
+(impl Drop Noisy (def drop! (fn [n] (println (get n :name)) nil)))
 (def n (Noisy :name "n"))
 (def m (clone n))"#,
         Code::UseAfterMove,
@@ -186,9 +186,9 @@ fn a_copy_type_is_copied_without_asking() {
     let lines = printed(
         r#"@(derive Copy) (contract Point (struct [x:i64 y:i64]) "A point.")
 (contract same [Point] Point "Gives back the point it was lent.")
-(defn same [p] p)
+(def same (fn [p] p))
 (contract twice [i64] i64 "Gives back the number it was lent, doubled.")
-(defn twice [n] (def m n) (+ m n))
+(def twice (fn [n] (def m n) (+ m n)))
 (def p (Point :x 1 :y 2))
 (println (show (same p)))
 (println (show (twice 4)))"#,
@@ -199,7 +199,7 @@ fn a_copy_type_is_copied_without_asking() {
 // A fn type says what its fn takes for good, as a contract does
 
 const WITH: &str = r#"(contract with [own Vector<i64> i64] Vector<i64> "The vector with one more.")
-(defn with [w n] (var out w) (push! out n) out)"#;
+(def with (fn [w n] (var out w) (push! out n) out))"#;
 
 #[test]
 fn a_fn_type_says_own() {
@@ -208,10 +208,10 @@ fn a_fn_type_says_own() {
 {WITH}
 (contract grown [Vector<i64> (fn [own Vector<i64> i64] Vector<i64>)] Vector<i64>
   "Every item put through f, onto a vector f takes and gives back.")
-(defn grown [items f]
+(def grown (fn [items f]
   (var out:Vector<i64> [])
   (each [x items] (set! out (f out x)))
-  out)
+  out))
 (println (show (grown [1 2 3] (fn [acc x] (with acc (* x 2))))))
 (println (show (grown [4 5] with)))
 (println (show (vector/fold [1 2 3] [0] (fn [acc:Vector<i64> x:i64] (with acc x)))))
@@ -236,7 +236,7 @@ fn a_fn_fits_a_fn_type_when_it_takes_the_same() {
     let lines = printed(
         r#"(import aba/vector)
 (contract add [i64 i64] i64 "The sum.")
-(defn add [a b] (+ a b))
+(def add (fn [a b] (+ a b)))
 (println (show (vector/fold [1 2 3] 0 add)))"#,
     );
     assert_eq!(lines, ["6"]);
@@ -244,14 +244,14 @@ fn a_fn_fits_a_fn_type_when_it_takes_the_same() {
     // other way
     let cases = [
         r#"(contract longer [Vector<i64> i64] Vector<i64> "Reads w.")
-(defn longer [w n] [n])
+(def longer (fn [w n] [n]))
 (contract use-it [(fn [own Vector<i64> i64] Vector<i64>)] nil "Calls f.")
-(defn use-it [f] nil)
+(def use-it (fn [f] nil))
 (use-it longer)"#,
         r#"(contract eat [own Vector<i64> i64] Vector<i64> "Takes w.")
-(defn eat [w n] w)
+(def eat (fn [w n] w))
 (contract use-it [(fn [Vector<i64> i64] Vector<i64>)] nil "Calls f.")
-(defn use-it [f] nil)
+(def use-it (fn [f] nil))
 (use-it eat)"#,
     ];
     for case in cases {
@@ -264,10 +264,10 @@ fn a_fn_type_says_mut_for_a_parameter_it_changes() {
     // as Rust's `impl Fn(&mut T)`: the fn is lent the value to change
     let lines = printed(
         r#"(contract for-each!<T> [mut Vector<T> (fn [mut T] nil)] nil "Calls f with each item.")
-(defn for-each! [items f] (each! [x items] (f x)))
+(def for-each! (fn [items f] (each! [x items] (f x))))
 (contract Fix (alias (fn [mut str] nil)) "Changes a text.")
 (contract f [] nil "Changes through fns.")
-(defn f []
+(def f (fn []
   (var nums [1 2 3])
   (for-each! nums (fn [n:i64] (set! n (* n 2)) nil))
   (println (show nums))
@@ -275,32 +275,35 @@ fn a_fn_type_says_mut_for_a_parameter_it_changes() {
   (def fix!:Fix (fn [s] (push! s "!")))
   (fix! t)
   (fix! t)
-  (println t))
+  (println t)))
 (f)"#,
     );
     assert_eq!(lines, ["[2 4 6]", "a!!"]);
     let types = r#"(contract Fix (alias (fn [mut str] nil)) "Changes a text.")
 (contract Both (alias (fn [mut Vector<usize> Vector<usize>] nil)) "Changes one, reads one.")
 (contract reads [str] nil "Reads.")
-(defn reads [s] nil)
+(def reads (fn [s] nil))
 (contract f [] nil "F.")
 "#;
     let cases = [
         // a name made with def cannot be lent to change
         (
-            r#"(defn f [] (def t "a") (def fix!:Fix (fn [s] (push! s "!"))) (fix! t))"#,
+            r#"(def f (fn [] (def t "a") (def fix!:Fix (fn [s] (push! s "!"))) (fix! t)))"#,
             Code::MutArgumentNotVar,
         ),
         // a fn that only reads is not one that changes
-        ("(defn f [] (def fix!:Fix reads) nil)", Code::TypeMismatch),
+        (
+            "(def f (fn [] (def fix!:Fix reads) nil))",
+            Code::TypeMismatch,
+        ),
         // lent to change, a value is no other argument of the call
         (
-            "(defn f [] (var v:Vector<usize> [1]) (def both!:Both (fn [a b] (push! a (len b)))) (both! v v))",
+            "(def f (fn [] (var v:Vector<usize> [1]) (def both!:Both (fn [a b] (push! a (len b)))) (both! v v)))",
             Code::BorrowConflict,
         ),
         // a fn that changes a name it captured holds it while it is used
         (
-            r#"(defn f [] (var t "a") (def fix!:Fix (fn [s] (push! t "?") (push! s "!"))) (fix! t))"#,
+            r#"(def f (fn [] (var t "a") (def fix!:Fix (fn [s] (push! t "?") (push! s "!"))) (fix! t)))"#,
             Code::BorrowConflict,
         ),
     ];
@@ -310,7 +313,7 @@ fn a_fn_type_says_mut_for_a_parameter_it_changes() {
     // nor can a value the function was only lent to read be lent to change
     rejected(
         r#"(contract g [(fn [mut str] nil) str] nil "Calls it.")
-(defn g [fix t] (fix t))"#,
+(def g (fn [fix t] (fix t)))"#,
         Code::MutArgumentNotVar,
     );
 }
@@ -322,7 +325,7 @@ fn a_fn_type_says_mut_for_a_parameter_it_changes() {
 fn get_lends_an_item_that_is_not_copy() {
     let lines = printed(
         r#"(contract f [] nil "Reads items where they are, then changes the vector.")
-(defn f []
+(def f (fn []
   (var names ["ada" "bo"])
   (match (get names 0) (Some n) (println n) None nil)
   (def first (get names 0))
@@ -330,7 +333,7 @@ fn get_lends_an_item_that_is_not_copy() {
   (def mine (match (get names 1) (Some n) (clone n) None ""))
   (push! names "cy")
   (println (show [(len mine) (len names)]))
-  nil)
+  nil))
 (f)"#,
     );
     assert_eq!(lines, ["ada", r#"(Some "ada")"#, "[2 3]"]);
@@ -343,7 +346,7 @@ fn get_lends_an_item_that_is_not_copy() {
     );
     rejected(
         r#"(contract f [] usize "Changes a vector an item of it is lent from.")
-(defn f [] (var names ["ada" "bo"]) (def first (get names 0)) (push! names "cy") (len (show first)))"#,
+(def f (fn [] (var names ["ada" "bo"]) (def first (get names 0)) (push! names "cy") (len (show first))))"#,
         Code::BorrowConflict,
     );
 }
@@ -368,7 +371,7 @@ fn each_lends_each_item_that_is_not_copy() {
     );
     rejected(
         r#"(contract f [] nil "Changes a vector while going over it.")
-(defn f [] (var names ["ada" "bo"]) (each [n names] (push! names "cy")) nil)"#,
+(def f (fn [] (var names ["ada" "bo"]) (each [n names] (push! names "cy")) nil))"#,
         Code::BorrowConflict,
     );
 }
@@ -391,7 +394,7 @@ fn an_item_that_is_copy_is_copied_out() {
 fn a_generic_function_lends_items_of_any_type() {
     let lines = printed(
         r#"(contract last<T> [Vector<T>] Option<Ref<T>> "The last item, lent.")
-(defn last [v] (get v (- (len v) 1)))
+(def last (fn [v] (get v (- (len v) 1))))
 (def names ["ada" "bo"])
 (println (show (last names)))
 (def n:Option<i64> (last [1 2 3]))
@@ -405,7 +408,7 @@ fn iter_owns_a_value_made_for_it() {
     // nothing else has the vector, so its items are the loop's to keep
     let lines = printed(
         r#"(contract make [] Vector<str> "Two texts.")
-(defn make [] ["ada" "bo"])
+(def make (fn [] ["ada" "bo"]))
 (var out:Vector<str> [])
 (each [w (make)] (push! out w))
 (println (show out))"#,
@@ -421,7 +424,7 @@ const BAG: &str = r#"(contract Bag (struct [name:str items:Vector<i64>]) "A name
 fn a_field_is_given_away_as_rust_moves_part_of_a_struct() {
     let given = |case: &str| {
         format!(
-            "{EAT}\n{BAG}\n(contract f [] nil \"Gives a field away.\")\n(defn f [] (var b (Bag :name \"b\" :items [1 2])) {case} nil)"
+            "{EAT}\n{BAG}\n(contract f [] nil \"Gives a field away.\")\n(def f (fn [] (var b (Bag :name \"b\" :items [1 2])) {case} nil))"
         )
     };
     // out of a name that owns its value, as Rust's `let mine = b.items;`
@@ -443,7 +446,7 @@ fn a_field_is_given_away_as_rust_moves_part_of_a_struct() {
     // not out of a value that is only lent
     rejected(
         &format!(
-            "{BAG}\n(contract name-of [Bag] str \"Its name.\")\n(defn name-of [b] (get b :name))"
+            "{BAG}\n(contract name-of [Bag] str \"Its name.\")\n(def name-of (fn [b] (get b :name)))"
         ),
         Code::UseAfterMove,
     );
@@ -455,14 +458,14 @@ fn a_field_is_read_cloned_or_taken_out() {
         r#"{EAT}
 {BAG}
 (contract f [] nil "Reads, copies and takes fields.")
-(defn f []
+(def f (fn []
   (var b (Bag :name "b" :items [1 2]))
   (println (show (len (get b :items))))
   (println (get b :name))
   (def copy (clone (get b :items)))
   (def taken (replace! b :items []))
   (println (show [(eat-all copy) (eat-all taken) (len (get b :items))]))
-  nil)
+  nil))
 (f)"#
     ));
     assert_eq!(lines, ["2", "b", "[2 2 0]"]);
@@ -475,14 +478,14 @@ fn a_field_is_read_cloned_or_taken_out() {
 fn a_match_that_only_reads_leaves_the_value_where_it_is() {
     let lines = printed(
         r#"(contract size [Option<Vector<i64>>] usize "How many items, if any.")
-(defn size [o] (match o (Some v) (len v) None 0))
+(def size (fn [o] (match o (Some v) (len v) None 0)))
 (contract f [] nil "Reads a local through a match, twice.")
-(defn f []
+(def f (fn []
   (var opt (Some [1 2 3]))
   (println (show (match opt (Some v) (len v) None 0)))
   (println (show (size opt)))
   (println (show opt))
-  nil)
+  nil))
 (f)"#,
     );
     assert_eq!(lines, ["3", "3", "(Some [1 2 3])"]);
@@ -492,31 +495,31 @@ fn a_match_that_only_reads_leaves_the_value_where_it_is() {
 fn a_match_whose_arm_gives_a_part_away_takes_the_value() {
     let lines = printed(
         r#"(contract unwrap-or [own Option<Vector<i64>> own Vector<i64>] Vector<i64> "What it holds, or the other.")
-(defn unwrap-or [o other] (match o (Some v) v None other))
+(def unwrap-or (fn [o other] (match o (Some v) v None other)))
 (contract f [] nil "Takes a local apart.")
-(defn f []
+(def f (fn []
   (def opt (Some [1 2 3]))
   (def v (match opt (Some v) v None []))
   (println (show v))
   (println (show (unwrap-or (Some [4]) [])))
-  nil)
+  nil))
 (f)"#,
     );
     assert_eq!(lines, ["[1 2 3]", "[4]"]);
     // the value has gone into the arm
     rejected(
         r#"(contract f [] nil "Uses a value a match took.")
-(defn f []
+(def f (fn []
   (def opt (Some [1 2 3]))
   (def v (match opt (Some v) v None []))
   (println (show opt))
-  nil)"#,
+  nil))"#,
         Code::UseAfterMove,
     );
     // a value that is only lent cannot be taken
     rejected(
         r#"(contract take [Option<Vector<i64>>] Vector<i64> "Takes what it was lent.")
-(defn take [o] (match o (Some v) v None []))"#,
+(def take (fn [o] (match o (Some v) v None [])))"#,
         Code::UseAfterMove,
     );
 }
@@ -525,17 +528,17 @@ fn a_match_whose_arm_gives_a_part_away_takes_the_value() {
 fn a_value_cannot_change_while_a_match_lends_a_part_of_it() {
     rejected(
         r#"(contract f [] usize "Empties a value while a part of it is lent.")
-(defn f []
+(def f (fn []
   (var opt (Some [1 2 3]))
-  (match opt (Some v) (do (set! opt None) (len v)) None 0))"#,
+  (match opt (Some v) (do (set! opt None) (len v)) None 0)))"#,
         Code::BorrowConflict,
     );
     // once the part is no longer used, the value is free
     let lines = printed(
         r#"(contract f [] usize "Empties a value after reading a part of it.")
-(defn f []
+(def f (fn []
   (var opt (Some [1 2 3]))
-  (match opt (Some v) (do (def n (len v)) (set! opt None) n) None 0))
+  (match opt (Some v) (do (def n (len v)) (set! opt None) n) None 0)))
 (println (show (f)))"#,
     );
     assert_eq!(lines, ["3"]);
@@ -548,34 +551,34 @@ fn a_value_cannot_change_while_a_match_lends_a_part_of_it() {
 fn a_fn_borrows_a_name_that_is_used_again() {
     let lines = printed(
         r#"(contract f [] nil "Makes a fn that reads a local, and reads the local too.")
-(defn f []
+(def f (fn []
   (var words ["ada" "bo"])
   (def k (fn [] (len words)))
   (println (show [(k) (len words)]))
   (push! words "cy")
   (println (show (len words)))
-  nil)
+  nil))
 (f)"#,
     );
     assert_eq!(lines, ["[2 2]", "3"]);
     // while the fn is in use, what it borrows cannot change
     rejected(
         r#"(contract f [] usize "Changes what a fn in use borrows.")
-(defn f []
+(def f (fn []
   (var words ["ada" "bo"])
   (def k (fn [] (len words)))
   (push! words "cy")
-  (k))"#,
+  (k)))"#,
         Code::BorrowConflict,
     );
     // and such a fn cannot outlive the name
     rejected(
         r#"(contract f [] (fn [] usize) "Gives back a fn that borrows a local.")
-(defn f []
+(def f (fn []
   (def words ["ada" "bo"])
   (def k (fn [] (len words)))
   (println (show (len words)))
-  k)"#,
+  k))"#,
         Code::BorrowConflict,
     );
 }
@@ -584,11 +587,11 @@ fn a_fn_borrows_a_name_that_is_used_again() {
 fn a_fn_takes_a_name_that_is_not_used_again() {
     let lines = printed(
         r#"(contract counter [own Vector<str>] (fn [] usize) "A fn that counts the words it took.")
-(defn counter [words] (fn [] (len words)))
+(def counter (fn [words] (fn [] (len words))))
 (contract f [] (fn [usize] usize) "A fn that adds the size of a local it took.")
-(defn f []
+(def f (fn []
   (def words ["ada" "bo"])
-  (fn [n] (+ n (len words))))
+  (fn [n] (+ n (len words)))))
 (println (show ((counter ["a" "b" "c"]))))
 (println (show ((f) 10)))"#,
     );
@@ -597,11 +600,11 @@ fn a_fn_takes_a_name_that_is_not_used_again() {
     rejected(
         r#"(contract Count (alias (fn [] usize)) "A fn that counts.")
 (contract f [] Count "Makes a fn each round from one local.")
-(defn f []
+(def f (fn []
   (def words ["ada" "bo"])
   (var k:Count (fn [] 0))
   (for [i 0 2] (set! k (fn [] (len words))))
-  k)"#,
+  k))"#,
         Code::BorrowConflict,
     );
 }
@@ -610,13 +613,13 @@ fn a_fn_takes_a_name_that_is_not_used_again() {
 fn a_fn_keeps_what_it_captured() {
     rejected(
         r#"(contract f [] Vector<str> "Calls a fn that gives away what it captured.")
-(defn f [] (def words ["ada" "bo"]) ((fn [] words)))"#,
+(def f (fn [] (def words ["ada" "bo"]) ((fn [] words))))"#,
         // rustc's verdict: the fn can run only once, and was not made so
         Code::BadBorrow,
     );
     let lines = printed(
         r#"(contract f [] Vector<str> "Calls a fn that gives a copy of what it captured.")
-(defn f [] (def words ["ada" "bo"]) ((fn [] (clone words))))
+(def f (fn [] (def words ["ada" "bo"]) ((fn [] (clone words)))))
 (println (show (f)))"#,
     );
     assert_eq!(lines, [r#"["ada" "bo"]"#]);
@@ -630,7 +633,7 @@ fn clone_of_what_was_lent_is_owned() {
     let lines = printed(
         r#"(import aba/vector)
 (contract f [] nil "Keeps a copy of a lent item while its vector changes.")
-(defn f []
+(def f (fn []
   (var words ["ada" "bo"])
   (def last (clone (vector/last words)))
   (def first (clone (get words 0)))
@@ -638,7 +641,7 @@ fn clone_of_what_was_lent_is_owned() {
   (println (show [last first]))
   (def kept:Option<str> (clone (vector/last words)))
   (println (show kept))
-  nil)
+  nil))
 (f)
 (clone (get ["x"] 0))"#,
     );

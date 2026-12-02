@@ -9,14 +9,14 @@
 #   }
 
 (contract apply<T U> [own T own (fn [own T] U)] U "Calls f with x.")
-(defn apply [x f] (f x))
+(def apply (fn [x f] (f x)))
 (contract Len (alias (fn [own Ref<str>] usize)) "The length of a text.")
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def s "hello")
   (def len-of:Len (fn [t] (len t)))
   (def sr:Ref<str> s)
   (def n (apply sr len-of))
   (print (show n)) (print " ")
-  (println s))
+  (println s)))
 (main)

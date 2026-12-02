@@ -2,14 +2,14 @@
 (contract Tok<^s> (struct [text:Ref<^s str> word:str]) "A word of a text.")
 (contract Keep<^s> (struct [word:Ref<^s str>]) "Keeps a word.")
 (contract keep! [mut Keep<^a> Tok<^a>] nil "Says it keeps the text; keeps a borrow of the token itself.")
-(defn keep! [k t] (put! k :word (get t :word)))
+(def keep! (fn [k t] (put! k :word (get t :word))))
 (contract f [] nil "The token changes while k points into it.")
-(defn f []
+(def f (fn []
   (def code "code")
   (var t (Tok :text code :word "first"))
   (var k (Keep :word code))
   (keep! k t)
   (put! t :word "changed")
   (println (get k :word))
-  (println (get t :word)))
+  (println (get t :word))))
 (f)

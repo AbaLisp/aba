@@ -13,14 +13,14 @@
 
 (contract View<^a> (struct [items:Ref<^a Vector<i64>>]) "A view that says when it goes.")
 (impl Drop View
-  (defn drop! [v] (do (print "drop view ") (println (show (len (get v :items)))))))
+  (def drop! (fn [v] (do (print "drop view ") (println (show (len (get v :items))))))))
 (contract view<^a> [^a Vector<i64>] View<^a> "A view.")
-(defn view [v] (View :items v))
+(def view (fn [v] (View :items v)))
 (contract empty? [View] bool "Whether it has no items.")
-(defn empty? [v] (== (len (get v :items)) 0))
+(def empty? (fn [v] (== (len (get v :items)) 0)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v:Vector<i64> ![])
   (if (empty? (view v)) (push! v 1) nil)
-  (println (show v)))
+  (println (show v))))
 (main)

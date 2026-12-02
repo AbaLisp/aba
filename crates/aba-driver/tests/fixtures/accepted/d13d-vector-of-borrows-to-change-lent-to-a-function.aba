@@ -2,12 +2,12 @@
 # Rust takes the same: `fn bump_all(refs: &mut Vec<&mut Vec<i64>>) { for r in refs.iter_mut() { r.push(1) } }`.
 
 (contract bump-all! [mut Vector<Ref<mut Vector<i64>>>] nil "Pushes to each.")
-(defn bump-all! [refs] (each! [r refs] (push! r 1)))
+(def bump-all! (fn [refs] (each! [r refs] (push! r 1))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var rows:Vector<Vector<i64>> ![![1] ![2] ![3]])
   (var kept:Vector<Ref<mut Vector<i64>>> ![])
   (each! [row rows] (push! kept row))
   (bump-all! kept)
-  (println (show rows)))
+  (println (show rows))))
 (main)

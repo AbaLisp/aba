@@ -12,13 +12,13 @@
 #   }
 
 (contract N (struct [name:str]) "Says when it is dropped.")
-(impl Drop N (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(impl Drop N (def drop! (fn [n] (print "drop ") (println (get n :name)) nil)))
 (contract Shelf (struct [items:Vector<N> tag:i64]) "A shelf.")
 (contract size [N] usize "The length of its name.")
-(defn size [n] (len (get n :name)))
+(def size (fn [n] (len (get n :name))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def s (Shelf :items ![(N :name "s1")] :tag 1))
   (println (show (size (get (get s :items) 0))))
-  (println "end"))
+  (println "end")))
 (main)

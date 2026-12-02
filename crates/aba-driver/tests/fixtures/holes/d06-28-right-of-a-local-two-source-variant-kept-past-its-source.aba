@@ -4,12 +4,12 @@
 (contract Two<^a ^b> (variant (Both Ref<^a str> Ref<^b str>) (Left Ref<^a str>) Neither) "Two borrows.")
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a "a")
   (var t (Two/Left a))
   (var keep:Vector<Ref<str>> [])
   (do (def b "b")
       (set! t (Two/Both a b))
       (match t (Two/Both l r) (push! keep r) (Two/Left l) nil Two/Neither nil))
-  (println (show keep)))
+  (println (show keep))))
 (main)

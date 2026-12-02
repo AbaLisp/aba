@@ -5,11 +5,11 @@
 (contract Op (alias (fn [] i64)) "A fn.")
 (contract Task (struct [name:str run:Op]) "A task.")
 (contract hold [own (fn [] i64) own (fn [] i64)] (fn [] i64) "Gives the first back.")
-(defn hold [f g] f)
+(def hold (fn [f g] f))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a [1])
   (var out (fn [] 0))
   (do (def b [2]) (set! out (hold (fn [] (len a)) (fn [] (len b)))) (println (show b)))
-  (println (show (out))))
+  (println (show (out)))))
 (main)

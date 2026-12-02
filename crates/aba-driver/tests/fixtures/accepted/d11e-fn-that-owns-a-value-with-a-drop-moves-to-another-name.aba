@@ -2,14 +2,14 @@
 # With a `Noisy` that has `impl Drop`, Rust takes the same: `let g = f;`, and `n` is dropped once, with `g`.
 
 (contract Noisy (struct [name:str]) "Says when it is dropped.")
-(impl Drop Noisy (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(impl Drop Noisy (def drop! (fn [n] (print "drop ") (println (get n :name)) nil)))
 (contract eat [own Noisy] nil "Takes a Noisy.")
-(defn eat [n] nil)
+(def eat (fn [n] nil))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def n (Noisy :name "n"))
   (def f (fn own [] (len (get n :name))))
   (def g f)
   (println (show (g)))
-  (println "end"))
+  (println "end")))
 (main)

@@ -1,10 +1,10 @@
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 (contract Token<^s> (struct [text:Ref<^s str> line:i64 own:str]) "A token.")
 (contract own-of<^s> [Vector<Token<^s>>] Option<Ref<^s str>> "Says the source, gives a text the vector owns.")
-(defn own-of [ts] (match (get ts 0) (Some t) (Some (get t :own)) None None))
+(def own-of (fn [ts] (match (get ts 0) (Some t) (Some (get t :own)) None None)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def src "hello")
   (def r (do (def ts [(Token :text src :line 1 :own "mine")]) (own-of ts)))
-  (println (show r)))
+  (println (show r))))
 (main)

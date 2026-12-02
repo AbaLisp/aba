@@ -12,14 +12,14 @@
 #   }
 
 (contract Res (struct [name:str]) "A resource.")
-(impl Drop Res (defn drop! [r] (println (get r :name)) nil))
+(impl Drop Res (def drop! (fn [r] (println (get r :name)) nil)))
 (contract item [Vector<Res> usize] Ref<Res> "Item i, lent.")
-(defn item [rs i] (get rs i))
+(def item (fn [rs i] (get rs i)))
 (contract size [Res] usize "How long its name is.")
-(defn size [r] (len (get r :name)))
+(def size (fn [r] (len (get r :name))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def rs ![(Res :name "p")])
   (println (show (size (item rs 0))))
-  (println "end"))
+  (println "end")))
 (main)

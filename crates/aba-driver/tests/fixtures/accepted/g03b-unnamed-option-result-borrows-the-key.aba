@@ -18,11 +18,11 @@
 # The Rust above names the lifetime of the words alone, so the source name
 # is written here too: with none, Aba ties the result to every argument.
 (contract find [^s Vector<str> str] Option<Ref<^s str>> "The word equal to the key, lent.")
-(defn find [words key]
+(def find (fn [words key]
   (each [w words] (when (== w key) (return (Some w))))
-  None)
+  None))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def words !["a" "b"])
   (def found (find words (clone "a")))
   (var key (own-text "b"))
@@ -30,5 +30,5 @@
   (push! key "!")
   (println (show found))
   (println (show other))
-  (println (text-view key)))
+  (println (text-view key))))
 (main)

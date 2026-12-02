@@ -16,13 +16,13 @@
 
 (contract main [] nil "Runs.")
 (contract set-it<^a> [own Option<Ref<mut Ref<^a str>>> Ref<^a str>] nil "Sets it.")
-(defn set-it [o s] (match o (Some v) (set! v s) None nil))
-(defn main []
+(def set-it (fn [o s] (match o (Some v) (set! v s) None nil)))
+(def main (fn []
   (def a "a")
   (var words:Vector<Ref<str>> [a])
   (do (def t "inner")
       (var far:Option<Ref<mut Ref<str>>> None)
       (each! [w words] (set! far (Some w)))
       (set-it far t))
-  (println (show words)))
+  (println (show words))))
 (main)

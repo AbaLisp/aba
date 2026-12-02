@@ -12,10 +12,10 @@
 #   rustc: error[E0506]: cannot assign to `kept` because it is borrowed
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var rows [[1] [2] [3]])
   (var kept:Vector<Ref<mut Vector<i64>>> [])
   (each! [row rows] (push! kept row))
   (each! [r kept] (set! kept []) (push! r 1))
-  (println (show rows)))
+  (println (show rows))))
 (main)

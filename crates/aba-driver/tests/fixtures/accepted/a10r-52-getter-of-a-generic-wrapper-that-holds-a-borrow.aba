@@ -13,13 +13,13 @@
 
 (contract Wrapper<T> (struct [inner:T tag:i64]) "A wrapper.")
 (contract get-inner<T> [Wrapper<T>] Ref<T> "What it holds.")
-(defn get-inner [w] (get w :inner))
+(def get-inner (fn [w] (get w :inner)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def s "s")
   (def w:Wrapper<Ref<str>> (Wrapper :inner s :tag 1))
   (print (get-inner w)) (print " ")
   (println (show (get w :tag)))
   (def o (Wrapper :inner ![1] :tag 2))
-  (println (show (get-inner o))))
+  (println (show (get-inner o)))))
 (main)

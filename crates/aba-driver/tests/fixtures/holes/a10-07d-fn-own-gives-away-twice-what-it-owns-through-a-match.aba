@@ -13,10 +13,10 @@
 
 (contract main [] nil "Runs.")
 (contract eat [own Vector<i64>] usize "Takes.")
-(defn eat [v] (len v))
-(defn main []
+(def eat (fn [v] (len v)))
+(def main (fn []
   (def o (Some [1 2 3]))
   (def f (fn own [] (match o (Some v) (eat v) None 0)))
   (println (show (f)))
-  (println (show (f))))
+  (println (show (f)))))
 (main)

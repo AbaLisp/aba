@@ -14,11 +14,11 @@
 
 (contract main [] nil "Runs.")
 (contract fill<^a> [own Vector<Ref<mut Vector<Ref<^a str>>>> Ref<^a str>] nil "Pushes s to each.")
-(defn fill [kept s] (var all kept) (each! [o all] (push! o s)))
-(defn main []
+(def fill (fn [kept s] (var all kept) (each! [o all] (push! o s))))
+(def main (fn []
   (var outs:Vector<Vector<Ref<str>>> [[]])
   (var kept:Vector<Ref<mut Vector<Ref<str>>>> [])
   (each! [o outs] (push! kept o))
   (do (def t "inner") (fill kept t))
-  (println (show outs)))
+  (println (show outs))))
 (main)

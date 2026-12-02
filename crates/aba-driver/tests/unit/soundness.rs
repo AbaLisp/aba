@@ -11,7 +11,7 @@ use aba_driver::session::Outcome;
 use crate::support::{failure, run, run_steps};
 
 const AT: &str = r#"(contract at! [mut Vector<i64> usize] Ref<mut i64> "Item i, to change.")
-(defn at! [v i] (get v i))"#;
+(def at! (fn [v i] (get v i)))"#;
 
 fn ran(source: &str) -> String {
     let result = run(source);
@@ -44,11 +44,11 @@ fn rejected(source: &str, code: Code) -> String {
 fn a_try_that_fails_in_an_argument_gives_the_lent_value_back() {
     let text = ran(r#"(var acc [1 2])
 (contract add! [mut Vector<i64> i64] nil "Push n.")
-(defn add! [x n] (push! x n) nil)
+(def add! (fn [x n] (push! x n) nil))
 (contract parse [str] Result<i64 str> "Fake parse.")
-(defn parse [s] (Err "bad"))
+(def parse (fn [s] (Err "bad")))
 (contract step! [mut Vector<i64> str] Result<usize str> "Add a parsed number.")
-(defn step! [to s] (add! to (try (parse s))) (Ok (len to)))
+(def step! (fn [to s] (add! to (try (parse s))) (Ok (len to))))
 (println (show (step! acc "x")))
 (push! acc 3)
 (println (show acc))"#);
@@ -60,9 +60,9 @@ fn a_try_that_fails_in_an_argument_gives_the_lent_value_back() {
 fn a_return_in_an_argument_gives_the_lent_value_back() {
     let text = ran(r#"(var v [1 2])
 (contract f! [mut Vector<i64> i64] nil "Push n.")
-(defn f! [x n] (push! x n) nil)
+(def f! (fn [x n] (push! x n) nil))
 (contract g! [mut Vector<i64>] i64 "Returns from inside an argument.")
-(defn g! [w] (f! w (return 5)) 6)
+(def g! (fn [w] (f! w (return 5)) 6))
 (println (show (g! v)))
 (push! v 3)
 (println (show v))"#);
@@ -74,7 +74,7 @@ fn a_return_in_an_argument_gives_the_lent_value_back() {
 fn a_later_argument_still_sees_a_lent_name() {
     let text = ran(r#"(var items:Vector<usize> [1 2])
 (contract f! [mut Vector<usize> usize] nil "Push n.")
-(defn f! [x n] (push! x n) nil)
+(def f! (fn [x n] (push! x n) nil))
 (f! items (len items))
 (println (show items))"#);
     assert!(text.contains("[1 2 2]"), "{text}");
@@ -84,9 +84,9 @@ fn a_later_argument_still_sees_a_lent_name() {
 fn a_nested_call_may_lend_the_same_name_first() {
     let text = ran(r#"(var v:Vector<usize> [1 2])
 (contract f! [mut Vector<usize> usize] nil "Push n.")
-(defn f! [x n] (push! x n) nil)
+(def f! (fn [x n] (push! x n) nil))
 (contract g! [mut Vector<usize>] usize "Push 7, give the length.")
-(defn g! [x] (push! x 7) (len x))
+(def g! (fn [x] (push! x 7) (len x)))
 (f! v (g! v))
 (println (show v))"#);
     assert!(text.contains("[1 2 7 3]"), "{text}");
@@ -98,7 +98,7 @@ fn a_callee_cannot_touch_the_global_it_was_lent() {
     let failed = failure(
         r#"(var v [1 2])
 (contract f! [mut Vector<i64>] nil "Pushes on the global, not the parameter.")
-(defn f! [x] (push! v 3) nil)
+(def f! (fn [x] (push! v 3) nil))
 (f! v)"#,
     );
     assert_eq!(failed.kind, Kind::Error(Code::VarInFunction), "{failed:?}");
@@ -110,7 +110,7 @@ fn a_global_cannot_be_lent_into_a_dread() {
     let failed = failure(
         r#"(var v [1 2])
 (contract f! [mut Vector<i64>] nil "Yield, then push.")
-(defn f! [x] (yield) (push! x 3) nil)
+(def f! (fn [x] (yield) (push! x 3) nil))
 (def d (dread (fn [] (f! v))))
 (resume d)
 (push! v 9)"#,
@@ -136,13 +136,13 @@ fn a_borrow_used_only_inside_a_nested_form_is_still_alive() {
 @static
 (def ch:Chan<i64> (chan))
 (contract f [] Option<i64> "Pops under a live borrow.")
-(defn f []
+(def f (fn []
   (var v [1 2 3])
   (def r (at! v 2))
   (pop! v)
   (pop! v)
   {use_}
-  None)
+  None))
 (f)"#
         );
         rejected(&source, Code::BorrowConflict);
@@ -155,7 +155,7 @@ fn a_fn_cannot_capture_a_changeable_borrow() {
         &format!(
             r#"{AT}
 (contract mk! [mut Vector<i64>] (fn [] i64) "A closure over a borrow.")
-(defn mk! [v] (def r (at! v 0)) (fn [] (+ r 1)))
+(def mk! (fn [v] (def r (at! v 0)) (fn [] (+ r 1))))
 (var v [1 2 3])
 (println (show ((mk! v))))"#
         ),
@@ -176,7 +176,7 @@ fn a_vector_holds_changeable_borrows_and_nothing_deeper_does() {
     let cases = [format!(
         r#"{AT}
 (contract f [] nil "Changes the vector the borrows point into.")
-(defn f [] (var v [1 2 3]) (var rs [(at! v 2)]) (push! v 4) (len rs) nil)"#
+(def f (fn [] (var v [1 2 3]) (var rs [(at! v 2)]) (push! v 4) (len rs) nil))"#
     )];
     for source in cases {
         let found = crate::support::failure(&source);
@@ -250,9 +250,9 @@ fn a_generic_struct_or_variant_may_hold_a_changeable_borrow() {
 #[test]
 fn a_changeable_borrow_cannot_leave_the_block_that_made_what_it_points_into() {
     const GRAB: &str = r#"(contract grab! [mut Vector<i64>] Ref<mut Vector<i64>> "The whole vector, to change.")
-(defn grab! [v] v)
+(def grab! (fn [v] v))
 (contract slot!<T> [mut T] Ref<mut T> "The value, to change.")
-(defn slot! [x] x)
+(def slot! (fn [x] x))
 (contract g [] usize "Tries to keep a borrow of what a block made.")"#;
     let bodies = [
         // through a name made in the block
@@ -269,7 +269,7 @@ fn a_changeable_borrow_cannot_leave_the_block_that_made_what_it_points_into() {
         "(len (do (var w [1 2 3]) (grab! w)))",
     ];
     for body in bodies {
-        let source = format!("{GRAB}\n(defn g [] {body})\n(g)");
+        let source = format!("{GRAB}\n(def g (fn [] {body}))\n(g)");
         rejected(&source, Code::BorrowConflict);
     }
     // a block may give a borrow of what was there before it
@@ -288,7 +288,9 @@ fn a_changeable_borrow_cannot_leave_the_block_that_made_what_it_points_into() {
         ),
     ];
     for (body, expected) in outside {
-        let text = ran(&format!("{GRAB}\n(defn g [] {body})\n(println (show (g)))"));
+        let text = ran(&format!(
+            "{GRAB}\n(def g (fn [] {body}))\n(println (show (g)))"
+        ));
         assert!(text.ends_with(expected), "{body}\n{text}");
     }
 }
@@ -299,10 +301,10 @@ fn a_borrow_returned_early_must_point_into_a_parameter() {
         &format!(
             r#"{AT}
 (contract pick! [mut Vector<i64>] Ref<mut i64> "Item 0 of a local, early.")
-(defn pick! [v]
+(def pick! (fn [v]
   (var w [9])
   (if (> (len v) 0) (return (at! w 0)) nil)
-  (get v 0))"#
+  (get v 0)))"#
         ),
         Code::BorrowConflict,
     );
@@ -323,11 +325,11 @@ fn a_fn_without_a_contract_cannot_give_a_changeable_borrow() {
 fn a_borrowed_vector_parameter_reads_through_its_borrow() {
     let text = ran(
         r#"(contract head! [Ref<mut Vector<i64>>] Ref<i64> "The first item.")
-(defn head! [r] (get r 0))
+(def head! (fn [r] (get r 0)))
 (contract at-all! [mut Vector<i64>] Ref<mut Vector<i64>> "The whole vector, to change.")
-(defn at-all! [v] v)
+(def at-all! (fn [v] v))
 (contract first! [mut Vector<i64>] i64 "Borrows, then reads the head.")
-(defn first! [v] (head! (at-all! v)))
+(def first! (fn [v] (head! (at-all! v))))
 (var v [4 5])
 (println (show (first! v)))"#,
     );
@@ -350,7 +352,7 @@ fn a_top_level_value_partly_lent_to_a_paused_call_cannot_be_touched() {
 @static
 (def ch:Chan<i64> (chan))
 (contract bump! [mut i64] nil "Waits, then adds one.")
-(defn bump! [n] (take! ch) (set! n (+ n 1)) nil)
+(def bump! (fn [n] (take! ch) (set! n (+ n 1)) nil))
 (weave (fn [] {touch} (send! ch 1)))
 (do (def r (at! g 2)) (bump! r))"#
         );
@@ -370,7 +372,7 @@ fn a_top_level_value_partly_lent_to_a_paused_call_cannot_be_touched() {
 @static
 (def ch:Chan<i64> (chan))
 (contract bump! [mut i64] nil "Waits, then adds one.")
-(defn bump! [n] (take! ch) (set! n (+ n 1)) nil)
+(def bump! (fn [n] (take! ch) (set! n (+ n 1)) nil))
 (weave (fn [] (send! ch 1)))
 (do (def r (at! g 2)) (bump! r))
 (println (show g))"#
@@ -465,7 +467,7 @@ fn a_session_survives_each_soundness_failure_and_runs_on() {
     let runs = run_steps(&[
         "(var v [1 2])",
         r#"(contract f! [mut Vector<i64>] nil "Pushes on the global.")
-(defn f! [x] (push! v 3) nil)
+(def f! (fn [x] (push! v 3) nil))
 (f! v)"#,
         "(push! v 4) v",
     ]);
@@ -609,11 +611,11 @@ fn one_macro_expansion_stops_at_the_form_budget_while_it_is_filled() {
     );
 }
 
-// A function with a contract and no `defn` has a slot with nothing in it.
+// A function with a contract and no `def` has a slot with nothing in it.
 // Calling it is a panic that says so, wherever its slot sits among the
 // names made since.
 #[test]
-fn calling_a_function_with_a_contract_and_no_defn_is_a_clean_panic() {
+fn calling_a_function_with_a_contract_and_no_def_is_a_clean_panic() {
     const CONTRACT: &str = r#"(contract f [] i64 "Give a number.")"#;
     for source in [
         format!("{CONTRACT} (f)"),
@@ -630,12 +632,12 @@ fn calling_a_function_with_a_contract_and_no_defn_is_a_clean_panic() {
 // where it does not, the evaluator panics instead of crashing.
 
 const NOISY: &str = r#"(contract Noisy (struct [name:str]) "Says when it is dropped.")
-(impl Drop Noisy (defn drop! [n] (println "dropped")))
+(impl Drop Noisy (def drop! (fn [n] (println "dropped"))))
 (contract eat [own Noisy] str "Takes a Noisy for good.")
-(defn eat [n] (clone (get n :name)))"#;
+(def eat (fn [n] (clone (get n :name))))"#;
 
 const EAT_VECTOR: &str = r#"(contract eat-all [own Vector<i64>] usize "Takes a vector for good.")
-(defn eat-all [v] (len v))"#;
+(def eat-all (fn [v] (len v)))"#;
 
 #[test]
 fn giving_away_a_name_with_a_contract_and_no_value_is_a_clean_panic() {
@@ -690,11 +692,11 @@ fn a_use_of_a_moved_value_the_checker_let_through_is_not_a_crash() {
     let source = format!(
         r#"{EAT_VECTOR}
 (contract f [] usize "Reads x after giving it away.")
-(defn f []
+(def f (fn []
   (var x [1 2 3])
   (eat-all x)
   (while false (set! x [4]))
-  (len x))
+  (len x)))
 (f)"#
     );
     assert_eq!(run(&source).outcome, Outcome::Failed, "{source}");

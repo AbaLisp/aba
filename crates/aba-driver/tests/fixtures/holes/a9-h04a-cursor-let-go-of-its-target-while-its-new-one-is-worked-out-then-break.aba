@@ -23,11 +23,11 @@
 # work pops the row `cur` points at and then leaves the loop, so the set!
 # never runs and `cur` still points at the row that is gone.
 (contract Res (struct [name:str]) "A resource that says when it is dropped.")
-(impl Drop Res (defn drop! [r] (print "drop ") (println (get r :name)) nil))
+(impl Drop Res (def drop! (fn [r] (print "drop ") (println (get r :name)) nil)))
 (contract make [str] Res "A new one.")
-(defn make [n] (print "make ") (println n) (Res :name (clone n)))
+(def make (fn [n] (print "make ") (println n) (Res :name (clone n))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var rows [[(make "a")] [(make "b")]])
   (var other [[(make "o")]])
   (var cur:Ref<mut Vector<Res>> (get rows 1))
@@ -37,5 +37,5 @@
     (break))
   (println "after loop")
   (push! cur (make "late"))
-  (println (show (len rows))))
+  (println (show (len rows)))))
 (main)

@@ -2,12 +2,12 @@
 # Aba refuses this: the checker follows what the fn keeps through the name it was made under.
 
 (contract feed [own (fn mut [Ref<str>] i64) Ref<str>] i64 "Calls f with s.")
-(defn feed [f s] (var g f) (g s))
+(def feed (fn [f s] (var g f) (g s)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a "a")
   (var words:Vector<Ref<str>> [])
   (var keep! (fn own [s:Ref<str>] (push! words s) (len words)))
   (var other! keep!)
-  (println (show (other! a))))
+  (println (show (other! a)))))
 (main)

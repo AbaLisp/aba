@@ -16,10 +16,10 @@
 (contract main [] nil "Runs.")
 (contract View<^a> (struct [text:Ref<^a str> n:i64]) "A look at a text.")
 (contract first<T> [Vector<T>] Ref<T> "First.")
-(defn first [v] (get v 0))
-(defn main []
+(def first (fn [v] (get v 0)))
+(def main (fn []
   (def s "s")
   (def views [(View :text s :n 1)])
   (def r (first (clone views)))
-  (println (get r :text)))
+  (println (get r :text))))
 (main)

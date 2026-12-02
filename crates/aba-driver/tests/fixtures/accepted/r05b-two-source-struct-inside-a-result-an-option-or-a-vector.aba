@@ -23,20 +23,20 @@
 
 (contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
 (contract checked<^a ^b> [^a str ^b str] Result<Pairing<^a ^b> str> "In an Ok.")
-(defn checked [a b] (Ok (Pairing :left a :right b)))
+(def checked (fn [a b] (Ok (Pairing :left a :right b))))
 (contract maybe<^a ^b> [^a str ^b str] Option<Pairing<^a ^b>> "In a Some, from an if.")
-(defn maybe [a b] (if (== a b) None (Some (Pairing :left a :right b))))
+(def maybe (fn [a b] (if (== a b) None (Some (Pairing :left a :right b)))))
 (contract zip<^a ^b> [^a Vector<str> ^b Vector<str>] Vector<Pairing<^a ^b>> "Pairs them up.")
-(defn zip [xs ys]
+(def zip (fn [xs ys]
   (var out:Vector<Pairing<^a ^b>> ![])
   (for [i 0 (len xs)]
     (push! out (Pairing :left (get xs i) :right (get ys i))))
-  out)
+  out))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a !["l1" "l2"]) (def b !["r1" "r2"])
   (each [p (zip a b)] (println (show ![(get p :left) (get p :right)])))
   (def a0:Ref<str> (get a 0)) (def b0:Ref<str> (get b 0))
   (match (checked a0 b0) (Ok p) (println (get p :left)) (Err e) (println e))
-  (match (maybe a0 b0) (Some p) (println (get p :right)) None nil))
+  (match (maybe a0 b0) (Some p) (println (get p :right)) None nil)))
 (main)

@@ -18,13 +18,13 @@
 
 (contract P (struct [name:str age:i64]) "A person.")
 (contract size [str] usize "How long.")
-(defn size [s] (len s))
+(def size (fn [s] (len s)))
 (contract dbl [i64] i64 "Twice.")
-(defn dbl [n] (* n 2))
+(def dbl (fn [n] (* n 2)))
 (contract age [P] i64 "The age.")
-(defn age [p] (get p :age))
+(def age (fn [p] (get p :age)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def ws !["a" "bb"])
   (def nums:Vector<i64> ![1 2])
   (def ps ![(P :name "ann" :age 3)])
@@ -32,5 +32,5 @@
   (println (show (dbl (get nums 1))))
   (println (show (age (get ps 0))))
   (println (get ws 1))
-  (println (show (len (get ws 1)))))
+  (println (show (len (get ws 1))))))
 (main)

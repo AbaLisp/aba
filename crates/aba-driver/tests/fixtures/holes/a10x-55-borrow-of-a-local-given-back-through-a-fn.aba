@@ -2,9 +2,9 @@
 # Rust refuses the same: the closure made in the function borrows a local.
 
 (contract first-of<^a> [own (fn [i64] Ref<^a str>)] Ref<^a str> "The first.")
-(defn first-of [f] (def own-text "mine") (def g (fn [i:i64] (def s:Ref<str> own-text) s)) (g 0))
+(def first-of (fn [f] (def own-text "mine") (def g (fn [i:i64] (def s:Ref<str> own-text) s)) (g 0)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def names ["a"])
-  (println (first-of (fn [i:i64] (def s:Ref<str> (get names i)) s))))
+  (println (first-of (fn [i:i64] (def s:Ref<str> (get names i)) s)))))
 (main)

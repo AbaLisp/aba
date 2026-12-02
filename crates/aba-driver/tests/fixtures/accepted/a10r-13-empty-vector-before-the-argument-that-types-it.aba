@@ -12,18 +12,18 @@
 #   }
 
 (contract count<T> [Vector<T> Vector<T>] usize "Both lengths.")
-(defn count [a b] (+ (len a) (len b)))
+(def count (fn [a b] (+ (len a) (len b))))
 (contract both<T> [own Option<T> own Option<T>] Vector<T> "What they hold.")
-(defn both [a b]
+(def both (fn [a b]
   (var out:Vector<T> ![])
   (match a (Some x) (push! out x) None nil)
   (match b (Some y) (push! out y) None nil)
-  out)
+  out))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def v ![1 2])
   (println (show (count v ![])))
   (println (show (count ![] v)))
   (println (show (both (Some 1) None)))
-  (println (show (both None (Some 2)))))
+  (println (show (both None (Some 2))))))
 (main)

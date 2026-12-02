@@ -14,11 +14,11 @@
 
 (contract View<^v> (struct [items:Ref<^v Vector<str>> at:usize]) "A place in a borrowed vector.")
 (contract current<^v> [View<^v>] Option<Ref<^v str>> "The item at the view's place, lent from the vector.")
-(defn current [v] (get (get v :items) (get v :at)))
+(def current (fn [v] (get (get v :items) (get v :at))))
 (contract first-word [^s Vector<str>] Option<Ref<^s str>> "Through a view that ends here.")
-(defn first-word [ws] (def v (View :items ws :at 0)) (current v))
+(def first-word (fn [ws] (def v (View :items ws :at 0)) (current v)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def items !["x" "y"])
-  (println (show (first-word items))))
+  (println (show (first-word items)))))
 (main)

@@ -16,13 +16,13 @@
 
 (contract Crate (struct [items:Option<Vector<i64>> n:i64]) "Maybe items.")
 (contract add! [mut Crate i64] nil "Adds when there are items.")
-(defn add! [b x]
+(def add! (fn [b x]
   (match (get b :items)
     (Some v) (push! v x)
-    None nil))
+    None nil)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var b (Crate :items (Some ![1]) :n 0))
   (add! b 2)
-  (println (show b)))
+  (println (show b))))
 (main)

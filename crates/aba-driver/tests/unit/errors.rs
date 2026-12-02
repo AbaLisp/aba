@@ -8,13 +8,13 @@ use aba_driver::session::Outcome;
 use crate::support::{failure, run};
 
 const HALF: &str = r#"(contract half [i64] Result<i64 str> "Half, or an error for an odd number.")
-(defn half [n] (if (== (% n 2) 0) (Ok (/ n 2)) (Err "odd")))
+(def half (fn [n] (if (== (% n 2) 0) (Ok (/ n 2)) (Err "odd"))))
 (contract quarter [i64] Result<i64 str> "Half of half.")
-(defn quarter [n] (half (try (half n))))"#;
+(def quarter (fn [n] (half (try (half n)))))"#;
 const SECOND: &str = r#"(contract second [Vector<i64>] Option<i64> "The second item.")
-(defn second [v]
+(def second (fn [v]
   (try (get v 0))
-  (get v 1))"#;
+  (get v 1)))"#;
 
 fn last(source: &str) -> String {
     let result = run(source);
@@ -43,17 +43,17 @@ fn try_needs_a_function_that_can_return_what_it_passes() {
     let cases = [
         ("(try (Some 1))".to_string(), Code::BadForm),
         (
-            "(contract f [own Option<i64>] i64 \"F.\")\n(defn f [x] (try x))".to_string(),
+            "(contract f [own Option<i64>] i64 \"F.\")\n(def f (fn [x] (try x)))".to_string(),
             Code::TypeMismatch,
         ),
         (
             format!(
-                "{HALF}\n(contract g [i64] Result<i64 i64> \"G.\")\n(defn g [n] (Ok (try (half n))))"
+                "{HALF}\n(contract g [i64] Result<i64 i64> \"G.\")\n(def g (fn [n] (Ok (try (half n)))))"
             ),
             Code::TypeMismatch,
         ),
         (
-            "(contract h [i64] Option<i64> \"H.\")\n(defn h [n] (try n))".to_string(),
+            "(contract h [i64] Option<i64> \"H.\")\n(def h (fn [n] (try n)))".to_string(),
             Code::TypeMismatch,
         ),
     ];

@@ -7,15 +7,15 @@
 #   pub fn bad<'a, 'b>(p: &Pairing<'a, 'b>) -> &'a Vec<i64> { flip(p).left }
 (contract Pairing<^a ^b> (struct [left:Ref<^a Vector<i64>> right:Ref<^b Vector<i64>>]) "Two borrows.")
 (contract flip<^a ^b> [Pairing<^a ^b>] Pairing<^a ^b> "Says the same sides, swaps them.")
-(defn flip [p] (Pairing :left (get p :right) :right (get p :left)))
+(def flip (fn [p] (Pairing :left (get p :right) :right (get p :left))))
 (contract bad<^a ^b> [Pairing<^a ^b>] Ref<^a Vector<i64>> "The right one, as the left.")
-(defn bad [p] (get (flip p) :left))
+(def bad (fn [p] (get (flip p) :left)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var a [1])
   (def l:Ref<Vector<i64>>
     (do (var b [2])
         (def p (Pairing :left a :right b))
         (bad p)))
-  (println (show l)))
+  (println (show l))))
 (main)

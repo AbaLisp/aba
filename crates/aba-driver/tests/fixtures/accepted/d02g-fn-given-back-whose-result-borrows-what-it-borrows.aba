@@ -2,10 +2,10 @@
 # Rust takes the same: `fn firster<'a>(v: &'a Vec<String>) -> impl Fn() -> &'a String + 'a`.
 
 (contract firster<^a> [Ref<^a Vector<str>>] (fn ^a [] Ref<^a str>) "A fn that gives the first.")
-(defn firster [v] (fn [] (match (get v 0) (Some s) s None (panic "none"))))
+(def firster (fn [v] (fn [] (match (get v 0) (Some s) s None (panic "none")))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def v !["a" "b"])
   (def f (firster v))
-  (println (f)))
+  (println (f))))
 (main)

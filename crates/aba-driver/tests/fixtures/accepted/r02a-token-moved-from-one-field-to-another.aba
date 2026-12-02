@@ -18,13 +18,13 @@
 (contract Tok<^s> (struct [text:Ref<^s str> n:i64]) "A token.")
 (contract Parser<^s> (struct [input:Vector<Tok<^s>> stack:Vector<Tok<^s>> output:Vector<Tok<^s>>]) "A parser.")
 (contract shift!<^s> [mut Parser<^s>] nil "Moves one token to the stack.")
-(defn shift! [p]
-  (match (pop! (get p :input)) (Some t) (push! (get p :stack) t) None nil))
+(def shift! (fn [p]
+  (match (pop! (get p :input)) (Some t) (push! (get p :stack) t) None nil)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def x "x")
   (var p (Parser :input ![(Tok :text x :n 1)] :stack ![] :output ![]))
   (shift! p)
   (match (pop! (get p :stack)) (Some t) (push! (get p :output) t) None nil)
-  (println (show ![(len (get p :input)) (len (get p :stack)) (len (get p :output))])))
+  (println (show ![(len (get p :input)) (len (get p :stack)) (len (get p :output))]))))
 (main)

@@ -52,7 +52,7 @@ fn contract_files_can_keep_helpers_private() {
             ),
             (
                 "queue.aba",
-                "(use aba/def) (defn size [] (helper)) (defn helper [] 7)",
+                "(use aba/def) (def size (fn [] (helper))) (def helper (fn [] 7))",
             ),
             ("main.aba", "(import queue) (println (show (queue/size)))"),
         ],
@@ -85,7 +85,7 @@ fn an_early_type_retains_its_explicit_visibility() {
             &format!("early-item-{index}"),
             &[
                 ("items.contracts.aba", &contracts),
-                ("items.aba", "(use aba/def) (defn item [] (Item :id 7))"),
+                ("items.aba", "(use aba/def) (def item (fn [] (Item :id 7)))"),
                 (
                     "main.aba",
                     "(import items) (contract exposed [items/Item] nil)",
@@ -111,7 +111,7 @@ fn a_contract_file_can_define_its_own_annotation_for_a_later_type() {
 @shared (contract Item (struct [id:i64]))
 "#,
             ),
-            ("items.aba", "(use aba/def) (defn item [] (Item :id 7))"),
+            ("items.aba", "(use aba/def) (def item (fn [] (Item :id 7)))"),
             (
                 "main.aba",
                 "(import items) (contract exposed [items/Item] nil)",
@@ -136,7 +136,7 @@ fn a_contract_file_can_define_its_own_annotation_for_a_later_type() {
 
 #[test]
 fn a_contract_file_is_what_the_module_exports() {
-    let body = "(use aba/def) (defn new [] [])\n(defn size [q] (len q))\n(contract helper [] i64 \"Not shared.\")\n(defn helper [] 1)";
+    let body = "(use aba/def) (def new (fn [] []))\n(def size (fn [q] (len q)))\n(contract helper [] i64 \"Not shared.\")\n(def helper (fn [] 1))";
     let dir = folder(
         "exports",
         &[
@@ -159,7 +159,7 @@ fn a_module_must_define_every_contract_in_its_contract_file() {
         "missing",
         &[
             ("queue.contracts.aba", CONTRACTS),
-            ("queue.aba", "(use aba/def) (defn new [] [])"),
+            ("queue.aba", "(use aba/def) (def new (fn [] []))"),
             ("main.aba", "(import queue)"),
         ],
     );
@@ -184,7 +184,7 @@ fn a_contract_file_holds_only_contracts() {
         &[
             (
                 "queue.contracts.aba",
-                "(contract new [] i64 \"N.\")\n(defn new [] 1)",
+                "(contract new [] i64 \"N.\")\n(def new (fn [] 1))",
             ),
             ("queue.aba", ""),
             ("main.aba", "(import queue)"),
@@ -206,7 +206,7 @@ fn imported_aliases_keep_their_underlying_type() {
             ("numbers.aba", ""),
             (
                 "main.aba",
-                "(import numbers)\n(contract abs [numbers/CInt] numbers/CInt \"Absolute value.\")\n(use aba/def)\n(defn abs [n] (- 0 n))\n(println (show (abs -4)))",
+                "(import numbers)\n(contract abs [numbers/CInt] numbers/CInt \"Absolute value.\")\n(use aba/def)\n(def abs (fn [n] (- 0 n)))\n(println (show (abs -4)))",
             ),
         ],
     );
@@ -282,7 +282,7 @@ fn a_contract_file_only_requires_definitions_for_its_own_contracts() {
                 "outer.contracts.aba",
                 "(import inner)\n@public (contract value [] i64)",
             ),
-            ("outer.aba", "(use aba/def) (defn value [] 7)"),
+            ("outer.aba", "(use aba/def) (def value (fn [] 7))"),
             ("inner.aba", "(contract unused [] i64)"),
             ("main.aba", "(import outer) (println (show (outer/value)))"),
         ],

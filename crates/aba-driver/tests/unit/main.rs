@@ -11,6 +11,7 @@ mod bits;
 mod borrow_holes;
 mod bytes;
 mod c_structs;
+mod check_source;
 mod clone;
 mod closures;
 mod collections;

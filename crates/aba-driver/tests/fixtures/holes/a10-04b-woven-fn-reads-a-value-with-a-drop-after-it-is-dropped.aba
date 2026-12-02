@@ -15,12 +15,12 @@
 
 (contract main [] nil "Runs.")
 (contract Noisy (struct [name:str]) "Says when it is dropped.")
-(impl Drop Noisy (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(impl Drop Noisy (def drop! (fn [n] (print "drop ") (println (get n :name)) nil)))
 (contract start [own (fn ^static [] nil)] nil "Weaves it.")
-(defn start [g] (weave g) nil)
+(def start (fn [g] (weave g) nil))
 (contract launch [own (fn [] nil)] nil "Launches.")
-(defn launch [f] (start f))
-(defn main []
+(def launch (fn [f] (start f)))
+(def main (fn []
   (do (def a (Noisy :name "a")) (launch (fn [] (print "woven reads ") (println (get a :name)) nil)) (println "block ends"))
-  (println "end"))
+  (println "end")))
 (main)

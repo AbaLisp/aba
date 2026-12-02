@@ -17,8 +17,8 @@
 (contract Cell (struct [n:i64]) "A cell.")
 (contract Row (struct [cells:Vector<Cell>]) "A row.")
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var rows ![(Row :cells ![(Cell :n 1) (Cell :n 2)]) (Row :cells ![(Cell :n 3) (Cell :n 4)])])
   (each! [row rows] (each! [c (get row :cells)] (put! c :n 0)))
-  (println (show rows)))
+  (println (show rows))))
 (main)

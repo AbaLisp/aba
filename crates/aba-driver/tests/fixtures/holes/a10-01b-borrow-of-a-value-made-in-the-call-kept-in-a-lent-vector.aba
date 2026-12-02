@@ -12,9 +12,9 @@
 
 (contract main [] nil "Runs.")
 (contract keep2!<^a> [mut Vector<Ref<^a Vector<i64>>> Ref<^a Vector<i64>>] nil "Keeps the borrow.")
-(defn keep2! [out s] (push! out s))
-(defn main []
+(def keep2! (fn [out s] (push! out s)))
+(def main (fn []
   (var rows:Vector<Ref<Vector<i64>>> [])
   (keep2! rows [1 2 3])
-  (println (show rows)))
+  (println (show rows))))
 (main)

@@ -2,13 +2,13 @@
 # Rust refuses the same with a `move` closure: a borrow of what it owns cannot leave its body.
 
 (contract keep!<^a> [mut Vector<Ref<^a str>> Ref<^a str>] nil "Keeps the borrow.")
-(defn keep! [out s] (push! out s))
+(def keep! (fn [out s] (push! out s)))
 (contract Keeper! (alias (fn [mut Vector<Ref<str>>] nil)) "A fn that puts a borrow into what it is lent.")
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var out:Vector<Ref<str>> [])
   (do (def mine "moved in")
       (def f!:Keeper! (fn [o] (keep! o mine)))
       (f! out))
-  (println (show out)))
+  (println (show out))))
 (main)

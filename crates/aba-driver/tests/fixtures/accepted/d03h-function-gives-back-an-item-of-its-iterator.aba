@@ -10,11 +10,11 @@
 #   }
 
 (contract first!<T> [mut Vector<T>] Option<Ref<mut T>> "The first item, to change.")
-(defn first! [v] (var it (iter! v)) (next! it))
+(def first! (fn [v] (var it (iter! v)) (next! it)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v ![![1] ![2]])
   (match (first! v) (Some x) (push! x 1) None nil)
   (push! v ![3])
-  (println (show v)))
+  (println (show v))))
 (main)

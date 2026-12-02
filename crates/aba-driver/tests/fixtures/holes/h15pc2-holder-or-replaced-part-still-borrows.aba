@@ -1,15 +1,15 @@
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 (contract F (alias (fn [i64] i64)) "A fn of a number.")
 (contract move-all! [mut Vector<F> mut Vector<F>] nil "Moves every fn over.")
-(defn move-all! [from to] (loop (match (pop! from) (Some t) (push! to t) None (break))))
+(def move-all! (fn [from to] (loop (match (pop! from) (Some t) (push! to t) None (break)))))
 (contract Tok<^s> (struct [text:Ref<^s str> n:i64]) "A token.")
 (contract Look<^s> (struct [cur:Tok<^s> nxt:Tok<^s>]) "A lookahead.")
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var a "a")
   (def b "b")
   (var l (Look :cur (Tok :text a :n 1) :nxt (Tok :text a :n 2)))
   (def old (replace! l :nxt (Tok :text b :n 3)))
   (push! a "!")
-  (println (get old :text)))
+  (println (get old :text))))
 (main)

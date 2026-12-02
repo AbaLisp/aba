@@ -16,16 +16,16 @@
 # `call-with-temp` is right to lend its local to a `(fn [Res] nil)`: the
 # fn is the one that must not keep the borrow.
 (contract Res (struct [name:str]) "A resource that says when it is dropped.")
-(impl Drop Res (defn drop! [r] (print "drop ") (println (get r :name)) nil))
+(impl Drop Res (def drop! (fn [r] (print "drop ") (println (get r :name)) nil)))
 (contract make [str] Res "A new one.")
-(defn make [n] (print "make ") (println n) (Res :name (clone n)))
+(def make (fn [n] (print "make ") (println n) (Res :name (clone n))))
 (contract Visit (alias (fn [Res] nil)) "A visitor.")
 (contract call-with-temp [Visit] nil "Calls it with a value of its own.")
-(defn call-with-temp [f] (def t (make "temp")) (f t) nil)
+(def call-with-temp (fn [f] (def t (make "temp")) (f t) nil))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var seen:Vector<Ref<Res>> [])
   (call-with-temp (fn [x:Res] (push! seen x)))
   (println "temp is gone")
-  (each [s seen] (println (get s :name))))
+  (each [s seen] (println (get s :name)))))
 (main)

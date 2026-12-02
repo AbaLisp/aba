@@ -27,21 +27,21 @@
 #   }
 
 (contract N (struct [name:String]) "Says when it is dropped.")
-(impl Drop N (defn drop! [n] (print "drop ") (println (text-view (get n :name))) nil))
+(impl Drop N (def drop! (fn [n] (print "drop ") (println (text-view (get n :name))) nil)))
 (contract mk [str] N "Makes one.")
-(defn mk [s] (N :name (own-text s)))
+(def mk (fn [s] (N :name (own-text s))))
 (contract find [Vector<N> str] Option<usize> "Where it is.")
-(defn find [v k]
+(def find (fn [v k]
   (for [i 0 (len v)] (when (== (text-view (get (get v i) :name)) k) (return (Some i))))
-  None)
+  None))
 (contract early [Vector<N>] i64 "Leaves early.")
-(defn early [v]
+(def early (fn [v]
   (def local (mk "local"))
   (when (> (len v) 1) (return 1))
   (println "not reached")
-  0)
+  0))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v ![(mk "a") (mk "b")])
   (println (show (find v "b")))
   (println (show (early v)))
@@ -49,5 +49,5 @@
   (put! v 0 (mk "c"))
   (println "set")
   (push! (get (get v 1) :name) "!")
-  (println "end"))
+  (println "end")))
 (main)

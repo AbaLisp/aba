@@ -12,14 +12,14 @@
 #   }
 
 (contract or-else<T> [own Option<T> own T] T "What it holds, or d.")
-(defn or-else [o d] (match o (Some x) x None d))
+(def or-else (fn [o d] (match o (Some x) x None d)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def d "d")
   (def v !["v"])
   (def r:Ref<str> (or-else (get v 0) d))
   (def e:Vector<str> ![])
   (def q:Ref<str> (or-else (get e 0) d))
   (print r) (print " ")
-  (println q))
+  (println q)))
 (main)

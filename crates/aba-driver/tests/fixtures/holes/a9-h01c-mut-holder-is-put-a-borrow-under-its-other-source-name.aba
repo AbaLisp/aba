@@ -10,14 +10,14 @@
 # Here `mix!` is accepted: a borrow held under ^b goes into the field
 # written ^a. Its caller is not told, and reads `b` after its drop.
 (contract Res (struct [name:str]) "A resource that says when it is dropped.")
-(impl Drop Res (defn drop! [r] (print "drop ") (println (get r :name)) nil))
+(impl Drop Res (def drop! (fn [r] (print "drop ") (println (get r :name)) nil)))
 (contract make [str] Res "A new one.")
-(defn make [n] (print "make ") (println n) (Res :name (clone n)))
+(def make (fn [n] (print "make ") (println n) (Res :name (clone n))))
 (contract Pairing<^a ^b> (struct [left:Ref<^a Res> right:Ref<^b Res>]) "Two borrows.")
 (contract mix!<^a ^b> [mut Pairing<^a ^b>] nil "Makes left the right.")
-(defn mix! [p] (put! p :left (get p :right)))
+(def mix! (fn [p] (put! p :left (get p :right))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a (make "long"))
   (def r:Ref<Res>
     (do (def b (make "short"))
@@ -25,5 +25,5 @@
         (mix! p)
         (get p :left)))
   (println "b is gone")
-  (println (get r :name)))
+  (println (get r :name))))
 (main)

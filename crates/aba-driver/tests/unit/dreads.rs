@@ -38,7 +38,7 @@ fn a_dread_pauses_at_yield_and_resumes_where_it_left_off() {
 #[test]
 fn yield_pauses_the_whole_call_stack_from_any_depth() {
     let walk = r#"(contract walk [i64] nil "Pause n times, deep in calls.")
-(defn walk [n] (when (> n 0) (println (show n)) (yield) (walk (- n 1))))
+(def walk (fn [n] (when (> n 0) (println (show n)) (yield) (walk (- n 1)))))
 (def f (dread (fn [] (walk 3) "done")))
 (resume f) (resume f) (resume f) (resume f)"#;
     let ran = text(walk);
@@ -49,8 +49,8 @@ fn yield_pauses_the_whole_call_stack_from_any_depth() {
 #[test]
 fn dreads_take_turns() {
     let source = r#"(contract worker [own str] Dread<nil> "Say its name three times, pausing between.")
-(defn worker [name]
-  (dread (fn [] (for [i 1 4] (do (print (show name)) (print " ") (println (show i))) (yield)))))
+(def worker (fn [name]
+  (dread (fn [] (for [i 1 4] (do (print (show name)) (print " ") (println (show i))) (yield))))))
 (def a (worker "a"))
 (def b (worker "b"))
 (while (not (and (done? a) (done? b)))
@@ -88,7 +88,7 @@ fn dread_mistakes_panic_or_fail_their_check() {
     // a show that yields, called in a dread, pauses the dread
     let paused = crate::support::run(
         r#"(contract Point (struct [x:i64]) "A point.")
-(impl Show Point (defn show [p] (yield) "p"))
+(impl Show Point (def show (fn [p] (yield) "p")))
 (resume (dread (fn [] (println (show (Point :x 1))))))"#,
     );
     assert_eq!(
@@ -105,7 +105,7 @@ fn dread_mistakes_panic_or_fail_their_check() {
         (
             r#"(contract selfish [] nil "Resume itself.")
 (var me (dread (fn [] nil)))
-(defn selfish [] (resume me) nil)
+(def selfish (fn [] (resume me) nil))
 (set! me (dread (fn [] (selfish))))
 (resume me)"#,
             Code::VarInFunction,
@@ -119,12 +119,12 @@ fn dread_mistakes_panic_or_fail_their_check() {
 #[test]
 fn calls_through_dreads_resumed_inside_one_another_count_toward_the_limit() {
     let source = r#"(contract deep [i64] i64 "Go one deeper through a new dread, up to 20,000.")
-(defn deep [n]
+(def deep (fn [n]
   (if (>= n 20000)
     n
     (match (resume (dread (fn [] (deep (+ n 1)))))
       (Some v) v
-      None 0)))
+      None 0))))
 (deep 0)"#;
     let failed = failure(source);
     assert_eq!(failed.kind, Kind::Panic, "{failed:?}");

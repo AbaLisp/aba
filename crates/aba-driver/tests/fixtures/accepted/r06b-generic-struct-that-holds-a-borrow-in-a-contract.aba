@@ -17,17 +17,17 @@
 
 (contract View<^a T> (struct [items:Ref<^a Vector<T>> at:usize]) "A view of a vector.")
 (contract view<^a T> [^a Vector<T>] View<^a T> "A view at the start.")
-(defn view [v] (View :items v :at 0))
+(def view (fn [v] (View :items v :at 0)))
 (contract cur<^a T> [View<^a T>] Option<Ref<^a T>> "The item it is at.")
-(defn cur [w] (get (get w :items) (get w :at)))
+(def cur (fn [w] (get (get w :items) (get w :at))))
 (contract step!<^a T> [mut View<^a T>] nil "Moves on.")
-(defn step! [w] (put! w :at (+ 1 (get w :at))))
+(def step! (fn [w] (put! w :at (+ 1 (get w :at)))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def v !["a" "b" "c"])
   (def r:Option<Ref<str>>
     (do (var w (view v))
         (step! w)
         (cur w)))
-  (println (show r)))
+  (println (show r))))
 (main)

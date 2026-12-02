@@ -2,7 +2,7 @@
 (contract Item (struct [name:str qty:i64]) "An item.")
 (contract Shelf (variant Bare (Holding Item i64)) "A shelf.")
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var s (Shelf/Holding (Item :name "a" :qty 1) 0))
   (var t (Shelf/Holding (Item :name "b" :qty 2) 0))
   (var found:Option<Ref<mut Item>> None)
@@ -10,5 +10,5 @@
   (match t Shelf/Bare nil (Shelf/Holding it _) (set! found (Some it)))
   (set! s Shelf/Bare)
   (match found (Some it) (put! it :qty 5) None nil)
-  (println (show [s t])))
+  (println (show [s t]))))
 (main)

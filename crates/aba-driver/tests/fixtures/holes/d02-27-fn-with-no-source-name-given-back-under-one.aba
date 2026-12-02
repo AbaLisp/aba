@@ -2,8 +2,8 @@
 # Rust refuses the same: an `f: impl Fn() -> i64` given back as `impl Fn() -> i64 + 'a`.
 
 (contract keep<^a> [own (fn [] i64) Ref<^a Vector<i64>>] (fn ^a [] i64) "Gives the fn back under a name it does not have.")
-(defn keep [f v] f)
+(def keep (fn [f v] f))
 (contract main [] nil "Runs.")
-(defn main []
-  (println "x"))
+(def main (fn []
+  (println "x")))
 (main)

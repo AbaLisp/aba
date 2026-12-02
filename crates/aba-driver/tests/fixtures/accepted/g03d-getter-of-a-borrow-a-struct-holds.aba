@@ -11,10 +11,10 @@
 
 (contract Span<^s> (struct [src:Ref<^s str> start:i64]) "A span of a source.")
 (contract source-of<^s> [Span<^s>] Ref<^s str> "The source the span points into.")
-(defn source-of [s] (get s :src))
+(def source-of (fn [s] (get s :src)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def text "ab cde")
   (def sp (Span :src text :start 0))
-  (println (source-of sp)))
+  (println (source-of sp))))
 (main)

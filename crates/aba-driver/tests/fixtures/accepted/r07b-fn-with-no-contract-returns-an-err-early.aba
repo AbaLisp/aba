@@ -8,8 +8,8 @@
 #   }
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def check (fn [x:i64] (when (< x 0) (return (Err "neg"))) (Ok (* x 2))))
   (println (show (check 4)))
-  (println (show (check -4))))
+  (println (show (check -4)))))
 (main)

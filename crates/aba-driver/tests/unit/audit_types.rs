@@ -30,11 +30,11 @@ fn printed(source: &str) -> Vec<String> {
 fn a_channel_or_a_dread_of_a_type_parameter_is_made_for_its_type() {
     let lines = printed(
         r#"(trait Count "Counts." (contract num [Self] i64 "A number for it."))
-(impl Count i64 (defn num [n] (+ n 1)))
+(impl Count i64 (def num (fn [n] (+ n 1))))
 (contract mk<T:Count> [own T] Chan<T> "A channel with x waiting.")
-(defn mk [x] (def c:Chan<T> (chan 1)) (send! c x) c)
+(def mk (fn [x] (def c:Chan<T> (chan 1)) (send! c x) c))
 (contract later<T> [own T] Dread<T> "A dread that gives x.")
-(defn later [x] (dread (fn [] (clone x))))
+(def later (fn [x] (dread (fn [] (clone x)))))
 (def c (mk 5))
 (def n (num (take! c)))
 (println (show (+ n 1)))
@@ -60,9 +60,9 @@ fn a_struct_cannot_be_called_ref() {
 // One owner, and one drop, for each value
 
 const RES: &str = r#"(contract Res (struct [id:i64]) "A resource.")
-(impl Drop Res (defn drop! [r] (println "drop Res")))
+(impl Drop Res (def drop! (fn [r] (println "drop Res"))))
 (contract mk [i64] Res "Makes one.")
-(defn mk [n] (Res :id n))"#;
+(def mk (fn [n] (Res :id n)))"#;
 
 #[test]
 fn a_field_is_named_once() {
@@ -70,7 +70,7 @@ fn a_field_is_named_once() {
     // in a pattern, where two names would own one value
     rejected(
         &format!(
-            "{entry}\n(contract f [own Entry] i64 \"Takes one field twice.\")\n(defn f [e] (match e (Entry :key a :key b) (+ (len a) (len b))))"
+            "{entry}\n(contract f [own Entry] i64 \"Takes one field twice.\")\n(def f (fn [e] (match e (Entry :key a :key b) (+ (len a) (len b)))))"
         ),
         Code::BadForm,
     );
@@ -90,7 +90,7 @@ fn send_gives_its_value_to_the_channel() {
     for case in cases {
         rejected(
             &format!(
-                "(contract f [] usize \"Uses a vector it sent.\")\n(defn f [] (def ch:Chan<Vector<i64>> (chan 1)) {case})"
+                "(contract f [] usize \"Uses a vector it sent.\")\n(def f (fn [] (def ch:Chan<Vector<i64>> (chan 1)) {case}))"
             ),
             Code::UseAfterMove,
         );
@@ -99,12 +99,12 @@ fn send_gives_its_value_to_the_channel() {
     rejected(
         r#"(contract Bag (struct [items:Vector<i64>]) "Holds items.")
 (contract f [Bag] nil "Sends a field of what it was lent.")
-(defn f [b] (def ch:Chan<Vector<i64>> (chan 1)) (send! ch (get b :items)) nil)"#,
+(def f (fn [b] (def ch:Chan<Vector<i64>> (chan 1)) (send! ch (get b :items)) nil))"#,
         Code::UseAfterMove,
     );
     let lines = printed(
         r#"(contract f [] usize "Sends a copy, and keeps the vector.")
-(defn f [] (def ch:Chan<Vector<i64>> (chan 1)) (var v [1 2 3]) (send! ch (clone v)) (var w (take! ch)) (push! w 4) (+ (len v) (len w)))
+(def f (fn [] (def ch:Chan<Vector<i64>> (chan 1)) (var v [1 2 3]) (send! ch (clone v)) (var w (take! ch)) (push! w 4) (+ (len v) (len w))))
 (println (show (f)))"#,
     );
     assert_eq!(lines, ["7"]);
@@ -114,7 +114,7 @@ fn send_gives_its_value_to_the_channel() {
 fn a_borrow_cannot_point_into_a_parameter_the_function_took() {
     rejected(
         &format!(
-            "{RES}\n(contract keep [own Res] Ref<Res> \"Gives a borrow of what it took.\")\n(defn keep [r] r)"
+            "{RES}\n(contract keep [own Res] Ref<Res> \"Gives a borrow of what it took.\")\n(def keep (fn [r] r))"
         ),
         // rustc's verdict, as on `fn keep(r: Res) -> &Res { &r }`
         Code::BorrowConflict,
@@ -127,7 +127,7 @@ fn a_value_made_and_not_kept_is_dropped() {
     let lines = printed(&format!(
         r#"{RES}
 (contract go [] i64 "Makes a Res each round and keeps none.")
-(defn go [] (var i 0) (while (< i 2) (set! i (+ i 1)) (mk i)) 0)
+(def go (fn [] (var i 0) (while (< i 2) (set! i (+ i 1)) (mk i)) 0))
 (println "start")
 (go)
 (println "end")"#
@@ -137,7 +137,7 @@ fn a_value_made_and_not_kept_is_dropped() {
     // the form ends, as Rust keeps a temporary to the end of its
     // statement, and dropped once
     let lines = printed(&format!(
-        "{RES}\n(contract peek<T> [T] i64 \"Reads it.\")\n(defn peek [x] 1)\n(contract go [] i64 \"Makes a Res only to read it.\")\n(defn go [] (def n (peek (mk 1))) (println \"read\") n)\n(go)\n(println \"end\")"
+        "{RES}\n(contract peek<T> [T] i64 \"Reads it.\")\n(def peek (fn [x] 1))\n(contract go [] i64 \"Makes a Res only to read it.\")\n(def go (fn [] (def n (peek (mk 1))) (println \"read\") n))\n(go)\n(println \"end\")"
     ));
     assert_eq!(lines, ["drop Res", "read", "end"]);
     // and what a woven fn gives is dropped when it ends, as what a Rust
@@ -152,7 +152,7 @@ fn a_select_reads_or_gives_as_a_match_does() {
     let lines = printed(&format!(
         r#"{RES}
 (contract go [] i64 "A select that reads a Res, used as a statement.")
-(defn go [] (def ch:Chan<i64> (chan 1)) (def r (mk 1)) (select [x (take! ch)] r _ r) (println "after select") 0)
+(def go (fn [] (def ch:Chan<i64> (chan 1)) (def r (mk 1)) (select [x (take! ch)] r _ r) (println "after select") 0))
 (go)
 (println "end")"#
     ));
@@ -175,12 +175,12 @@ fn a_type_written_on_a_name_is_never_ignored() {
         // a fn's parameter, where a contract or a fn type already says
         (
             r#"(contract twice [i64] i64 "Twice n.")
-(defn twice [n:str] (* n 2))"#,
+(def twice (fn [n:str] (* n 2)))"#,
             Code::TypeMismatch,
         ),
         (
             r#"(contract apply [(fn [i64] i64) i64] i64 "f of n.")
-(defn apply [f n] (f n))
+(def apply (fn [f n] (f n)))
 (apply (fn [x:str] x) 1)"#,
             Code::TypeMismatch,
         ),
@@ -200,7 +200,7 @@ fn a_type_written_on_a_name_is_never_ignored() {
     // a written type that agrees is fine
     let lines = printed(
         r#"(contract twice [i64] i64 "Twice n.")
-(defn twice [n:i64] (* n 2))
+(def twice (fn [n:i64] (* n 2)))
 (println (show (twice 4)))"#,
     );
     assert_eq!(lines, ["8"]);
@@ -226,13 +226,13 @@ fn the_question_and_bang_rules_hold_without_a_contract() {
     let cases = [
         (
             r#"(contract f [] i64 "A local question that is a number.")
-(defn f [] (def even? 4) even?)"#,
+(def f (fn [] (def even? 4) even?))"#,
             Code::PredicateNotBool,
         ),
         ("(def top? 5)", Code::PredicateNotBool),
         (
             r#"(contract f [] nil "A local fn that changes its argument, with no bang.")
-(defn f [] (def poke (fn [r:Ref<mut i64>] (set! r 9) nil)) nil)"#,
+(def f (fn [] (def poke (fn [r:Ref<mut i64>] (set! r 9) nil)) nil))"#,
             Code::MutWithoutBang,
         ),
     ];
@@ -248,9 +248,9 @@ fn the_question_and_bang_rules_hold_without_a_contract() {
 #[test]
 fn an_impl_cannot_replace_what_is_built_in() {
     let cases = [
-        "(impl Equal T [T] (defn == [a b] true))",
-        "(impl Hash T [T] (defn hash [a] 7))",
-        r#"(impl Show i64 (defn show [n] "an int"))"#,
+        "(impl Equal T [T] (def == (fn [a b] true)))",
+        "(impl Hash T [T] (def hash (fn [a] 7)))",
+        r#"(impl Show i64 (def show (fn [n] "an int")))"#,
     ];
     for case in cases {
         rejected(case, Code::AlreadyDefined);
@@ -263,7 +263,7 @@ fn an_impl_cannot_replace_what_is_built_in() {
 fn a_parameter_called_get_is_not_the_built_in() {
     rejected(
         r#"(contract pick [Vector<i64> (fn [Vector<i64> i64] i64)] Ref<i64> "Calls its own get.")
-(defn pick [v get] (get v 0))"#,
+(def pick (fn [v get] (get v 0)))"#,
         // rustc's verdict: the borrow is of the call's result, which ends
         // with the function
         Code::BorrowConflict,
@@ -278,8 +278,8 @@ fn an_impl_of_drop_counts_wherever_it_is_written() {
         &crate::support::run(
             r#"(contract Res (struct [id:i64]) "A resource.")
 (contract use-one [] i64 "Makes a Res, and lets it go at its end.")
-(defn use-one [] (def r (Res :id 1)) (get r :id))
-(impl Drop Res (defn drop! [r] (println "drop") nil))
+(def use-one (fn [] (def r (Res :id 1)) (get r :id)))
+(impl Drop Res (def drop! (fn [r] (println "drop") nil)))
 (println (show (use-one)))"#,
         )
         .events,
@@ -294,22 +294,22 @@ fn an_argument_made_before_one_that_leaves_is_dropped() {
     // returns
     let result = crate::support::run(
         r#"(contract Res (struct [id:i64]) "A resource.")
-(impl Drop Res (defn drop! [r] (println (show (get r :id))) nil))
+(impl Drop Res (def drop! (fn [r] (println (show (get r :id))) nil)))
 (contract mk [i64] Res "Makes one.")
-(defn mk [n] (Res :id n))
+(def mk (fn [n] (Res :id n)))
 (contract keep2<T> [own T i64] i64 "Takes one.")
-(defn keep2 [x n] n)
+(def keep2 (fn [x n] n))
 (contract Pair<T> (struct [a:T n:i64]) "A pair.")
 (contract Shape (variant (Two Res i64) Empty) "A shape.")
 (contract Wrap<T> (variant (Both T i64) Neither) "A generic variant.")
 (contract generic-call [bool] i64 "A generic call whose second argument returns.")
-(defn generic-call [c] (keep2 (mk 1) (if c (return 0) 1)))
+(def generic-call (fn [c] (keep2 (mk 1) (if c (return 0) 1))))
 (contract generic-struct [bool] i64 "A generic struct whose second field returns.")
-(defn generic-struct [c] (def p (Pair :a (mk 2) :n (if c (return 0) 1))) 1)
+(def generic-struct (fn [c] (def p (Pair :a (mk 2) :n (if c (return 0) 1))) 1))
 (contract variant-case [bool] i64 "A variant case whose second value returns.")
-(defn variant-case [c] (def s (Shape/Two (mk 3) (if c (return 0) 1))) 1)
+(def variant-case (fn [c] (def s (Shape/Two (mk 3) (if c (return 0) 1))) 1))
 (contract generic-case [bool] i64 "A generic variant case whose second value returns.")
-(defn generic-case [c] (def s (Wrap/Both (mk 4) (if c (return 0) 1))) 1)
+(def generic-case (fn [c] (def s (Wrap/Both (mk 4) (if c (return 0) 1))) 1))
 (generic-call true)
 (generic-struct true)
 (variant-case true)
@@ -341,18 +341,18 @@ fn a_show_or_repr_written_later_is_used_by_code_checked_before_it() {
 (contract Pair (struct [a:Res n:i64]) "Holds one.")
 (contract Kind (variant (One Res) None) "A case that holds one.")
 (contract text-of [Res] str "A Res as text.")
-(defn text-of [r] (show r))
+(def text-of (fn [r] (show r)))
 (contract pair-text [Pair] str "A Pair as text.")
-(defn pair-text [p] (show p))
+(def pair-text (fn [p] (show p)))
 (def kept (Res :id 2))
 (println (text-of kept))"#,
-        r#"(impl Show Res (defn show [r] "a Res, shown"))"#,
+        r#"(impl Show Res (def show (fn [r] "a Res, shown")))"#,
         r#"(println (text-of kept))
 (println (show kept))
 (println (pair-text (Pair :a (Res :id 3) :n 1)))
 (println (show [(Res :id 4)]))
 (println (show (Kind/One (Res :id 5))))"#,
-        r#"(impl Repr Res (defn repr [r] "<Res>"))"#,
+        r#"(impl Repr Res (def repr (fn [r] "<Res>")))"#,
         r#"(println (pair-text (Pair :a (Res :id 3) :n 1)))
 (println (show [(Res :id 4)]))
 (println (text-of kept))"#,
@@ -391,9 +391,9 @@ fn a_generic_show_written_later_is_used_by_code_checked_before_it() {
     let result = crate::support::run_steps(&[
         r#"(contract Pair<T> (struct [a:T b:T]) "Two of a kind.")
 (contract pair-text [Pair<i64>] str "A pair of numbers as text.")
-(defn pair-text [p] (show p))
+(def pair-text (fn [p] (show p)))
 (println (pair-text (Pair :a 1 :b 2)))"#,
-        r#"(impl Show Pair<T> [T] (defn show [p] "a pair, shown"))"#,
+        r#"(impl Show Pair<T> [T] (def show (fn [p] "a pair, shown")))"#,
         r#"(println (pair-text (Pair :a 1 :b 2)))"#,
     ]);
     for step in &result {
@@ -440,7 +440,7 @@ fn two_types_may_hold_each_other() {
     // a function's contract names a type before its contract, too
     let lines = printed(
         r#"(contract use-it [Later] i64 "Names a type before its contract.")
-(defn use-it [l] (get l :n))
+(def use-it (fn [l] (get l :n)))
 (contract Later (struct [n:i64 kind:Kind]) "Defined after its first use.")
 (contract Kind (enum [One Two]) "And this after that.")
 (println (show (use-it (Later :n 4 :kind Kind/One))))"#,
@@ -467,7 +467,7 @@ fn a_generic_type_holds_itself_with_its_parameters() {
     let lines = printed(
         r#"(contract List<T> (variant Nil (Cons T List<T>)) "A linked list of any item.")
 (contract length<T> [List<T>] i64 "How many items.")
-(defn length [l] (match l List/Nil 0 (List/Cons _ rest) (+ 1 (length rest))))
+(def length (fn [l] (match l List/Nil 0 (List/Cons _ rest) (+ 1 (length rest)))))
 (contract Pair<A B> (struct [a:A b:B next:Option<Pair<B A>>]) "Itself, with the types swapped.")
 (def l:List<str> (List/Cons "a" (List/Cons "b" List/Nil)))
 (def p:Pair<i64 str> (Pair :a 1 :b "b" :next (Some (Pair :a "c" :b 2 :next None))))
@@ -494,9 +494,9 @@ fn a_generic_type_holds_itself_with_its_parameters() {
 fn a_borrow_of_a_copy_item_borrows_what_holds_the_item() {
     let lines = printed(
         r#"(contract first [Vector<i64>] Option<Ref<i64>> "Item 0, lent.")
-(defn first [v] (get v 0))
+(def first (fn [v] (get v 0)))
 (contract first-big [Vector<i64>] Option<Ref<i64>> "The first item over 1, lent.")
-(defn first-big [v] (each [x v] (when (> x 1) (return (Some x)))) None)
+(def first-big (fn [v] (each [x v] (when (> x 1) (return (Some x)))) None))
 (def v [1 2])
 (println (show (first v)))
 (println (show (first-big v)))"#,
@@ -505,14 +505,14 @@ fn a_borrow_of_a_copy_item_borrows_what_holds_the_item() {
     let cases = [
         // of an item of the function's own vector, by a match and by each
         r#"(contract f [] Option<Ref<i64>> "A borrow of its own vector's item.")
-(defn f [] (def v [1 2]) (match (get v 0) (Some x) (Some x) None None))"#,
+(def f (fn [] (def v [1 2]) (match (get v 0) (Some x) (Some x) None None)))"#,
         r#"(contract f [] Option<Ref<i64>> "A borrow of its own vector's item.")
-(defn f [] (def v [1 2]) (each [x v] (return (Some x))) None)"#,
+(def f (fn [] (def v [1 2]) (each [x v] (return (Some x))) None))"#,
         // the vector cannot change while the borrows of its items are used
         r#"(contract keep [Vector<i64>] Vector<Ref<i64>> "Borrows of the items over 1.")
-(defn keep [v] (var out:Vector<Ref<i64>> []) (each [x v] (when (> x 1) (push! out x))) out)
+(def keep (fn [v] (var out:Vector<Ref<i64>> []) (each [x v] (when (> x 1) (push! out x))) out))
 (contract main [] nil "Runs.")
-(defn main [] (var v [1 2 3]) (def k (keep v)) (push! v 4) (println (show k)))
+(def main (fn [] (var v [1 2 3]) (def k (keep v)) (push! v 4) (println (show k))))
 (main)"#,
     ];
     for case in cases {
@@ -526,34 +526,34 @@ fn a_name_typed_by_a_later_use_keeps_that_type() {
     // nothing after it says what it holds
     rejected(
         r#"(contract main [] nil "Runs.")
-(defn main [] (var out []) (println "none"))"#,
+(def main (fn [] (var out []) (println "none")))"#,
         Code::UnknownItemType,
     );
     // the name is made again before anything says
     rejected(
         r#"(contract main [] nil "Runs.")
-(defn main [] (var out []) (def out [1]) (println (show out)))"#,
+(def main (fn [] (var out []) (def out [1]) (println (show out))))"#,
         Code::UnknownItemType,
     );
     // the first use says char, so a str does not go in
     rejected(
         r#"(contract main [] nil "Runs.")
-(defn main [] (var out []) (push! out 'c') (push! out "a") (println (show out)))"#,
+(def main (fn [] (var out []) (push! out 'c') (push! out "a") (println (show out))))"#,
         Code::TypeMismatch,
     );
     // and neither does it go where a vector of str is asked for
     rejected(
         r#"(contract words [Vector<str>] usize "How many.")
-(defn words [v] (len v))
+(def words (fn [v] (len v)))
 (contract main [] nil "Runs.")
-(defn main [] (var out []) (push! out 'c') (println (show (words out))))"#,
+(def main (fn [] (var out []) (push! out 'c') (println (show (words out)))))"#,
         Code::WrongArgumentType,
     );
     // a number written with no type says the least, so the str after it
     // is what the vector holds, and the number does not go in
     rejected(
         r#"(contract main [] nil "Runs.")
-(defn main [] (var out []) (push! out 1) (push! out "a") (println (show out)))"#,
+(def main (fn [] (var out []) (push! out 1) (push! out "a") (println (show out))))"#,
         Code::TypeMismatch,
     );
 }
@@ -578,13 +578,13 @@ fn a_variant_names_the_source_of_each_borrow_it_holds() {
     let lines = printed(
         r#"(contract Tok<^s> (variant (Word Ref<^s str>) End) "A token.")
 (contract text<^s> [Tok<^s>] Ref<^s str> "The word.")
-(defn text [t] (match t (Tok/Word w) w Tok/End (panic "end")))
+(def text (fn [t] (match t (Tok/Word w) w Tok/End (panic "end"))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def code "hi")
   (def toks [(Tok/Word code) Tok/End])
   (println (show toks))
-  (println (text (Tok/Word code))))
+  (println (text (Tok/Word code)))))
 (main)"#,
     );
     assert_eq!(lines, ["[(Tok/Word \"hi\") Tok/End]", "hi"]);
@@ -614,13 +614,13 @@ fn a_fn_type_names_what_the_fn_borrows() {
         r#"(contract Run<^a> (alias (fn ^a [] usize)) "A fn that borrows.")
 (contract Job<^a> (struct [name:str run:Run<^a>]) "A job.")
 (contract job<^x> [Ref<^x Vector<i64>>] Job<^x> "A job that reads it.")
-(defn job [v] (Job :name "len" :run (fn [] (len v))))
+(def job (fn [v] (Job :name "len" :run (fn [] (len v)))))
 (contract twice [own (fn [] usize)] usize "Calls a fn that may borrow, twice.")
-(defn twice [f] (+ (f) (f)))
+(def twice (fn [f] (+ (f) (f))))
 (contract kept [own (fn ^static [] i64)] (fn ^static [] i64) "Gives back a fn that borrows nothing.")
-(defn kept [f] f)
+(def kept (fn [f] f))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v [1 2 3])
   # the job, and the fn it holds, end with the block: what a fn holds
   # borrows until it is dropped, as a Rust Box<dyn Fn()> does
@@ -629,7 +629,7 @@ fn a_fn_type_names_what_the_fn_borrows() {
   (println (show (twice (fn [] (len v)))))
   (push! v 4)
   (def k (kept (fn [] 5)))
-  (println (show (k))))
+  (println (show (k)))))
 (main)"#,
     );
     assert_eq!(lines, ["3", "6", "5"]);

@@ -13,14 +13,14 @@
 #   }
 
 (contract total [Vector<i64>] i64 "Sums.")
-(defn total [v] (var t 0) (each [x v] (set! t (+ t x))) t)
+(def total (fn [v] (var t 0) (each [x v] (set! t (+ t x))) t))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def v ![])
   (println (show (total v)))
   (var a ![])
   (var b ![])
   (push! a 1)
   (set! b a)
-  (println (show b)))
+  (println (show b))))
 (main)

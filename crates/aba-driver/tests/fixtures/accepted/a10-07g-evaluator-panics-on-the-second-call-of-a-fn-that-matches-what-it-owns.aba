@@ -21,13 +21,13 @@
 
 (contract main [] nil "Runs.")
 (contract Noisy (struct [name:str]) "Says when it is dropped.")
-(impl Drop Noisy (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(impl Drop Noisy (def drop! (fn [n] (print "drop ") (println (get n :name)) nil)))
 (contract Len (alias (fn own [] usize)) "A fn that owns.")
-(defn main []
+(def main (fn []
   (def a (Noisy :name "a"))
   (def o:Option<Len> (Some (fn own [] (len (get a :name)))))
   (def f (fn own [] (match o (Some g) (g) None 0)))
   (println (show (f)))
   (println (show (f)))
-  (println "end"))
+  (println "end")))
 (main)

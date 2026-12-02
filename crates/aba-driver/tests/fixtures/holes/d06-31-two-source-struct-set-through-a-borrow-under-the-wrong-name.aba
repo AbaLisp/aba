@@ -4,8 +4,8 @@
 (contract Two<^a ^b> (variant (Both Ref<^a str> Ref<^b str>) (Left Ref<^a str>) Neither) "Two borrows.")
 (contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
 (contract mix!<^a ^b> [mut Vector<Pairing<^a ^b>> Ref<^b str>] nil "Sets the first through a borrow.")
-(defn mix! [v r] (def p:Ref<mut Pairing<^a ^b>> (get v 0)) (set! p (Pairing :left r :right r)))
+(def mix! (fn [v r] (def p:Ref<mut Pairing<^a ^b>> (get v 0)) (set! p (Pairing :left r :right r))))
 (contract main [] nil "Runs.")
-(defn main []
-  (println "x"))
+(def main (fn []
+  (println "x")))
 (main)

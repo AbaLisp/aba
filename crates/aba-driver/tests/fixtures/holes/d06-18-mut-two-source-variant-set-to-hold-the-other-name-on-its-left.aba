@@ -3,8 +3,8 @@
 
 (contract Two<^a ^b> (variant (Both Ref<^a str> Ref<^b str>) (Left Ref<^a str>) Neither) "Two borrows.")
 (contract mix!<^a ^b> [mut Two<^a ^b> Ref<^b str>] nil "Puts a ^b borrow on the left.")
-(defn mix! [t r] (set! t (Two/Left r)))
+(def mix! (fn [t r] (set! t (Two/Left r))))
 (contract main [] nil "Runs.")
-(defn main []
-  (println "x"))
+(def main (fn []
+  (println "x")))
 (main)

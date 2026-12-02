@@ -11,9 +11,9 @@
 
 (contract Animal (variant (Dog str) (Cat str i64)) "A pet.")
 (contract eat [own str] usize "Takes a text.")
-(defn eat [s] (len s))
+(def eat (fn [s] (len s)))
 (contract f [own Animal] usize "Takes the name out, then gives it away.")
-(defn f [a]
+(def f (fn [a]
   (def n (match a (Animal/Dog n) n (Animal/Cat n _) n))
-  (eat n))
+  (eat n)))
 (println (show (f (Animal/Dog "rex"))))

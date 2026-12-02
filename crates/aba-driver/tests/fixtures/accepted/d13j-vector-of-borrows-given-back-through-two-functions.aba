@@ -2,16 +2,16 @@
 # Rust takes the same: a function that gives back what `all(v)` gave.
 
 (contract collect!<T> [mut Vector<Ref<mut T>> mut Vector<T>] nil "Puts a borrow of each item of v into out.")
-(defn collect! [out v] (each! [x v] (push! out x)))
+(def collect! (fn [out v] (each! [x v] (push! out x))))
 (contract all!<T> [mut Vector<T>] Vector<Ref<mut T>> "Each item, to change.")
-(defn all! [v] (var out ![]) (each! [x v] (push! out x)) out)
+(def all! (fn [v] (var out ![]) (each! [x v] (push! out x)) out))
 (contract all-again!<T> [mut Vector<T>] Vector<Ref<mut T>> "Each item, through another function.")
-(defn all-again! [v] (all! v))
+(def all-again! (fn [v] (all! v)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var rows ![![1] ![2]])
   (var kept (all-again! rows))
   (match (pop! kept) (Some r) (push! r 5) None nil)
   (each! [r kept] (push! r 6))
-  (println (show rows)))
+  (println (show rows))))
 (main)

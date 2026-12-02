@@ -50,7 +50,7 @@ fn a_session_runs_on_the_core_with_no_library() {
 #[test]
 fn no_macro_is_there_without_an_import() {
     for source in [
-        "(defn f [] 1)",
+        "(def f (fn [] 1))",
         "(when true 1)",
         "(let [a 1] a)",
         "(and true)",
@@ -71,7 +71,7 @@ fn use_gives_a_modules_macros_by_their_own_names() {
     let (outcome, text) = run(&[
         "(use aba/def)",
         "(contract f [] i64 \"F.\")",
-        "(defn f [] (let [a 2] a))",
+        "(def f (fn [] (let [a 2] a)))",
         "(f)",
     ]);
     assert_eq!(outcome, Outcome::Ran, "{text}");
@@ -122,7 +122,7 @@ fn a_module_that_uses_a_macro_gets_it() {
     write(
         &root,
         "aba/needs",
-        "(use aba/def) @public (contract two [] i64 \"Two.\") (defn two [] (let [a 2] a))",
+        "(use aba/def) @public (contract two [] i64 \"Two.\") (def two (fn [] (let [a 2] a)))",
     );
     let mut roots = vec![root];
     roots.extend(stdlib::roots());
@@ -137,9 +137,9 @@ fn anyone_may_define_the_prelude_names() {
     assert_eq!(outcome, Outcome::Ran, "{text}");
     assert_eq!(text, "5:i64");
     let (outcome, text) = run(&[
-        "(defmacro defn [name params body] `(def ,name (fn ,params ,body)))",
+        "(defmacro function [name params body] `(def ,name (fn ,params ,body)))",
         "(contract three [] i64 \"Three.\")",
-        "(defn three [] 3)",
+        "(function three [] 3)",
         "(three)",
     ]);
     assert_eq!(outcome, Outcome::Ran, "{text}");

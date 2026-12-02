@@ -2,8 +2,8 @@
 # Rust refuses the same: an `f: impl Fn() -> i64` given back as `impl Fn() -> i64 + 'static`.
 
 (contract pass [own (fn [] i64)] (fn ^static [] i64) "Gives a fn that may borrow back as one that does not.")
-(defn pass [f] f)
+(def pass (fn [f] f))
 (contract main [] nil "Runs.")
-(defn main []
-  (println "x"))
+(def main (fn []
+  (println "x")))
 (main)

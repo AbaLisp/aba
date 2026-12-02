@@ -22,13 +22,13 @@
 
 (contract List (variant Nil (Cons i64 List)) "A linked list.")
 (contract push-back! [mut List i64] nil "Adds at the end, with a cursor that moves along.")
-(defn push-back! [l x]
+(def push-back! (fn [l x]
   (var at:Ref<mut List> l)
   (loop
     (match at
       List/Nil (break)
       (List/Cons _ rest) (set! at rest)))
-  (set! at (List/Cons x List/Nil)))
+  (set! at (List/Cons x List/Nil))))
 (var l List/Nil)
 (push-back! l 1)
 (push-back! l 2)

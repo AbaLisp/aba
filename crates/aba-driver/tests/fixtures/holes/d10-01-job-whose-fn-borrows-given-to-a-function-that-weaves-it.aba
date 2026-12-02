@@ -4,12 +4,12 @@
 (contract Go (alias (fn [] nil)) "A fn to weave.")
 (contract Job (struct [name:str go:Go]) "A job.")
 (contract start [own Job] nil "Weaves a job it was given.")
-(defn start [j] (match j (Job :go g) (weave g)) nil)
+(def start (fn [j] (match j (Job :go g) (weave g)) nil))
 (contract start! [mut Vector<Job>] nil "Takes a job out and weaves it.")
-(defn start! [js] (match (pop! js) (Some j) (match j (Job :go g) (weave g)) None nil) nil)
+(def start! (fn [js] (match (pop! js) (Some j) (match j (Job :go g) (weave g)) None nil) nil))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v [1 2])
   (start (Job :name "a" :go (fn [] (println (show (len v))) nil)))
-  (push! v 3))
+  (push! v 3)))
 (main)

@@ -14,53 +14,53 @@
 @public
 (contract new<T> [] Deque<T>
   "An empty deque: (def d:Deque<i64> (new)).")
-(defn new [] (Deque :front ![] :back ![]))
+(def new (fn [] (Deque :front ![] :back ![])))
 
 @public
 (contract size<T> [Deque<T>] usize
   "How many items it holds.")
-(defn size [d] (+ (len (get d :front)) (len (get d :back))))
+(def size (fn [d] (+ (len (get d :front)) (len (get d :back)))))
 
 @public
 (contract push-back!<T> [mut Deque<T> own T] nil
   "Add an item at the back.")
-(defn push-back! [d item]
+(def push-back! (fn [d item]
   (var back (replace! d :back ![]))
   (push! back item)
-  (put! d :back back))
+  (put! d :back back)))
 
 @public
 (contract push-front!<T> [mut Deque<T> own T] nil
   "Add an item at the front.")
-(defn push-front! [d item]
+(def push-front! (fn [d item]
   (var front (replace! d :front ![]))
   (push! front item)
-  (put! d :front front))
+  (put! d :front front)))
 
 (contract reversed<T> [Vector<T>] Vector<T>
   "The items, last first.")
-(defn reversed [items]
+(def reversed (fn [items]
   (var out:Vector<T> ![])
   (var i (len items))
   (while (> i 0)
     (set! i (- i 1))
     (match (get items i) (Some x) (push! out (clone x)) None nil))
-  out)
+  out))
 
 (contract part<T> [Vector<T> usize usize] Vector<T>
   "The items from start up to, not including, end.")
-(defn part [items start end]
+(def part (fn [items start end]
   (var out:Vector<T> ![])
   (var i start)
   (while (< i end)
     (match (get items i) (Some x) (push! out (clone x)) None nil)
     (set! i (+ i 1)))
-  out)
+  out))
 
 @public
 (contract pop-front!<T> [mut Deque<T>] Option<T>
   "Take the item at the front, if there is one.")
-(defn pop-front! [d]
+(def pop-front! (fn [d]
   (when (== (len (get d :front)) 0)
     # the front half of the back, first item last
     (let [back (replace! d :back ![])
@@ -70,12 +70,12 @@
   (var front (replace! d :front ![]))
   (def item (pop! front))
   (put! d :front front)
-  item)
+  item))
 
 @public
 (contract pop-back!<T> [mut Deque<T>] Option<T>
   "Take the item at the back, if there is one.")
-(defn pop-back! [d]
+(def pop-back! (fn [d]
   (when (== (len (get d :back)) 0)
     # the front kept reversed starts with the items nearest the back
     (let [front (replace! d :front ![])
@@ -85,20 +85,20 @@
   (var back (replace! d :back ![]))
   (def item (pop! back))
   (put! d :back back)
-  item)
+  item))
 
 @public
 (contract peek-front<T> [Deque<T>] Option<Ref<T>>
   "The item at the front, lent and left in place.")
-(defn peek-front [d]
+(def peek-front (fn [d]
   (if (> (len (get d :front)) 0)
     (get (get d :front) (- (len (get d :front)) 1))
-    (get (get d :back) 0)))
+    (get (get d :back) 0))))
 
 @public
 (contract peek-back<T> [Deque<T>] Option<Ref<T>>
   "The item at the back, lent and left in place.")
-(defn peek-back [d]
+(def peek-back (fn [d]
   (if (> (len (get d :back)) 0)
     (get (get d :back) (- (len (get d :back)) 1))
-    (get (get d :front) 0)))
+    (get (get d :front) 0))))

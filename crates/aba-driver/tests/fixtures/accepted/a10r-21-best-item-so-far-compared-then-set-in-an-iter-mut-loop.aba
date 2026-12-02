@@ -18,17 +18,17 @@
 
 (contract Item (struct [name:str qty:i64]) "An item.")
 (contract richest! [mut Vector<Item>] Ref<mut Item> "The one with most.")
-(defn richest! [v]
+(def richest! (fn [v]
   (var best:Option<Ref<mut Item>> None)
   (each! [it v]
     (def better (match best (Some b) (> (get it :qty) (get b :qty)) None true))
     (when better (set! best (Some it))))
-  (match best (Some b) b None (panic "empty")))
+  (match best (Some b) b None (panic "empty"))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v ![(Item :name "a" :qty 1) (Item :name "b" :qty 5)])
   (put! (richest! v) :qty 0)
   (print (show (get (get v 0) :qty)))
   (print " ")
-  (println (show (get (get v 1) :qty))))
+  (println (show (get (get v 1) :qty)))))
 (main)

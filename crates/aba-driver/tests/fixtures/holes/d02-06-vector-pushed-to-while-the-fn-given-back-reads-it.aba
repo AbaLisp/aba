@@ -2,11 +2,11 @@
 # Rust refuses the same: `v.push(3)` while `add`, an `impl Fn + 'a` of `&v`, is used.
 
 (contract adder<^a> [Ref<^a Vector<i64>>] (fn ^a [usize] usize) "Adds the length.")
-(defn adder [v] (fn [x:usize] (+ x (len v))))
+(def adder (fn [v] (fn [x:usize] (+ x (len v)))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v [1 2])
   (def add (adder v))
   (push! v 3)
-  (println (show (add 5))))
+  (println (show (add 5)))))
 (main)

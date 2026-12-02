@@ -1,8 +1,8 @@
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 (contract f [] nil "Two fns that may change v, alive at once in one vector.")
-(defn f []
+(def f (fn []
   (var v [1])
   (def ks [(fn [] (push! v 2) nil) (fn [] (push! v 3) nil)])
   (each [k ks] (k))
-  (println (show v)))
+  (println (show v))))
 (f)

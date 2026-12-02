@@ -2,10 +2,10 @@
 # Rust refuses the same: `v.len()` while `it`, from `v.iter_mut()`, is used after.
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v:Vector<Vector<usize>> [[1] [2]])
   (var it (iter! v))
   (def n (len v))
   (match (next! it) (Some x) (push! x n) None nil)
-  (println (show v)))
+  (println (show v))))
 (main)

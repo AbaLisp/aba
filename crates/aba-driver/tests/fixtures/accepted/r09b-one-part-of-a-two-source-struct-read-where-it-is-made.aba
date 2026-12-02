@@ -14,12 +14,12 @@
 
 (contract Pairing<^a ^b> (struct [left:Ref<^a String> right:Ref<^b str>]) "Two borrows.")
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def b "right")
   (var a (own-text "left"))
   (def p (Pairing :left a :right b))
   (def r:Ref<str> (get p :right))
   (push! a "!")
   (println r)
-  (println (text-view a)))
+  (println (text-view a))))
 (main)

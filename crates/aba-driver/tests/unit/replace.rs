@@ -8,7 +8,7 @@ use aba_driver::session::Outcome;
 use crate::support::{failure, run};
 
 const NOISY: &str = r#"(contract Noisy (struct [name:str]) "Says when it goes.")
-(impl Drop Noisy (defn drop! [n] (do (print "drop ") (println (get n :name)))))"#;
+(impl Drop Noisy (def drop! (fn [n] (do (print "drop ") (println (get n :name))))))"#;
 
 fn ran(source: &str) -> String {
     let result = run(source);
@@ -26,14 +26,14 @@ fn replace_puts_a_new_value_in_a_var_and_gives_the_old() {
 fn replace_through_a_ref_mut_changes_what_it_points_at() {
     let text = ran(
         r#"(contract row! [mut Vector<Vector<i64>> usize] Ref<mut Vector<i64>> "Row i, to change.")
-(defn row! [rows i] (get rows i))
+(def row! (fn [rows i] (get rows i)))
 (contract f [] Vector<Vector<i64>> "Takes row 0 out.")
-(defn f []
+(def f (fn []
   (var rows [[1] [2]])
   (def r (row! rows 0))
   (def old (replace! r [9]))
   (push! rows old)
-  rows)
+  rows))
 (f)"#,
     );
     assert!(
@@ -47,10 +47,10 @@ fn the_value_replace_gives_back_is_owned_and_dropped_once() {
     let text = ran(&format!(
         r#"{NOISY}
 (contract f [] nil "Swaps a Noisy out.")
-(defn f []
+(def f (fn []
   (var a (Noisy :name "old"))
   (def b (replace! a (Noisy :name "new")))
-  (println "swapped"))
+  (println "swapped")))
 (f)"#
     ));
     assert!(text.ends_with("swapped\ndrop old\ndrop new"), "{text}");
@@ -59,7 +59,7 @@ fn the_value_replace_gives_back_is_owned_and_dropped_once() {
 #[test]
 fn replace_follows_the_rules_set_does() {
     let at = r#"(contract at! [mut Vector<i64> usize] Ref<mut i64> "Item i.")
-(defn at! [v i] (get v i))"#;
+(def at! (fn [v i] (get v i)))"#;
     let cases = [
         // rustc's verdict on `std::mem::replace(&mut x, 2)` for a `let x`:
         // it is lent to change, which a def cannot be
@@ -73,7 +73,7 @@ fn replace_follows_the_rules_set_does() {
         ),
         (
             format!(
-                "{at}\n(contract f [] nil \"r borrows v.\")\n(defn f [] (var v [1]) (def r (at! v 0)) (replace! v [2]) (set! r 1) nil)"
+                "{at}\n(contract f [] nil \"r borrows v.\")\n(def f (fn [] (var v [1]) (def r (at! v 0)) (replace! v [2]) (set! r 1) nil))"
             ),
             Code::BorrowConflict,
         ),
@@ -133,7 +133,7 @@ fn replace_takes_an_item_out_and_puts_a_new_one_in() {
 (put! rows 1 row)
 (println (show rows))
 (contract take-first! [mut Vector<str>] str "Takes item 0, leaving an empty text.")
-(defn take-first! [v] (replace! v (- 1 1) ""))
+(def take-first! (fn [v] (replace! v (- 1 1) "")))
 (var names ["ada" "bo"])
 (println (take-first! names))
 (println (show names))"#,
@@ -183,7 +183,7 @@ fn swap_changes_two_items_over() {
 (swap! names 1 1)
 (println (show names))
 (contract ends! [mut Vector<i64>] nil "Changes the first and last over.")
-(defn ends! [v] (swap! v 0 (- (len v) 1)))
+(def ends! (fn [v] (swap! v 0 (- (len v) 1))))
 (var xs [1 2 3 4])
 (ends! xs)
 (println (show xs))

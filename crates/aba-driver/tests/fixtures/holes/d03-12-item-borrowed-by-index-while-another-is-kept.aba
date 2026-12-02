@@ -2,11 +2,11 @@
 # Rust refuses the same: `&v[0]` while an item of `v.iter_mut()` is used after.
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v [[1] [2]])
   (var it (iter! v))
   (def a (next! it))
   (def r (get v 0))
   (match a (Some x) (push! x 1) None nil)
-  (println (show r)))
+  (println (show r))))
 (main)

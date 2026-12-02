@@ -10,12 +10,12 @@
 #   }
 
 (contract first [Vector<str>] Option<Ref<str>> "Item 0, lent.")
-(defn first [v] (get v 0))
+(def first (fn [v] (get v 0)))
 (contract add! [mut Vector<str>] nil "Adds a text.")
-(defn add! [v] (push! v "z"))
+(def add! (fn [v] (push! v "z")))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v !["a"])
   (match (first v) (Some x) (add! v) None nil)
-  (println (show v)))
+  (println (show v))))
 (main)

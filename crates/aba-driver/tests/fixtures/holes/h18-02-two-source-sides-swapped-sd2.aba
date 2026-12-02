@@ -2,5 +2,5 @@
 (contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
 (contract Three<^a ^b> (struct [p:Pairing<^a ^b> n:i64]) "Holds a Pairing.")
 (contract f<^a ^b> [^a Vector<str> ^b Vector<str>] Vector<Pairing<^a ^b>> "Pushes them swapped.")
-(defn f [xs ys] (var out:Vector<Pairing<^a ^b>> []) (for [i 0 (len xs)] (push! out (Pairing :left (get ys i) :right (get xs i)))) out)
+(def f (fn [xs ys] (var out:Vector<Pairing<^a ^b>> []) (for [i 0 (len xs)] (push! out (Pairing :left (get ys i) :right (get xs i)))) out))
 (println "ran")

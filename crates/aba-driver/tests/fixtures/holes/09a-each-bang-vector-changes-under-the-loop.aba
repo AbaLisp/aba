@@ -1,6 +1,6 @@
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 (contract f [] nil "rows is replaced, then grown, while each! goes over it.")
-(defn f []
+(def f (fn []
   (var rows [[1] [2] [3]])
   (var n 0)
   (each! [row rows]
@@ -8,5 +8,5 @@
     (when (== n 0) (set! rows [[7] [8] [9]]))
     (push! rows [n])
     (set! n (+ n 1)))
-  (println (show rows)))
+  (println (show rows))))
 (f)

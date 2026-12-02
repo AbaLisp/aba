@@ -14,12 +14,12 @@
 #   rustc: error[E0502]: cannot borrow `a` as mutable because it is also borrowed as immutable
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var seen:Vector<Ref<Vector<i64>>> [])
   (def note! (fn [s:Ref<Vector<i64>>] (push! seen s) (match (get seen 0) (Some w) (println (show w)) None nil) nil))
   (var a [1])
   (note! a)
   (push! a 2)
   (def z [9])
-  (note! z))
+  (note! z)))
 (main)

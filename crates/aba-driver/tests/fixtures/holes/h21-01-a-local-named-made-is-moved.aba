@@ -1,4 +1,4 @@
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 (contract give [own str] nil "t is moved into made, then printed again.")
-(defn give [t] (println (do (def made t) made)) (println t))
+(def give (fn [t] (println (do (def made t) made)) (println t)))
 (give "q")

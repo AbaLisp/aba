@@ -3,12 +3,12 @@
 
 (contract Pick (alias (fn [] Ref<str>)) "A fn that lends a text.")
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def keep "k")
   (var r:Ref<str> keep)
   (do (def word "inner")
       (def pick:Pick (fn [] word))
       (set! r (pick))
       (println word))
-  (println r))
+  (println r)))
 (main)

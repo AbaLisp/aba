@@ -21,15 +21,15 @@
 (contract Tok<^s> (struct [text:Ref<^s str> n:i64]) "A token.")
 (contract Look<^s> (struct [cur:Tok<^s> nxt:Tok<^s> peeked:Option<Ref<^s str>> words:Vector<Ref<^s str>>]) "A parser that looks one token ahead.")
 (contract advance!<^s> [mut Look<^s> ^s str] nil "The next token becomes the current one.")
-(defn advance! [l s]
+(def advance! (fn [l s]
   (def old (replace! l :nxt (Tok :text s :n 3)))
-  (put! l :cur old))
+  (put! l :cur old)))
 (contract take-peeked!<^s> [mut Look<^s>] Option<Ref<^s str>> "Takes the peeked word.")
-(defn take-peeked! [l] (replace! l :peeked None))
+(def take-peeked! (fn [l] (replace! l :peeked None)))
 (contract take-words!<^s> [mut Look<^s>] Vector<Ref<^s str>> "Takes every word.")
-(defn take-words! [l] (replace! l :words ![]))
+(def take-words! (fn [l] (replace! l :words ![])))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def x "x") (def y "y")
   (var l (Look :cur (Tok :text x :n 1) :nxt (Tok :text y :n 2) :peeked (Some y) :words ![x y]))
   (advance! l x)
@@ -37,5 +37,5 @@
   (println (show (take-peeked! l)))
   (println (show (take-peeked! l)))
   (println (show (take-words! l)))
-  (println (show (len (get l :words)))))
+  (println (show (len (get l :words))))))
 (main)

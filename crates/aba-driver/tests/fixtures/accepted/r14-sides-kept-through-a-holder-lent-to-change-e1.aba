@@ -2,5 +2,5 @@
 (contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
 (contract One<^a> (struct [it:Ref<^a str> other:Ref<^a str>]) "Two borrows, one name.")
 (contract fix!<^a ^b> [mut Vector<Pairing<^a ^b>>] nil "x")
-(defn fix! [v] (each! [p v] (put! p :left (get p :left))))
+(def fix! (fn [v] (each! [p v] (put! p :left (get p :left)))))
 (println "ran")

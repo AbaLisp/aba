@@ -11,12 +11,12 @@
 #   }
 
 (contract Res (struct [name:str]) "A resource.")
-(impl Drop Res (defn drop! [r] (println (get r :name)) nil))
+(impl Drop Res (def drop! (fn [r] (println (get r :name)) nil)))
 (contract names [Vector<Res>] nil "Prints each name.")
-(defn names [rs] (each [r rs] (println (get r :name))))
+(def names (fn [rs] (each [r rs] (println (get r :name)))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def rs ![(Res :name "p") (Res :name "q")])
   (names rs)
-  (println "end"))
+  (println "end")))
 (main)

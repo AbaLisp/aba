@@ -2,10 +2,10 @@
 # Rust takes the same, and prints [5, 2].
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v:Vector<i64> ![1 2])
   (def r:Ref<mut i64> (get v 0))
   (def k 1)
   (match k 0 (push! v 3) 1 (set! r 5) _ (push! v 4))
-  (println (show v)))
+  (println (show v))))
 (main)

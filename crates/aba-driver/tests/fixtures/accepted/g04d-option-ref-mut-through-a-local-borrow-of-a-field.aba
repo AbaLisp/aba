@@ -23,17 +23,17 @@
 (contract Item (struct [name:String tags:Vector<str>]) "A thing.")
 (contract Shop (struct [items:Vector<Item> best:Item]) "A shop.")
 (contract best-name! [mut Shop] Option<Ref<mut String>> "The best item's name, to change.")
-(defn best-name! [s]
+(def best-name! (fn [s]
   (def b:Ref<mut Item> (get s :best))
-  (Some (get b :name)))
+  (Some (get b :name))))
 (contract first-item! [mut Shop] Option<Ref<mut Item>> "The first item, to change.")
-(defn first-item! [s]
+(def first-item! (fn [s]
   (def items:Ref<mut Vector<Item>> (get s :items))
-  (if (> (len items) 0) (Some (get items 0)) None))
+  (if (> (len items) 0) (Some (get items 0)) None)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var s (Shop :items ![(Item :name (own-text "a") :tags ![])] :best (Item :name (own-text "b") :tags ![])))
   (match (best-name! s) (Some n) (push! n "!") None nil)
   (match (first-item! s) (Some it) (push! (get it :name) "?") None nil)
-  (println (show s)))
+  (println (show s))))
 (main)

@@ -46,7 +46,7 @@ fn nested_structs(levels: usize) -> (String, String) {
     let reads: String = (0..READS)
         .map(|i| format!("(def x{i} (clone (get w :a)))\n"))
         .collect();
-    let function = format!("(contract read [W{levels}] i64 \"R.\")\n(defn read [w]\n{reads}0)");
+    let function = format!("(contract read [W{levels}] i64 \"R.\")\n(def read (fn [w]\n{reads}0))");
     (contracts, function)
 }
 
@@ -70,9 +70,9 @@ fn checking_a_use_of_a_struct_does_not_walk_every_field_inside_it_again() {
 /// call to call, each adding one, and the form that builds forty of them.
 fn handed_on(items: usize) -> (String, String) {
     let functions = r#"(contract add [own Vector<i64> i64] Vector<i64> "Adds one item.")
-(defn add [v x] (var w v) (push! w x) w)
+(def add (fn [v x] (var w v) (push! w x) w))
 (contract build [own Vector<i64> i64] Vector<i64> "Adds n items, one a call.")
-(defn build [v n] (if (== n 0) v (build (add v n) (- n 1))))"#;
+(def build (fn [v n] (if (== n 0) v (build (add v n) (- n 1)))))"#;
     let build = format!(
         "(var total:usize 0)\n(var round 0)\n(while (< round 40)\n  \
          (set! total (+ total (len (build [] {items}))))\n  (set! round (+ round 1)))"

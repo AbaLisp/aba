@@ -423,7 +423,7 @@ impl Checker {
 
     /// A `Ref<mut>` to the place `whole`, or to the part of it the `keys` lead to:
     /// the type it points at, and the call that makes it, to the function a user
-    /// would write for the borrow: `(defn items! [s] (get s :items))`.
+    /// would write for the borrow: `(def items! (fn [s] (get s :items)))`.
     pub(super) fn lend_to_change(
         &self,
         whole: &aba_core::trees::ast::Expr,

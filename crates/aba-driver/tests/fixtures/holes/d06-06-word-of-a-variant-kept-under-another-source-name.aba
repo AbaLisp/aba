@@ -3,8 +3,8 @@
 
 (contract Tok<^s> (variant (Word Ref<^s str>) End) "A token.")
 (contract keep!<^a ^b> [mut Vector<Ref<^a str>> Tok<^b>] nil "Keeps the word under the wrong name.")
-(defn keep! [out t] (match t (Tok/Word w) (push! out w) Tok/End nil))
+(def keep! (fn [out t] (match t (Tok/Word w) (push! out w) Tok/End nil)))
 (contract main [] nil "Runs.")
-(defn main []
-  (println "x"))
+(def main (fn []
+  (println "x")))
 (main)

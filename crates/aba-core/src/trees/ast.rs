@@ -80,7 +80,7 @@ pub struct TraitExpr {
     pub doc: Option<String>,
     pub public: Option<Span>,
     pub contracts: Vec<(ContractExpr, Span)>,
-    /// A `defn` after a contract: what an impl that leaves it out uses.
+    /// A `def` of a `fn` after a contract: what an impl that leaves it out uses.
     pub defaults: Vec<ImplFn>,
 }
 
@@ -92,7 +92,7 @@ pub struct ImportExpr {
     pub prefix: Option<String>,
 }
 
-/// One `defn` inside an `impl`.
+/// One `(def NAME (fn ...))` inside an `impl`.
 #[derive(Debug, Clone)]
 pub struct ImplFn {
     pub binder: Binder,
@@ -100,7 +100,7 @@ pub struct ImplFn {
     pub span: Span,
 }
 
-/// `(impl TRAIT TYPE (defn ...) ...)`.
+/// `(impl TRAIT TYPE (def NAME (fn ...)) ...)`.
 #[derive(Debug, Clone)]
 pub struct ImplExpr {
     pub trait_name: Binder,

@@ -24,16 +24,16 @@
 
 (contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
 (contract with-left<^a ^b> [own Pairing<^a ^b> ^a str] Pairing<^a ^b> "With another left.")
-(defn with-left [p s] (var q p) (put! q :left s) q)
+(def with-left (fn [p s] (var q p) (put! q :left s) q))
 (contract either<^a ^b> [own Pairing<^a ^b> own Pairing<^a ^b> bool] Pairing<^a ^b> "One of two.")
-(defn either [p q first] (if first p q))
+(def either (fn [p q first] (if first p q)))
 (contract last<^a ^b> [own Vector<Pairing<^a ^b>>] Option<Pairing<^a ^b>> "The last one.")
-(defn last [ps] (var v ps) (pop! v))
+(def last (fn [ps] (var v ps) (pop! v)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a "l") (def a2 "l2") (def b "r")
   (def p (with-left (Pairing :left a :right b) a2))
   (def q (either p (Pairing :left a :right b) true))
   (println (get q :left))
-  (match (last ![q]) (Some x) (println (get x :right)) None nil))
+  (match (last ![q]) (Some x) (println (get x :right)) None nil)))
 (main)

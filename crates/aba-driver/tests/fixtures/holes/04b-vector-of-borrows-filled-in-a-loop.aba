@@ -1,11 +1,11 @@
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 (contract f [] nil "keep holds borrows of rows from round one; round two replaces rows.")
-(defn f []
+(def f (fn []
   (var rows [[1] [2]])
   (var keep:Vector<Ref<Vector<i64>>> [])
   (for [i 0 2]
     (set! rows [[(* i 100)] [0]])
     (println (show keep))
     (each [r rows] (push! keep r)))
-  nil)
+  nil))
 (f)

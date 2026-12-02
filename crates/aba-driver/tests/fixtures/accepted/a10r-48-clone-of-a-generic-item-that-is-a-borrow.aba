@@ -10,11 +10,11 @@
 #   }
 
 (contract push-twice!<T> [mut Vector<T> own T] nil "Adds it twice.")
-(defn push-twice! [v x] (push! v (clone x)) (push! v x))
+(def push-twice! (fn [v x] (push! v (clone x)) (push! v x)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a "a")
   (var refs:Vector<Ref<str>> ![])
   (push-twice! refs a)
-  (println (show refs)))
+  (println (show refs))))
 (main)

@@ -2,12 +2,12 @@
 # Aba refuses this: a call from inside another fn could not be followed.
 
 (contract call-it! [mut (fn mut [Ref<str>] i64) Ref<str>] i64 "Calls a fn it was lent with s.")
-(defn call-it! [f s] (f s))
+(def call-it! (fn [f s] (f s)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var words:Vector<Ref<str>> [])
   (var keep! (fn own [s:Ref<str>] (push! words s) (len words)))
   (def again! (fn [s:Ref<str>] (keep! s)))
   (do (def a "a") (println (show (again! a))) (println a))
-  (println (show (keep! "lit"))))
+  (println (show (keep! "lit")))))
 (main)

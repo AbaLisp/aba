@@ -409,7 +409,10 @@ impl Compiler {
             .at(span)
             .label("imported here")
             .note(format!("missing: {}", missing.join(", ")))
-            .help(format!("write each with defn in {}", file.display())),
+            .help(format!(
+                "write each with (def NAME (fn ...)) in {}",
+                file.display()
+            )),
         ))
     }
 

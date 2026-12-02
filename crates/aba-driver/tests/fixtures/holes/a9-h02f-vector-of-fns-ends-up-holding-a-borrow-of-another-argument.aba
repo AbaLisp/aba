@@ -20,18 +20,18 @@
 # another argument. Here `out`, a vector of fns, comes back holding a fn
 # that reads `tmp`.
 (contract Res (struct [name:str]) "A resource that says when it is dropped.")
-(impl Drop Res (defn drop! [r] (print "drop ") (println (get r :name)) nil))
+(impl Drop Res (def drop! (fn [r] (print "drop ") (println (get r :name)) nil)))
 (contract make [str] Res "A new one.")
-(defn make [n] (print "make ") (println n) (Res :name (clone n)))
+(def make (fn [n] (print "make ") (println n) (Res :name (clone n))))
 (contract Get (alias (fn [] i64)) "A getter.")
 (contract smuggle! [mut Vector<Get> Res] nil "A vector of fns keeps no borrow.")
-(defn smuggle! [out x]
+(def smuggle! (fn [out x]
   (def f (fn [y:Ref<Res>] (push! out (fn [] (print "reads ") (println (get y :name)) 1)) nil))
-  (f x))
+  (f x)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var out:Vector<Get> [])
   (do (def tmp (make "short")) (smuggle! out tmp))
   (println "tmp is gone")
-  (each [g out] (println (show (g)))))
+  (each [g out] (println (show (g))))))
 (main)

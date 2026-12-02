@@ -1,13 +1,13 @@
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 (contract Res (struct [name:str]) "A resource that says when it is dropped.")
-(impl Drop Res (defn drop! [r] (println (get r :name)) nil))
+(impl Drop Res (def drop! (fn [r] (println (get r :name)) nil)))
 (contract mk [own str] Vector<Res> "A vector of one.")
-(defn mk [n] [(Res :name n)])
+(def mk (fn [n] [(Res :name n)]))
 (contract first [Vector<Res>] Ref<Res> "Item 0, lent.")
-(defn first [v] (get v 0))
+(def first (fn [v] (get v 0)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def r:Ref<Res> (first (mk "a")))
   (println "after")
-  (println (get r :name)))
+  (println (get r :name))))
 (main)

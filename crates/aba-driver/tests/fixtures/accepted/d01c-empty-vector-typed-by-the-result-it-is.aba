@@ -19,17 +19,17 @@
 #   }
 
 (contract evens [i64] Vector<i64> "The even numbers below n.")
-(defn evens [n]
+(def evens (fn [n]
   (var out ![])
   (var i 0)
   (while (< i n) (push! out i) (set! i (+ i 2)))
-  out)
+  out))
 (contract nothing [] Vector<str> "No words.")
-(defn nothing []
+(def nothing (fn []
   (def out ![])
-  out)
+  out))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (println (show (evens 7)))
-  (println (show (len (nothing)))))
+  (println (show (len (nothing))))))
 (main)

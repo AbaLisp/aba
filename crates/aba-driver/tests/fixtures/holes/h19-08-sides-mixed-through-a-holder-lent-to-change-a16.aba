@@ -1,16 +1,16 @@
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 (contract Res (struct [name:str]) "A resource that says when it is dropped.")
-(impl Drop Res (defn drop! [r] (print "drop ") (println (get r :name)) nil))
+(impl Drop Res (def drop! (fn [r] (print "drop ") (println (get r :name)) nil)))
 (contract make [str] Res "A new one.")
-(defn make [n] (Res :name (clone n)))
+(def make (fn [n] (Res :name (clone n))))
 (contract Pairing<^a ^b> (struct [left:Ref<^a Res> right:Ref<^b Res>]) "Two borrows.")
 (contract Three<^a ^b> (struct [p:Pairing<^a ^b> n:i64]) "Holds a Pairing.")
 (contract inner!<^a ^b> [mut Option<Pairing<^a ^b>>] nil "x")
-(defn inner! [o] (match o (Some p) (put! p :left (get p :right)) None nil))
+(def inner! (fn [o] (match o (Some p) (put! p :left (get p :right)) None nil)))
 (contract mix!<^a ^b> [mut Pairing<^a ^b>] nil "x")
-(defn mix! [p] (var o (Some (Pairing :left (get p :left) :right (get p :right)))) (inner! o) (match o (Some q) (set! p q) None nil))
+(def mix! (fn [p] (var o (Some (Pairing :left (get p :left) :right (get p :right)))) (inner! o) (match o (Some q) (set! p q) None nil)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a (make "long"))
   (def r:Ref<Res>
     (do (def b (make "short"))
@@ -18,5 +18,5 @@
         (mix! p)
         (get p :left)))
   (println "b is gone")
-  (println (get r :name)))
+  (println (get r :name))))
 (main)

@@ -1,14 +1,14 @@
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 (contract Noisy (struct [name:str]) "Says when dropped.")
-(impl Drop Noisy (defn drop! [n] (print "dropped ") (println (get n :name)) nil))
+(impl Drop Noisy (def drop! (fn [n] (print "dropped ") (println (get n :name)) nil)))
 (contract peek [Noisy] Ref<Noisy> "A look at it.")
-(defn peek [n] n)
+(def peek (fn [n] n))
 (contract all! [mut Vector<Ref<Noisy>>] Ref<mut Vector<Ref<Noisy>>> "The whole, to change.")
-(defn all! [v] v)
+(def all! (fn [v] v))
 (contract add! [Ref<mut Vector<Ref<Noisy>>> Ref<Noisy>] nil "Pushes r.")
-(defn add! [rs r] (push! rs r) nil)
+(def add! (fn [rs r] (push! rs r) nil))
 (contract f [] nil "rs outlives what was pushed.")
-(defn f []
+(def f (fn []
   (var rs:Vector<Ref<Noisy>> [])
   (do
     (def w (Noisy :name "w"))
@@ -16,5 +16,5 @@
     (def rs 5)
     (add! r (peek w)))
   (println "after the block")
-  (each [x rs] (println (get x :name))))
+  (each [x rs] (println (get x :name)))))
 (f)

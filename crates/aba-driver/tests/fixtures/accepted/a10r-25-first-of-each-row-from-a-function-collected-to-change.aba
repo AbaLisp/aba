@@ -15,17 +15,17 @@
 #   }
 
 (contract first-of! [mut Vector<i64>] Option<Ref<mut i64>> "The first, to change.")
-(defn first-of! [row] (var it (iter! row)) (next! it))
+(def first-of! (fn [row] (var it (iter! row)) (next! it)))
 (contract split-firsts! [mut Vector<Vector<i64>>] Vector<Ref<mut i64>> "The first of each row.")
-(defn split-firsts! [rows]
+(def split-firsts! (fn [rows]
   (var out ![])
   (each! [row rows]
     (match (first-of! row) (Some x) (push! out x) None nil))
-  out)
+  out))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var rows:Vector<Vector<i64>> ![![1 2] ![] ![3]])
   (var fs (split-firsts! rows))
   (each! [x fs] (set! x 0))
-  (println (show rows)))
+  (println (show rows))))
 (main)

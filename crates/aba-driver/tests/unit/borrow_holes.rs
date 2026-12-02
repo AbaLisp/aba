@@ -9,17 +9,17 @@ use aba_driver::session::Outcome;
 use crate::support::{failure, printed_lines, run};
 
 const AT: &str = r#"(contract at! [mut Vector<i64> usize] Ref<mut i64> "Item i, to change.")
-(defn at! [v i] (get v i))
+(def at! (fn [v i] (get v i)))
 (contract grab! [mut Vector<i64>] Ref<mut Vector<i64>> "The whole vector, to change.")
-(defn grab! [v] v)"#;
+(def grab! (fn [v] v))"#;
 
 const NOISY: &str = r#"(contract Noisy (struct [name:str]) "Says when it is dropped.")
-(impl Drop Noisy (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(impl Drop Noisy (def drop! (fn [n] (print "drop ") (println (get n :name)) nil)))
 (contract eat [own Noisy] nil "Takes a Noisy.")
-(defn eat [n] nil)"#;
+(def eat (fn [n] nil))"#;
 
 const EAT_VECTOR: &str = r#"(contract eat-all [own Vector<i64>] usize "Takes a vector for good.")
-(defn eat-all [v] (len v))"#;
+(def eat-all (fn [v] (len v)))"#;
 
 fn rejected(source: &str, code: Code) {
     let diagnostic = failure(source);
@@ -46,10 +46,10 @@ fn a_ref_mut_cannot_leave_its_owner_through_a_block_that_drops() {
             r#"{AT}
 {NOISY}
 (contract g [] i64 "w ends with the outer block.")
-(defn g []
+(def g (fn []
   (def b (do (var w [1 2 3]) (do (def n (Noisy :name "n")) (grab! w))))
   (push! b 4)
-  0)
+  0))
 (g)"#
         ),
         Code::BorrowConflict,
@@ -62,11 +62,11 @@ fn a_ref_mut_cannot_leave_its_owner_through_a_select() {
         &format!(
             r#"{AT}
 (contract g [] i64 "w ends with the block.")
-(defn g []
+(def g (fn []
   (def ch:Chan<i64> (chan 1))
   (def b (do (var w [1 2 3]) (select [x (take! ch)] (grab! w) _ (grab! w))))
   (push! b 4)
-  0)
+  0))
 (g)"#
         ),
         Code::BorrowConflict,
@@ -80,12 +80,12 @@ fn a_ref_mut_from_a_block_that_drops_still_borrows() {
             r#"{AT}
 {NOISY}
 (contract g [] nil "r borrows v.")
-(defn g []
+(def g (fn []
   (var v [1 2 3])
   (def r (do (def n (Noisy :name "n")) (at! v 2)))
   (set! v [])
   (set! r 9)
-  nil)
+  nil))
 (g)"#
         ),
         Code::BorrowConflict,
@@ -98,13 +98,13 @@ fn a_ref_mut_from_a_select_still_borrows() {
         &format!(
             r#"{AT}
 (contract g [] nil "r borrows v.")
-(defn g []
+(def g (fn []
   (def ch:Chan<i64> (chan 1))
   (var v [1 2 3])
   (def r (select [x (take! ch)] (at! v 2) _ (at! v 2)))
   (set! v [])
   (set! r 9)
-  nil)
+  nil))
 (g)"#
         ),
         Code::BorrowConflict,
@@ -117,17 +117,17 @@ fn a_ref_mut_from_a_select_still_borrows() {
 fn a_borrow_of_a_drop_value_cannot_be_given_away() {
     let cases = [
         r#"(contract peek [Noisy] Ref<Noisy> "A look at it.")
-(defn peek [n] n)
+(def peek (fn [n] n))
 (contract f [] nil "Gives away a read-only borrow.")
-(defn f [] (def a (Noisy :name "a")) (def r (peek a)) (eat r) nil)"#,
+(def f (fn [] (def a (Noisy :name "a")) (def r (peek a)) (eat r) nil))"#,
         r#"(contract slot! [mut Noisy] Ref<mut Noisy> "To change.")
-(defn slot! [n] n)
+(def slot! (fn [n] n))
 (contract f [] nil "Gives away a changeable borrow.")
-(defn f [] (var a (Noisy :name "a")) (def r (slot! a)) (eat r) nil)"#,
+(def f (fn [] (var a (Noisy :name "a")) (def r (slot! a)) (eat r) nil))"#,
         r#"(contract peek [Noisy] Ref<Noisy> "A look at it.")
-(defn peek [n] n)
+(def peek (fn [n] n))
 (contract f [] nil "Binds a borrow to a name of the value type.")
-(defn f [] (def a (Noisy :name "a")) (def b:Noisy (peek a)) nil)"#,
+(def f (fn [] (def a (Noisy :name "a")) (def b:Noisy (peek a)) nil))"#,
     ];
     for case in cases {
         rejected(&format!("{NOISY}\n{case}"), Code::UseAfterMove);
@@ -140,13 +140,13 @@ fn a_borrow_of_a_drop_value_cannot_be_given_away() {
 fn two_ref_muts_of_one_place_cannot_go_to_one_call() {
     let cases = [
         r#"(contract swap-in! [Ref<mut i64> Ref<mut i64>] nil "Adds a to b, zeroes a.")
-(defn swap-in! [a b] (set! b (+ b a)) (set! a 0) nil)
+(def swap-in! (fn [a b] (set! b (+ b a)) (set! a 0) nil))
 (contract f [] nil "One item twice.")
-(defn f [] (var v [5]) (swap-in! (at! v 0) (at! v 0)) nil)"#,
+(def f (fn [] (var v [5]) (swap-in! (at! v 0) (at! v 0)) nil))"#,
         r#"(contract both! [Ref<mut i64> Ref<mut Vector<i64>>] nil "Empties all, writes item.")
-(defn both! [item all] (set! all []) (set! item 9) nil)
+(def both! (fn [item all] (set! all []) (set! item 9) nil))
 (contract f [] nil "An item and its vector.")
-(defn f [] (var v [1 2 3]) (both! (at! v 0) (grab! v)) nil)"#,
+(def f (fn [] (var v [1 2 3]) (both! (at! v 0) (grab! v)) nil))"#,
     ];
     for case in cases {
         rejected(&format!("{AT}\n{case}"), Code::BorrowConflict);
@@ -159,13 +159,13 @@ fn a_reborrow_keeps_what_its_parent_borrows() {
         &format!(
             r#"{AT}
 (contract f [] nil "item borrows r, which borrows v.")
-(defn f []
+(def f (fn []
   (var v [1 2 3])
   (def r (grab! v))
   (def item (at! r 2))
   (set! v [])
   (set! item 9)
-  nil)
+  nil))
 (f)"#
         ),
         Code::BorrowConflict,
@@ -180,12 +180,12 @@ fn a_set_in_a_select_case_that_may_not_run_does_not_restore() {
         &format!(
             r#"{EAT_VECTOR}
 (contract f [] usize "x is moved unless the case runs.")
-(defn f []
+(def f (fn []
   (def ch:Chan<i64> (chan 1))
   (var x [1 2 3])
   (eat-all x)
   (select [n (take! ch)] (set! x [9]) _ nil)
-  (len x))
+  (len x)))
 (f)"#
         ),
         Code::UseAfterMove,
@@ -197,10 +197,10 @@ fn each_select_case_may_move_the_same_name() {
     let text = ran(&format!(
         r#"{EAT_VECTOR}
 (contract f [] usize "Only one case runs.")
-(defn f []
+(def f (fn []
   (def ch:Chan<i64> (chan 1))
   (var x [1 2 3])
-  (select [n (take! ch)] (eat-all x) _ (eat-all x)))
+  (select [n (take! ch)] (eat-all x) _ (eat-all x))))
 (println (show (f)))"#
     ));
     assert!(text.contains('3'), "{text}");
@@ -212,11 +212,11 @@ fn a_set_in_a_loop_body_does_not_restore_after_the_loop() {
         &format!(
             r#"{EAT_VECTOR}
 (contract f [] usize "The loop breaks before the set!.")
-(defn f []
+(def f (fn []
   (var x [1 2 3])
   (eat-all x)
   (loop (break) (set! x [4]))
-  (len x))
+  (len x)))
 (f)"#
         ),
         Code::UseAfterMove,
@@ -228,10 +228,10 @@ fn a_move_in_a_branch_that_returns_does_not_count_after_it() {
     let text = ran(&format!(
         r#"{EAT_VECTOR}
 (contract f [bool] usize "x moves only where f returns.")
-(defn f [c]
+(def f (fn [c]
   (var x [1 2 3])
   (if c (return (eat-all x)) nil)
-  (len x))
+  (len x)))
 (println (show (f false)))"#
     ));
     assert!(text.contains('3'), "{text}");
@@ -240,7 +240,7 @@ fn a_move_in_a_branch_that_returns_does_not_count_after_it() {
 // A read-only borrow kept inside another value, or given back in one
 
 const FIRST_REF: &str = r#"(contract first-ref [Vector<i64>] Ref<i64> "Item 0, borrowed.")
-(defn first-ref [v] (get v 0))"#;
+(def first-ref (fn [v] (get v 0)))"#;
 
 #[test]
 fn a_borrow_kept_in_a_vector_or_a_closure_still_borrows() {
@@ -251,8 +251,9 @@ fn a_borrow_kept_in_a_vector_or_a_closure_still_borrows() {
         "(var v [1]) (var w [2]) (var r (first-ref v)) (set! r (first-ref w)) (set! w [99]) (println (show r))",
     ];
     for body in cases {
-        let source =
-            format!("{FIRST_REF}\n(contract f [] nil \"Keeps a borrow.\")\n(defn f [] {body} nil)");
+        let source = format!(
+            "{FIRST_REF}\n(contract f [] nil \"Keeps a borrow.\")\n(def f (fn [] {body} nil))"
+        );
         rejected(&source, Code::BorrowConflict);
     }
 }
@@ -262,7 +263,7 @@ fn a_set_that_points_a_borrow_elsewhere_frees_what_it_borrowed() {
     let text = ran(&format!(
         r#"{FIRST_REF}
 (contract f [] i64 "r moves from v to w.")
-(defn f [] (var v [1]) (var w [2]) (var r (first-ref v)) (set! r (first-ref w)) (set! v [9]) r)
+(def f (fn [] (var v [1]) (var w [2]) (var r (first-ref v)) (set! r (first-ref w)) (set! v [9]) r))
 (println (show (f)))"#
     ));
     assert!(text.contains('2'), "{text}");
@@ -271,16 +272,16 @@ fn a_set_that_points_a_borrow_elsewhere_frees_what_it_borrowed() {
 #[test]
 fn a_function_cannot_give_back_a_borrow_of_its_own_local_inside_a_value() {
     let cases = [
-        "(contract g [] Vector<Ref<i64>> \"In a vector.\")\n(defn g [] (var w [1 2]) [(first-ref w)])",
-        "(contract g [] (fn [] i64) \"In a closure.\")\n(defn g [] (var w [3 4]) (def r (first-ref w)) (fn [] r))",
-        "(contract g [] Option<Ref<i64>> \"In an Option.\")\n(defn g [] (var w [5 6]) (Some (first-ref w)))",
+        "(contract g [] Vector<Ref<i64>> \"In a vector.\")\n(def g (fn [] (var w [1 2]) [(first-ref w)]))",
+        "(contract g [] (fn [] i64) \"In a closure.\")\n(def g (fn [] (var w [3 4]) (def r (first-ref w)) (fn [] r)))",
+        "(contract g [] Option<Ref<i64>> \"In an Option.\")\n(def g (fn [] (var w [5 6]) (Some (first-ref w))))",
     ];
     for case in cases {
         rejected(&format!("{FIRST_REF}\n{case}"), Code::BorrowConflict);
     }
     // one of a parameter is fine, as in Rust
     let text = ran(&format!(
-        "{FIRST_REF}\n(contract g [Vector<i64>] Option<Ref<i64>> \"In an Option.\")\n(defn g [w] (Some (first-ref w)))\n(println (show (g [7])))"
+        "{FIRST_REF}\n(contract g [Vector<i64>] Option<Ref<i64>> \"In an Option.\")\n(def g (fn [w] (Some (first-ref w))))\n(println (show (g [7])))"
     ));
     assert!(text.contains("(Some 7)"), "{text}");
 }
@@ -296,7 +297,7 @@ fn a_call_cannot_reach_a_top_level_name_that_was_given_away() {
 @static
 (def x [1 2 3])
 (contract f [] usize "Reads x.")
-(defn f [] (len x))
+(def f (fn [] (len x)))
 (eat-all x)
 (f)"#
         ),
@@ -322,11 +323,11 @@ fn a_ref_mut_parameter_needs_a_name_that_ends_in_bang() {
     let text = ran(&format!(
         r#"{AT}
 (contract peek [Ref<i64>] i64 "Reads its argument.")
-(defn peek [r] r)
+(def peek (fn [r] r))
 (contract poke! [Ref<mut i64>] nil "Changes its argument.")
-(defn poke! [r] (set! r 9) nil)
+(def poke! (fn [r] (set! r 9) nil))
 (contract f! [mut Vector<i64>] nil "Pokes item 0.")
-(defn f! [v] (poke! (at! v 0)) nil)
+(def f! (fn [v] (poke! (at! v 0)) nil))
 (var v [1 2])
 (f! v)
 (println (show v))"#
@@ -342,13 +343,13 @@ fn a_function_cannot_give_back_a_borrow_of_its_own_local_by_any_way() {
     let cases = [
         // in a dread
         r#"(contract g [] Dread<i64> "A dread that reads a borrow of a local.")
-(defn g [] (var w [7 8 9]) (def s (first-ref w)) (dread (fn [] (+ s 0))))"#,
+(def g (fn [] (var w [7 8 9]) (def s (first-ref w)) (dread (fn [] (+ s 0)))))"#,
         // taken out of a vector of borrows
         r#"(contract g [] Option<Ref<i64>> "A borrow of a local, out of a vector.")
-(defn g [] (var w [7 8 9]) (def rs [(first-ref w)]) (get rs 0))"#,
+(def g (fn [] (var w [7 8 9]) (def rs [(first-ref w)]) (get rs 0)))"#,
         // taken out of an Option by match, into a fn
         r#"(contract g [] (fn [] i64) "A fn that reads a borrow of a local.")
-(defn g [] (var w [7 8 9]) (match (Some (first-ref w)) (Some r) (fn [] (+ r 0)) None (fn [] 0)))"#,
+(def g (fn [] (var w [7 8 9]) (match (Some (first-ref w)) (Some r) (fn [] (+ r 0)) None (fn [] 0))))"#,
     ];
     for case in cases {
         rejected(&format!("{FIRST_REF}\n{case}"), Code::BorrowConflict);
@@ -381,7 +382,7 @@ fn a_top_level_name_takes_no_borrow_after_it_is_made() {
         r#"@static
 (def out:Chan<Ref<i64>> (chan 1))
 (contract leak [] nil "Sends a borrow of a local.")
-(defn leak [] (var w [7 8 9]) (send! out (first-ref w)) nil)"#,
+(def leak (fn [] (var w [7 8 9]) (send! out (first-ref w)) nil))"#,
         // a vector of borrows, pushed to or set from a block whose var
         // ends, and read after
         r#"(var rs:Vector<Ref<i64>> [])
@@ -417,7 +418,7 @@ fn a_woven_fn_holds_no_borrow() {
 @static
 (def done:Chan<i64> (chan))
 (contract go [] nil "Weaves a fn that reads a borrow of a local.")
-(defn go [] (var w [7 8 9]) (def s (first-ref w)) (weave (fn [] (send! done (+ s 0)))) nil)"#
+(def go (fn [] (var w [7 8 9]) (def s (first-ref w)) (weave (fn [] (send! done (+ s 0)))) nil))"#
         ),
         Code::BadBorrow,
     );
@@ -427,7 +428,7 @@ fn a_woven_fn_holds_no_borrow() {
 @static
 (def done:Chan<i64> (chan))
 (contract go [] nil "Weaves a fn that reads a copy of item 0.")
-(defn go [] (var w [7 8 9]) (def n (+ (first-ref w) 0)) (weave (fn [] (send! done n))) nil)
+(def go (fn [] (var w [7 8 9]) (def n (+ (first-ref w) 0)) (weave (fn [] (send! done n))) nil))
 (go)
 (println (show (take! done)))"#
     ));
@@ -437,7 +438,7 @@ fn a_woven_fn_holds_no_borrow() {
 // What rs keeps is r's: the contract names it, as Rust's
 // `fn add<'a>(rs: &mut Vec<&'a i64>, r: &'a i64)` does.
 const ADD: &str = r#"(contract add!<^a> [mut Vector<Ref<^a i64>> Ref<^a i64>] nil "Pushes r.")
-(defn add! [rs r] (push! rs r) nil)"#;
+(def add! (fn [rs r] (push! rs r) nil))"#;
 
 #[test]
 fn a_value_cannot_take_a_borrow_that_ends_before_it() {
@@ -454,7 +455,7 @@ fn a_value_cannot_take_a_borrow_that_ends_before_it() {
                 r#"{FIRST_REF}
 {ADD}
 (contract g [] usize "Keeps a borrow of a var that has ended.")
-(defn g [] (var rs:Vector<Ref<i64>> []) {case} (len rs))"#
+(def g (fn [] (var rs:Vector<Ref<i64>> []) {case} (len rs)))"#
             ),
             Code::BorrowConflict,
         );
@@ -468,7 +469,7 @@ fn a_fn_given_back_cannot_hold_a_borrow_of_a_parameter() {
         &format!(
             r#"{FIRST_REF}
 (contract reader [Vector<i64>] (fn [] i64) "A fn that reads a borrow of its parameter.")
-(defn reader [w] (def s (first-ref w)) (fn [] (+ s 0)))"#
+(def reader (fn [w] (def s (first-ref w)) (fn [] (+ s 0))))"#
         ),
         Code::BadBorrow,
     );
@@ -480,15 +481,15 @@ fn a_value_that_holds_borrows_is_changed_and_used_where_it_is_made() {
         r#"{FIRST_REF}
 {ADD}
 (contract firsts [Vector<i64> Vector<i64>] usize "How many first items.")
-(defn firsts [a b]
+(def firsts (fn [a b]
   (var rs:Vector<Ref<i64>> [])
   (push! rs (first-ref a))
   (push! rs (first-ref b))
-  (len rs))
+  (len rs)))
 (contract lent [Vector<i64>] usize "How many borrows a function it lends to put in.")
-(defn lent [a] (var rs:Vector<Ref<i64>> []) (add! rs (first-ref a)) (len rs))
+(def lent (fn [a] (var rs:Vector<Ref<i64>> []) (add! rs (first-ref a)) (len rs)))
 (contract adder [Vector<i64>] (fn [i64] i64) "A fn that adds item 0, which it copied.")
-(defn adder [w] (def n (+ (first-ref w) 0)) (fn [x] (+ x n)))
+(def adder (fn [w] (def n (+ (first-ref w) 0)) (fn [x] (+ x n))))
 (println (show (firsts [1] [2])))
 (println (show (lent [5])))
 (println (show ((adder [4]) 1)))"#
@@ -501,11 +502,11 @@ fn a_value_that_holds_borrows_is_changed_and_used_where_it_is_made() {
         &format!(
             r#"{FIRST_REF}
 (contract through-dread [] i64 "Reads a borrow of a local from a dread.")
-(defn through-dread []
+(def through-dread (fn []
   (var w [7 8 9])
   (def s (first-ref w))
   (def d (dread (fn [] (+ s 0))))
-  (match (resume d) (Some n) n None 0))"#
+  (match (resume d) (Some n) n None 0)))"#
         ),
         Code::BorrowConflict,
     );
@@ -517,7 +518,7 @@ fn a_borrow_of_a_value_made_in_the_call_cannot_be_kept() {
         // kept, and used after the vector is gone
         "(def r (first-ref [7 8 9]))\n(println (show r))",
         r#"(contract g [] Option<Ref<i64>> "A borrow of a vector made in the call.")
-(defn g [] (Some (first-ref [7 8 9])))"#,
+(def g (fn [] (Some (first-ref [7 8 9]))))"#,
     ];
     for case in cases {
         rejected(&format!("{FIRST_REF}\n{case}"), Code::BorrowConflict);
@@ -536,11 +537,11 @@ fn a_borrow_of_a_field_borrows_the_struct() {
             r#"{FIRST_REF}
 (contract Bag (struct [items:Vector<i64>]) "Holds items.")
 (contract f [] i64 "Borrows a field, then replaces the struct.")
-(defn f []
+(def f (fn []
   (var p (Bag :items [7 8 9]))
   (def r (first-ref (get p :items)))
   (set! p (Bag :items []))
-  (+ r 0))"#
+  (+ r 0)))"#
         ),
         Code::BorrowConflict,
     );
@@ -554,9 +555,9 @@ fn a_ref_mut_goes_where_a_ref_is_asked_for() {
     let text = ran(&format!(
         r#"{AT}
 (contract peek [Ref<i64>] i64 "Reads its argument.")
-(defn peek [r] (+ r 0))
+(def peek (fn [r] (+ r 0)))
 (contract both [Ref<Vector<i64>> usize] usize "The length, and a number.")
-(defn both [r n] (+ (len r) n))
+(def both (fn [r n] (+ (len r) n)))
 (var v [1 2 3])
 (println (show (peek (at! v 0))))
 (do (def r (at! v 1)) (println (show (peek r))) (set! r 9))
@@ -569,7 +570,7 @@ fn a_ref_mut_goes_where_a_ref_is_asked_for() {
         &format!(
             r#"{FIRST_REF}
 (contract poke! [Ref<mut i64>] nil "Changes its argument.")
-(defn poke! [r] (set! r 9) nil)
+(def poke! (fn [r] (set! r 9) nil))
 (var v [1 2 3])
 (poke! (first-ref v))"#
         ),
@@ -583,17 +584,17 @@ fn a_ref_mut_goes_where_a_ref_is_asked_for() {
 #[test]
 fn a_borrow_through_a_borrow_or_a_branch_borrows_what_it_reads() {
     const INNER: &str = r#"(contract inner [Vector<Vector<i64>>] Ref<Vector<i64>> "Row 0, borrowed.")
-(defn inner [m] (get m 0))"#;
+(def inner (fn [m] (get m 0)))"#;
     let result = run(&format!(
         r#"{FIRST_REF}
 {AT}
 {INNER}
 (contract f [] i64 "Borrows through two calls.")
-(defn f [] (var m [[7 8 9]]) (def r (first-ref (inner m))) (+ r 0))
+(def f (fn [] (var m [[7 8 9]]) (def r (first-ref (inner m))) (+ r 0)))
 (contract g [bool] i64 "Borrows from one of two names.")
-(defn g [c] (var a [1 2]) (var b [3 4]) (def r (first-ref (if c a b))) (+ r 0))
+(def g (fn [c] (var a [1 2]) (var b [3 4]) (def r (first-ref (if c a b))) (+ r 0)))
 (contract h [] i64 "Borrows through a changeable borrow.")
-(defn h [] (var v [5 6]) (def r (first-ref (grab! v))) (+ r 0))
+(def h (fn [] (var v [5 6]) (def r (first-ref (grab! v))) (+ r 0)))
 (println (show (f)))
 (println (show (g false)))
 (println (show (h)))"#
@@ -617,7 +618,7 @@ fn a_borrow_through_a_borrow_or_a_branch_borrows_what_it_reads() {
     ];
     for (name, body) in cases {
         let failed = failure(&format!(
-            "{FIRST_REF}\n{INNER}\n(contract f [] i64 \"Changes what r reads.\")\n(defn f [] {body})"
+            "{FIRST_REF}\n{INNER}\n(contract f [] i64 \"Changes what r reads.\")\n(def f (fn [] {body}))"
         ));
         assert_eq!(failed.headline, format!("`{name}` is borrowed"), "{body}");
     }

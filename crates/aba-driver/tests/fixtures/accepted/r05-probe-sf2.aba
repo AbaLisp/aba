@@ -4,5 +4,5 @@
 (contract Flip<^a ^b> (struct [q:Pairing<^b ^a> n:i64]) "Holds a Pairing the other way round.")
 (contract Bag<^a ^b> (struct [items:Vector<Pairing<^a ^b>>]) "Holds many.")
 (contract f<^a ^b> [own Bag<^a ^b> ^a str ^b str] Bag<^a ^b> "x")
-(defn f [g a b] (var h g) (push! (get h :items) (Pairing :left a :right b)) h)
+(def f (fn [g a b] (var h g) (push! (get h :items) (Pairing :left a :right b)) h))
 (println "ran")

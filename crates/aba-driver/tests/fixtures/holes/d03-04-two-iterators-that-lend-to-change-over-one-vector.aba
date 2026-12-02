@@ -2,7 +2,7 @@
 # Rust refuses the same: `v.iter_mut()` twice, both used.
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v [[1] [2]])
   (var it (iter! v))
   (var jt (iter! v))
@@ -10,5 +10,5 @@
   (def b (next! jt))
   (match a (Some x) (push! x 1) None nil)
   (match b (Some y) (push! y 2) None nil)
-  (println (show v)))
+  (println (show v))))
 (main)

@@ -20,7 +20,7 @@ fn aliases_work_in_aba_and_c_struct_fields() {
 @(extern "C" :size 4)
 (contract Counter (struct [value:AlsoCount]) "A C counter.")
 (contract identity [AlsoCount] Count "The same count.")
-(defn identity [n] n)
+(def identity (fn [n] n))
 (identity (get (Counter :value 7) :value))"#;
     assert_eq!(last(source), "7:i32");
 }

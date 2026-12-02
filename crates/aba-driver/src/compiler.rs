@@ -76,6 +76,9 @@ pub struct Compiler {
     artifacts: NativeArtifacts,
     /// Whether the type checker refused the last form, before it did anything.
     check_failed: bool,
+    /// Set by `check_source`: a form of the source that is refused does not
+    /// end the check. Its problem is kept here and the next form is taken.
+    kept_going: Option<KeptGoing>,
     /// Type contracts that ran with the last form, ahead of their place in the file.
     early_run: Vec<String>,
     /// Set while a program is gathered to be written as Rust: each form
@@ -86,6 +89,63 @@ pub struct Compiler {
     /// What the forms of the entry being taken say without running: a
     /// contract's head, a name bound. Each is shown once its form has run.
     pub(crate) said: Vec<Said>,
+}
+
+/// What a check that keeps going has found so far.
+#[derive(Default)]
+struct KeptGoing {
+    problems: Vec<Diagnostic>,
+    /// The names the refused forms would have defined. A later problem
+    /// that names one is that failure again, and is left out.
+    undefined: Vec<String>,
+}
+
+/// The name a top-level form defines: `double` in `(def double ...)`,
+/// `(contract double<T> ...)` and `@public (trait double ...)`.
+fn defined_name(form: &Form) -> Option<String> {
+    use aba_core::trees::form::FormKind;
+    let mut form = form;
+    while let FormKind::Annotated(_, inner) = &form.kind {
+        form = inner;
+    }
+    let FormKind::List(items) = &form.kind else {
+        return None;
+    };
+    let [head, name, ..] = items.as_slice() else {
+        return None;
+    };
+    let (FormKind::Symbol(head), FormKind::Symbol(name)) = (&head.kind, &name.kind) else {
+        return None;
+    };
+    let defines = matches!(
+        head.as_str(),
+        "def" | "var" | "contract" | "trait" | "defmacro" | "defannotation"
+    );
+    let bare = name.split([':', '<']).next().unwrap_or(name);
+    (defines && !bare.is_empty()).then(|| bare.to_string())
+}
+
+/// Whether `form` is an `import` or a `use`, under any annotations.
+fn is_import(form: &Form) -> bool {
+    use aba_core::trees::form::FormKind;
+    let mut form = form;
+    while let FormKind::Annotated(_, inner) = &form.kind {
+        form = inner;
+    }
+    matches!(&form.kind, FormKind::List(items)
+        if matches!(items.first().map(|head| &head.kind),
+            Some(FormKind::Symbol(head)) if head == "import" || head == "use"))
+}
+
+/// Whether `diagnostic` names `name`, as Aba writes a name: in backquotes.
+fn names(diagnostic: &Diagnostic, name: &str) -> bool {
+    let quoted = format!("`{name}`");
+    let parts = [&diagnostic.label, &diagnostic.note, &diagnostic.help];
+    diagnostic.headline.contains(&quoted)
+        || parts
+            .into_iter()
+            .flatten()
+            .any(|part| part.contains(&quoted))
 }
 
 #[derive(Clone, Copy)]
@@ -156,6 +216,7 @@ impl Compiler {
             c_types: HashMap::new(),
             artifacts: NativeArtifacts::default(),
             check_failed: false,
+            kept_going: None,
             early_run: Vec::new(),
             program: Some(aba_rust_codegen::Program::new()),
             entered: Vec::new(),
@@ -400,24 +461,48 @@ impl Compiler {
                 None => Vec::new(),
             };
             if later.is_empty() {
-                return Err(stop);
+                self.keep_going(stop, &form)?;
+                continue;
             }
             let (places, contracts): (Vec<usize>, Vec<Expr>) = later.into_iter().unzip();
             let names: Vec<String> = contracts.iter().map(contract_name).collect();
             self.checker.expect_later(contracts);
             let mut made: Vec<Event> = Vec::new();
-            match entry {
-                true => {
-                    self.run_form(&form, &mut |event| made.push(event))?;
-                    self.note_entered(made);
-                }
-                false => self.run_form(&form, events)?,
+            let again = match entry {
+                true => self
+                    .run_form(&form, &mut |event| made.push(event))
+                    .map(|()| self.note_entered(made)),
+                false => self.run_form(&form, events),
+            };
+            if let Err(stop) = again {
+                self.keep_going(stop, &form)?;
+                continue;
             }
             for name in std::mem::take(&mut self.early_run) {
                 if let Some(at) = names.iter().position(|other| *other == name) {
                     early.push(places[at]);
                 }
             }
+        }
+        Ok(())
+    }
+
+    /// Takes the problem that refused `form`. A check that keeps going
+    /// keeps it and gives `Ok`, so the next form is taken, unless `form`
+    /// is inside a module being imported: an import that fails still ends
+    /// there, and the importing form is the one refused. A refused import
+    /// ends the check too: every use of the module after it would be
+    /// refused for that one reason.
+    fn keep_going(&mut self, stop: Stop, form: &Form) -> Result<(), Stop> {
+        let importing = self.modules.is_importing() || is_import(form);
+        let Some(kept) = self.kept_going.as_mut().filter(|_| !importing) else {
+            return Err(stop);
+        };
+        let Stop::Panic(diagnostic) = stop;
+        let repeated = kept.undefined.iter().any(|name| names(&diagnostic, name));
+        kept.undefined.extend(defined_name(form));
+        if !repeated {
+            kept.problems.push(*diagnostic);
         }
         Ok(())
     }
@@ -789,6 +874,52 @@ impl Compiler {
         events: &mut dyn FnMut(Event),
     ) -> Option<CompiledSource> {
         self.emit_source_as(source, path, &aba_rust_codegen::Run::Whole, events)
+    }
+
+    /// Checks a source as `emit_source` does and gives every problem the
+    /// type checker finds in it, in the order written: the first of each
+    /// top-level form it refuses. A problem that only repeats an earlier
+    /// one, by naming what a refused form would have defined, is left out.
+    /// Nothing runs and no Rust is written.
+    ///
+    /// The first source of a new compiler has the id 0; `source` names
+    /// the file of any other id a problem's place has.
+    pub fn check_source(&mut self, source: &str, path: &Path) -> Vec<Diagnostic> {
+        self.kept_going = Some(KeptGoing::default());
+        let mut problems = Vec::new();
+        let mut events = |event| {
+            if let Event::Failure(problem) = event {
+                problems.push(problem);
+            }
+        };
+        self.reset_program();
+        let id = self.enter_file(path, source);
+        let outcome = self.run_script_with_contracts(path, source, id, &mut events);
+        self.leave_file();
+        let whole = self
+            .kept_going
+            .as_ref()
+            .is_some_and(|kept| kept.problems.is_empty());
+        // a C export is checked as the Rust is written, which only a
+        // program with every form in it can be
+        if let (Outcome::Ran, true, Some(program)) = (outcome, whole, self.program.take()) {
+            let emitted =
+                program.emit_for(&self.checker.types.borrow(), &aba_rust_codegen::Run::Whole);
+            for error in emitted.c_export_errors {
+                events(Event::Failure(self.with_macro_template(error)));
+            }
+        }
+        let kept = self.kept_going.take().unwrap_or_default();
+        // what stopped the check, such as a text that does not read, comes
+        // after what was kept on the way to it
+        let mut found = kept.problems;
+        found.extend(problems);
+        found
+    }
+
+    /// The name a source was read under, a file's path, and its text.
+    pub fn source(&self, id: aba_core::errors::span::SourceId) -> (&str, &str) {
+        (self.sources.name(id), self.sources.text(id))
     }
 
     pub(crate) fn emit_file_as(

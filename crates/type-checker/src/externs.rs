@@ -1,5 +1,5 @@
 //! Extern contracts: a contract bound to a C function in a library, or to
-//! a native function in Rust, instead of a `defn`.
+//! a native function in Rust, instead of a `def`.
 
 use std::sync::Arc;
 

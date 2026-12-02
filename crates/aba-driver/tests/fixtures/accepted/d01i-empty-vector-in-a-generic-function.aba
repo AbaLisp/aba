@@ -12,12 +12,12 @@
 #   }
 
 (contract twice<T:Copy> [T] Vector<T> "Two of it.")
-(defn twice [x]
+(def twice (fn [x]
   (var out ![])
   (push! out x)
   (push! out x)
-  out)
+  out))
 (contract main [] nil "Runs.")
-(defn main []
-  (println (show (twice 4))))
+(def main (fn []
+  (println (show (twice 4)))))
 (main)

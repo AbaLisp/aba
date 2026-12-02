@@ -19,13 +19,13 @@
 (contract Item (struct [name:str qty:i64]) "An item.")
 (contract Shelf (variant Bare (Holding Item i64)) "A shelf.")
 (contract pick! [mut Shelf] Option<Ref<mut Item>> "The item, to change.")
-(defn pick! [s]
+(def pick! (fn [s]
   (var found:Option<Ref<mut Item>> None)
   (match s Shelf/Bare nil (Shelf/Holding it _) (set! found (Some it)))
-  found)
+  found))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var s (Shelf/Holding (Item :name "a" :qty 1) 0))
   (match (pick! s) (Some it) (put! it :qty 5) None nil)
-  (println (show s)))
+  (println (show s))))
 (main)

@@ -2,16 +2,16 @@
 # Rust refuses the same: `word` does not live long enough for `r = pick()`.
 
 (contract size [Ref<str>] usize "How long.")
-(defn size [s] (len s))
+(def size (fn [s] (len s)))
 (contract Pick (alias (fn [] Ref<str>)) "A fn that lends a text.")
 (contract Tok (struct [text:str n:i64]) "A token.")
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def fallback "none")
   (var r:Ref<str> fallback)
   (do (def word "inner")
       (def pick:Pick (fn [] word))
       (set! r (pick))
       (println word))
-  (println r))
+  (println r)))
 (main)

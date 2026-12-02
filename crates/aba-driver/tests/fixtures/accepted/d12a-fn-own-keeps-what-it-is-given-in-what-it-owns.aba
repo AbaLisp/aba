@@ -3,12 +3,12 @@
 # an `a` and a `b` that outlive it.
 
 (contract feed [own (fn mut [Ref<str>] i64) Ref<str>] i64 "Calls f with s.")
-(defn feed [f s] (var g f) (g s))
+(def feed (fn [f s] (var g f) (g s)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a "a") (def b "bb")
   (var words:Vector<Ref<str>> ![])
   (var keep! (fn own [s:Ref<str>] (push! words s) (len words)))
   (println (show (keep! a)))
-  (println (show (keep! b))))
+  (println (show (keep! b)))))
 (main)

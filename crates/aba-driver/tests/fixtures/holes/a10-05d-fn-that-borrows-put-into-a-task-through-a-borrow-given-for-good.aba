@@ -17,12 +17,12 @@
 (contract Op (alias (fn [] i64)) "A fn.")
 (contract Task (struct [name:str run:Op]) "A task.")
 (contract set-one [own Option<Ref<mut Task>> own (fn [] i64)] nil "Puts f in.")
-(defn set-one [o f] (match o (Some t) (put! t :run f) None nil))
+(def set-one (fn [o f] (match o (Some t) (put! t :run f) None nil)))
 (contract first!<T> [mut Vector<T>] Option<Ref<mut T>> "The first item, to change.")
-(defn first! [v] (var it (iter! v)) (next! it))
-(defn main []
+(def first! (fn [v] (var it (iter! v)) (next! it)))
+(def main (fn []
   (var tasks [(Task :name "t" :run (fn [] 0))])
   (do (def v [1 2 3]) (def w:Ref<Vector<i64>> v)
       (set-one (first! tasks) (fn [] (len w))))
-  (match (get tasks 0) (Some t) (println (show ((get t :run)))) None nil))
+  (match (get tasks 0) (Some t) (println (show ((get t :run)))) None nil)))
 (main)

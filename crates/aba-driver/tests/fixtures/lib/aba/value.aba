@@ -19,7 +19,7 @@
 @public
 (contract kind [Value] str
   "Which shape it is: nil, bool, int, float, str, list or fields.")
-(defn kind [d]
+(def kind (fn [d]
   (match d
     Value/Nil "nil"
     (Value/Bool _) "bool"
@@ -27,41 +27,41 @@
     (Value/Float _) "float"
     (Value/Str _) "str"
     (Value/List _) "list"
-    (Value/Fields _ _) "fields"))
+    (Value/Fields _ _) "fields")))
 
 @public
 (contract as-bool [Value] Option<bool>
   "The bool it holds, if it is one.")
-(defn as-bool [d] (match d (Value/Bool b) (Some b) _ None))
+(def as-bool (fn [d] (match d (Value/Bool b) (Some b) _ None)))
 
 @public
 (contract as-int [Value] Option<i64>
   "The whole number it holds, if it is one.")
-(defn as-int [d] (match d (Value/Int n) (Some n) _ None))
+(def as-int (fn [d] (match d (Value/Int n) (Some n) _ None)))
 
 @public
 (contract as-float [Value] Option<f64>
   "The number it holds, if it is one; a whole number counts.")
-(defn as-float [d]
+(def as-float (fn [d]
   (match d
     (Value/Float x) (Some x)
     (Value/Int n) (Some (unwrap (f64 n)))
-    _ None))
+    _ None)))
 
 @public
 (contract as-str [Value] Option<Ref<str>>
   "The text it holds, lent, if it is text.")
-(defn as-str [d] (match d (Value/Str s) (Some s) _ None))
+(def as-str (fn [d] (match d (Value/Str s) (Some s) _ None)))
 
 @public
 (contract as-list [Value] Option<Ref<Vector<Value>>>
   "The items it holds, lent, if it is a list.")
-(defn as-list [d] (match d (Value/List items) (Some items) _ None))
+(def as-list (fn [d] (match d (Value/List items) (Some items) _ None)))
 
 @public
 (contract field [^value Value str] Option<Ref<^value Value>>
   "The value named name, lent, if it holds fields with that name.")
-(defn field [d name]
+(def field (fn [d name]
   (match d
     (Value/Fields names items)
       (do
@@ -70,4 +70,4 @@
             (Some n) (when (== n name) (return (get items i)))
             None nil))
         None)
-    _ None))
+    _ None)))

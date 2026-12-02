@@ -15,13 +15,13 @@
 
 (contract Scanner<^s> (struct [src:Ref<^s Vector<str>> last:Option<Ref<^s str>> pos:usize]) "A scanner that keeps its last word.")
 (contract scan!<^s> [mut Scanner<^s>] Option<Ref<^s str>> "The next word, kept as the last.")
-(defn scan! [sc]
+(def scan! (fn [sc]
   (put! sc :last (get (get sc :src) (get sc :pos)))
   (put! sc :pos (+ 1 (get sc :pos)))
-  (match (get sc :last) (Some x) (Some x) None None))
+  (match (get sc :last) (Some x) (Some x) None None)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def ws !["a" "b"])
   (def r (do (var sc (Scanner :src ws :last None :pos 0)) (scan! sc) (scan! sc)))
-  (println (show r)))
+  (println (show r))))
 (main)

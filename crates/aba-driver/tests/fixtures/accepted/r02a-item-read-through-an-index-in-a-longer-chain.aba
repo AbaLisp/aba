@@ -17,13 +17,13 @@
 
 (contract Person (struct [name:str age:i64 tags:Vector<str>]) "A person.")
 (contract older? [Vector<Person> usize usize] bool "Whether person a is older than person b.")
-(defn older? [people a b] (> (get (get people a) :age) (get (get people b) :age)))
+(def older? (fn [people a b] (> (get (get people a) :age) (get (get people b) :age))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def people ![(Person :name "a" :age 30 :tags !["x"]) (Person :name "b" :age 20 :tags ![])])
   (println (show (older? people 0 1)))
   (def n:Ref<str> (get (get people 1) :name))
   (println n)
   (println (show (len (get (get people 0) :tags))))
-  (each [t (get (get people 0) :tags)] (println t)))
+  (each [t (get (get people 0) :tags)] (println t))))
 (main)

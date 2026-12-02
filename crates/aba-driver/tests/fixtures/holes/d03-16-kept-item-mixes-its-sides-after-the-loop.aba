@@ -3,17 +3,17 @@
 
 (contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
 (contract mix! [mut Vector<Pairing<^a ^b>>] nil "Mixes the sides of the last.")
-(defn mix! [v]
+(def mix! (fn [v]
   (var last:Option<Ref<mut Pairing<^a ^b>>> None)
   (each! [p v] (set! last (Some p)))
-  (match last (Some p) (put! p :left (get p :right)) None nil))
+  (match last (Some p) (put! p :left (get p :right)) None nil)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a "a")
   (var v [])
   (do
     (def b "b")
     (push! v (Pairing :left a :right b))
     (mix! v))
-  (println "done"))
+  (println "done")))
 (main)

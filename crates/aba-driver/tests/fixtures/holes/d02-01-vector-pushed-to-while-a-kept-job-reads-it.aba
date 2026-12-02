@@ -4,14 +4,14 @@
 (contract Run<^a> (alias (fn ^a [] usize)) "A fn that borrows.")
 (contract Job<^a> (struct [name:str run:Run<^a>]) "A job.")
 (contract run-job<^a> [Job<^a>] usize "Runs it.")
-(defn run-job [j] ((get j :run)))
+(def run-job (fn [j] ((get j :run))))
 (contract keep!<^a> [mut Vector<Job<^a>> own Job<^a>] nil "Adds one.")
-(defn keep! [js j] (push! js j))
+(def keep! (fn [js j] (push! js j)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var n [5])
   (var js:Vector<Job> [])
   (keep! js (Job :name "a" :run (fn [] (len n))))
   (push! n 6)
-  (match (get js 0) (Some j) (println (show (run-job j))) None nil))
+  (match (get js 0) (Some j) (println (show (run-job j))) None nil)))
 (main)

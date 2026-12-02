@@ -1,10 +1,10 @@
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 (contract Noisy (struct [name:str]) "Says when dropped.")
-(impl Drop Noisy (defn drop! [n] (print "dropped ") (println (get n :name)) nil))
+(impl Drop Noisy (def drop! (fn [n] (print "dropped ") (println (get n :name)) nil)))
 (contract eat [own Noisy] nil "Takes it; it drops here.")
-(defn eat [n] nil)
+(def eat (fn [n] nil))
 (contract f [] nil "at points at b from the end of round one; round two gives b away first.")
-(defn f []
+(def f (fn []
   (var a (Noisy :name "a"))
   (var b (Noisy :name "b1"))
   (var at:Ref<Noisy> a)
@@ -13,5 +13,5 @@
     (set! b (Noisy :name "b2"))
     (print "at is ") (println (get at :name))
     (set! at b))
-  (println "end"))
+  (println "end")))
 (f)

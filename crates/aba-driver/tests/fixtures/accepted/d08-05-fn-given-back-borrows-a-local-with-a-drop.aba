@@ -5,13 +5,13 @@
 # With a `Noisy` that has `impl Drop`, Rust refuses the same: the closure borrows `n`, which ends with the function.
 
 (contract Noisy (struct [name:str]) "Says when it is dropped.")
-(impl Drop Noisy (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(impl Drop Noisy (def drop! (fn [n] (print "drop ") (println (get n :name)) nil)))
 (contract eat [own Noisy] nil "Takes a Noisy.")
-(defn eat [n] nil)
+(def eat (fn [n] nil))
 (contract Len (alias (fn [] usize)) "A fn that gives a length.")
 (contract mk [] Len "A fn that reads a local with a drop.")
-(defn mk [] (def n (Noisy :name "n")) (fn [] (len (get n :name))))
+(def mk (fn [] (def n (Noisy :name "n")) (fn [] (len (get n :name)))))
 (contract main [] nil "Runs.")
-(defn main []
-  (println (show ((mk)))))
+(def main (fn []
+  (println (show ((mk))))))
 (main)

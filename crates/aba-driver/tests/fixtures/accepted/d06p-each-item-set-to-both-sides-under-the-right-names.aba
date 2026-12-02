@@ -4,11 +4,11 @@
 (contract Two<^a ^b> (variant (Both Ref<^a str> Ref<^b str>) (Left Ref<^a str>) Neither) "Two borrows.")
 (contract Pairing<^a ^b> (struct [left:Ref<^a str> right:Ref<^b str>]) "Two borrows.")
 (contract fill!<^a ^b> [mut Vector<Two<^a ^b>> Ref<^a str> Ref<^b str>] nil "Sets each to both.")
-(defn fill! [v l r] (each! [t v] (set! t (Two/Both l r))))
+(def fill! (fn [v l r] (each! [t v] (set! t (Two/Both l r)))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a "a") (def b "b")
   (var v ![Two/Neither])
   (fill! v a b)
-  (println (show v)))
+  (println (show v))))
 (main)

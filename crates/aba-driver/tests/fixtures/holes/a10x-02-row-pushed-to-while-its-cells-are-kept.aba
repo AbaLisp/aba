@@ -2,10 +2,10 @@
 # Rust refuses the same: `row.push(9)` while `all` holds `&mut` cells of `row`.
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var grid [[1 2] [3]])
   (var all:Vector<Ref<mut i64>> [])
   (each! [row grid] (each! [c row] (push! all c)) (push! row 9))
   (each! [c all] (set! c 0))
-  (println (show grid)))
+  (println (show grid))))
 (main)

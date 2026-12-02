@@ -2,12 +2,12 @@
 # Rust takes the same: `for n in &names { note(n) }` with a `note` that pushes the long ones to `long`.
 
 (contract call-it! [mut (fn mut [Ref<str>] i64) Ref<str>] i64 "Calls a fn it was lent with s.")
-(defn call-it! [f s] (f s))
+(def call-it! (fn [f s] (f s)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def names !["a" "bb" "ccc"])
   (var long:Vector<Ref<str>> ![])
   (def note! (fn [s:Ref<str>] (when (> (len s) 1) (push! long s)) nil))
   (each [n names] (note! n))
-  (println (show long)))
+  (println (show long))))
 (main)

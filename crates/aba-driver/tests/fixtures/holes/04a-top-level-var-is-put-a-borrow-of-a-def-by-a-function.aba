@@ -3,12 +3,12 @@
 # function cannot name, as a Rust fn cannot name a `let` of main. Made
 # with @static it lasts as long as the program, and nothing dangles.
 (contract Noisy (struct [name:str]) "Says when dropped.")
-(impl Drop Noisy (defn drop! [n] (print "dropped ") (println (get n :name)) nil))
+(impl Drop Noisy (def drop! (fn [n] (print "dropped ") (println (get n :name)) nil)))
 (contract W<^s> (struct [who:Ref<^s Noisy>]) "Looks at a Noisy.")
 (def a (Noisy :name "a"))
 (def g (Noisy :name "g"))
 (contract set-g! [mut W] nil "Stores a borrow of the top-level g.")
-(defn set-g! [w] (put! w :who g))
+(def set-g! (fn [w] (put! w :who g)))
 (var w (W :who a))
 (set-g! w)
 (println (get (get w :who) :name))

@@ -39,7 +39,7 @@ fn assert_codes(cases: &[(&str, Code)]) {
 fn the_outcome_session_prints_four_and_a_half() {
     let source = r#"(contract Point (struct [x:f64 y:f64]) "A point.")
 (contract shift! [mut Point f64] nil "Move a point right.")
-(defn shift! [p dx] (put! p :x (+ (get p :x) dx)))
+(def shift! (fn [p dx] (put! p :x (+ (get p :x) dx))))
 
 (var p (Point :x 0.0 :y 0.0))
 (var i 0)
@@ -140,13 +140,13 @@ fn loops_repeat_and_break_and_continue_steer_them() {
 #[test]
 fn return_leaves_a_function_early() {
     let source = r#"(contract first-even [Vector<i64>] i64 "The first even item, or -1.")
-(defn first-even [items]
+(def first-even (fn [items]
   (each [x items] (when (== (% x 2) 0) (return x)))
-  -1)
+  -1))
 (first-even [1 3 4 5])"#;
     assert_eq!(last(source), "4:i64");
     assert_codes(&[(
-        "(contract f [i64] i64 \"F.\") (defn f [n] (return n))",
+        "(contract f [i64] i64 \"F.\") (def f (fn [n] (return n)))",
         Code::ReturnAtEnd,
     )]);
 }
@@ -154,7 +154,7 @@ fn return_leaves_a_function_early() {
 #[test]
 fn match_opens_options_results_and_values() {
     let divide = r#"(contract safe-div [i64 i64] Result<i64 str> "Divide, or fail on 0.")
-(defn safe-div [n d] (if (== d 0) (Err "divide by zero") (Ok (/ n d))))"#;
+(def safe-div (fn [n d] (if (== d 0) (Err "divide by zero") (Ok (/ n d)))))"#;
     assert_values(&[
         ("(match (get [1 2] 5) (Some x) x None 0)", "0:i64"),
         ("(match (get [1 2] 1) (Some x) x None 0)", "2:i64"),
@@ -237,14 +237,14 @@ fn structs_live_in_their_contracts() {
 #[test]
 fn copy_makes_a_struct_copy_and_own_moves_everything_else() {
     let eat = r#"(contract eat [own Vector<i64>] usize "Use up a vector.")
-(defn eat [v] (len v))"#;
+(def eat (fn [v] (len v)))"#;
     assert_values(&[
         (
             "@(derive Copy) (contract P (struct [x:f64]) \"P.\") (var a (P :x 1.0)) (def b a) (get a :x)",
             "1.0:f64",
         ),
         (
-            "(contract keep [own i64] i64 \"K.\") (defn keep [n] n) (var n 1) (keep n) n",
+            "(contract keep [own i64] i64 \"K.\") (def keep (fn [n] n)) (var n 1) (keep n) n",
             "1:i64",
         ),
         (&format!("{eat}\n(var v [1 2]) (eat v)"), "2:usize"),
@@ -270,17 +270,17 @@ fn copy_makes_a_struct_copy_and_own_moves_everything_else() {
 const POINT: &str = r#"(contract Point (struct [x:f64 y:f64]) "A point.")"#;
 
 const FIRST: &str = r#"(contract first [Vector<i64>] Ref<i64> "The first item, not copied.")
-(defn first [v] (get v 0))"#;
+(def first (fn [v] (get v 0)))"#;
 
 #[test]
 fn a_function_can_return_a_borrow_of_its_argument() {
     let person = r#"(contract Person (struct [name:str age:i64]) "A person.")
 (contract name-of [Person] Ref<str> "The name, not copied.")
-(defn name-of [p] (get p :name))"#;
+(def name-of (fn [p] (get p :name)))"#;
     let x_of = r#"(contract x-of! [mut Point] Ref<mut f64> "The x field, to change.")
-(defn x-of! [p] (get p :x))"#;
+(def x-of! (fn [p] (get p :x)))"#;
     let at = r#"(contract at! [mut Vector<Point> usize] Ref<mut Point> "Item i, to change in place.")
-(defn at! [items i] (get items i))"#;
+(def at! (fn [items i] (get items i)))"#;
     assert_values(&[
         (
             &format!("{person}\n(name-of (Person :name \"Ada\" :age 36))"),
@@ -309,7 +309,7 @@ fn a_function_can_return_a_borrow_of_its_argument() {
     // a borrow of a value written out is Rust's `&5`, a constant: rustc
     // takes it
     assert_eq!(
-        last("(contract five [i64] Ref<i64> \"F.\") (defn five [n] 5) (five 1)"),
+        last("(contract five [i64] Ref<i64> \"F.\") (def five (fn [n] 5)) (five 1)"),
         "5:Ref<i64>"
     );
     assert_codes(&[(
@@ -321,9 +321,9 @@ fn a_function_can_return_a_borrow_of_its_argument() {
 #[test]
 fn what_a_borrow_points_into_cannot_change_while_it_is_in_use() {
     let pick = r#"(contract pick-first [^a Vector<i64> Vector<i64>] Ref<^a i64> "The first of the first.")
-(defn pick-first [a b] (get a 0))"#;
+(def pick-first (fn [a b] (get a 0)))"#;
     let larger = r#"(contract larger [Vector<i64> Vector<i64>] Ref<i64> "The first item of either.")
-(defn larger [a b] (get a 0))"#;
+(def larger (fn [a b] (get a 0)))"#;
     assert_values(&[
         (
             &format!(
@@ -360,7 +360,7 @@ fn what_a_borrow_points_into_cannot_change_while_it_is_in_use() {
 fn a_struct_holding_a_borrow_names_its_source() {
     let token = r#"(contract Token<^src> (struct [text:Ref<^src str> line:i64]) "One word.")
 (contract whole [str] Ref<str> "All of a text, not copied.")
-(defn whole [s] s)"#;
+(def whole (fn [s] s))"#;
     assert_values(&[
         (
             r#"(contract Token<^src> (struct [text:Ref<^src str> line:i64]) "One word.")"#,

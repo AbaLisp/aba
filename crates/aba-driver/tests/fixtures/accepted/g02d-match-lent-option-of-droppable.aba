@@ -11,12 +11,12 @@
 #   }
 
 (contract Res (struct [name:str]) "A resource.")
-(impl Drop Res (defn drop! [r] (println (get r :name)) nil))
+(impl Drop Res (def drop! (fn [r] (println (get r :name)) nil)))
 (contract name-or-none [Option<Res>] nil "Prints the name, if there is one.")
-(defn name-or-none [o] (match o (Some r) (println (get r :name)) None (println "none")))
+(def name-or-none (fn [o] (match o (Some r) (println (get r :name)) None (println "none"))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def o (Some (Res :name "o")))
   (name-or-none o)
-  (println "end"))
+  (println "end")))
 (main)

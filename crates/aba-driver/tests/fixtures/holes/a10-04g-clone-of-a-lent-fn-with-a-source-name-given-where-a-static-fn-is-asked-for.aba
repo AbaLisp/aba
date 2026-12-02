@@ -16,13 +16,13 @@
 
 (contract main [] nil "Runs.")
 (contract start [own (fn ^static [] nil)] nil "Weaves it.")
-(defn start [g] (weave g) nil)
+(def start (fn [g] (weave g) nil))
 (contract launch<^a> [(fn ^a [] nil)] nil "Launches.")
-(defn launch [f] (start (clone f)))
-(defn main []
+(def launch (fn [f] (start (clone f))))
+(def main (fn []
   (var v [1 2 3])
   (def f (fn [] (println (show (len v))) nil))
   (launch f)
   (push! v 4)
-  (println "end"))
+  (println "end")))
 (main)

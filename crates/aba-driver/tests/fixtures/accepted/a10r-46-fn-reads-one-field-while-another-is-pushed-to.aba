@@ -11,11 +11,11 @@
 
 (contract P (struct [a:Vector<i64> b:Vector<i64>]) "Two vectors.")
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var p (P :a ![1] :b ![]))
   (def size-a (fn [] (len (get p :a))))
   (push! (get p :b) 2)
   (print (show (size-a)))
   (print " ")
-  (println (show (get p :b))))
+  (println (show (get p :b)))))
 (main)

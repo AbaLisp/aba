@@ -15,7 +15,7 @@
 
 (contract Span<^a> (struct [text:Ref<^a str> at:i64]) "A span.")
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a "a")
   (def b "b")
   (var spans ![(Span :text a :at 0) (Span :text b :at 1)])
@@ -26,5 +26,5 @@
   (push! spans (Span :text a :at 2))
   (print (show ws))
   (print " ")
-  (println (show (len spans))))
+  (println (show (len spans)))))
 (main)

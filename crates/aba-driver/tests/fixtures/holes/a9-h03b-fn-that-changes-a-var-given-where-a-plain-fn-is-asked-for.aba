@@ -20,19 +20,19 @@
 # `twice` is right for a fn that changes nothing: the fn given changes a
 # var, and its type does not say so.
 (contract Res (struct [name:str]) "A resource that says when it is dropped.")
-(impl Drop Res (defn drop! [r] (print "drop ") (println (get r :name)) nil))
+(impl Drop Res (def drop! (fn [r] (print "drop ") (println (get r :name)) nil)))
 (contract make [str] Res "A new one.")
-(defn make [n] (print "make ") (println n) (Res :name (clone n)))
+(def make (fn [n] (print "make ") (println n) (Res :name (clone n))))
 (contract Get (alias (fn [] Option<Ref<Res>>)) "Gives a borrow.")
 (contract twice [Get] nil "Calls it twice, and reads the first result after.")
-(defn twice [g]
+(def twice (fn [g]
   (def r1:Option<Ref<Res>> (g))
   (def r2:Option<Ref<Res>> (g))
-  (match r1 (Some x) (do (print "reads ") (println (get x :name))) None nil))
+  (match r1 (Some x) (do (print "reads ") (println (get x :name))) None nil)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v [(make "first")])
   (var n 0)
   (twice (fn [] (set! n (+ n 1)) (when (> n 1) (match (pop! v) (Some p) (println "popped") None nil)) (get v 0)))
-  (println "end"))
+  (println "end")))
 (main)

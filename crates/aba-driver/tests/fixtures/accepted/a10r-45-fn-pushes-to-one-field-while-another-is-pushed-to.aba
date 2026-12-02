@@ -12,12 +12,12 @@
 
 (contract P (struct [a:Vector<i64> b:Vector<i64>]) "Two vectors.")
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var p (P :a ![] :b ![]))
   (def add-a! (fn [] (push! (get p :a) 1) nil))
   (push! (get p :b) 2)
   (add-a!)
   (print (show (get p :a)))
   (print " ")
-  (println (show (get p :b))))
+  (println (show (get p :b)))))
 (main)

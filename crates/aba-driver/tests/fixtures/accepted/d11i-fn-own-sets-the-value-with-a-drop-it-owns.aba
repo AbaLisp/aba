@@ -2,19 +2,19 @@
 # With a `Noisy` that has `impl Drop`, Rust takes the same: `n = Noisy { .. }` in a `move` closure drops the old value.
 
 (contract Noisy (struct [name:str]) "Says when it is dropped.")
-(impl Drop Noisy (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(impl Drop Noisy (def drop! (fn [n] (print "drop ") (println (get n :name)) nil)))
 (contract eat [own Noisy] nil "Takes a Noisy.")
-(defn eat [n] nil)
+(def eat (fn [n] nil))
 (contract Len (alias (fn own [] i64)) "A fn that owns what is dropped with it.")
 (contract Plain (alias (fn [] i64)) "A fn that owns nothing to drop.")
 (contract run [own (fn own [] i64)] i64 "Calls a fn it took, and drops it.")
-(defn run [f] (f))
+(def run (fn [f] (f)))
 (contract call [own (fn [] i64)] i64 "Calls a fn that owns nothing to drop.")
-(defn call [f] (f))
+(def call (fn [f] (f)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var n (Noisy :name "old"))
   (var f (fn own [] (set! n (Noisy :name "new")) 1))
   (println (show (f)))
-  (println "end"))
+  (println "end")))
 (main)

@@ -13,11 +13,11 @@
 #   }
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v ![(own-text "a") (own-text "bb") (own-text "c")])
   (var first:Option<Ref<String>> None)
   (for [i 0 (len v)]
     (when (> (len (get v i)) 1) (set! first (Some (get v i))) (break))
     (push! (get v i) "x"))
-  (println (show first)))
+  (println (show first))))
 (main)

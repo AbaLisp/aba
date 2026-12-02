@@ -1,13 +1,13 @@
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 (contract Noisy (struct [name:str]) "Says when dropped.")
-(impl Drop Noisy (defn drop! [n] (print "dropped ") (println (get n :name)) nil))
+(impl Drop Noisy (def drop! (fn [n] (print "dropped ") (println (get n :name)) nil)))
 (contract eat [own Noisy] nil "Takes it; it drops here.")
-(defn eat [n] nil)
+(def eat (fn [n] nil))
 (contract f [] nil "Item 0 borrows n; working out item 1 gives n away.")
-(defn f []
+(def f (fn []
   (def n (Noisy :name "n"))
   (def m (Noisy :name "m"))
   (def rs:Vector<Ref<Noisy>> [n (do (eat n) m)])
   (each [r rs] (println (get r :name)))
-  (println "end"))
+  (println "end")))
 (f)

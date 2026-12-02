@@ -1,17 +1,17 @@
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 (contract Noisy (struct [name:str]) "Says when dropped.")
-(impl Drop Noisy (defn drop! [n] (print "dropped ") (println (get n :name)) nil))
+(impl Drop Noisy (def drop! (fn [n] (print "dropped ") (println (get n :name)) nil)))
 (contract leak! [mut Vector<Ref<Noisy>>] nil "Pushes a borrow of its own local onto out.")
-(defn leak! [out]
+(def leak! (fn [out]
   (def local (Noisy :name "local"))
   (def r:Ref<mut Vector<Ref<Noisy>>> out)
   (def out 5)
   (push! r local)
-  nil)
+  nil))
 (contract f [] nil "Reads what leak! left behind.")
-(defn f []
+(def f (fn []
   (var rs:Vector<Ref<Noisy>> [])
   (leak! rs)
   (println "after the call")
-  (each [x rs] (println (get x :name))))
+  (each [x rs] (println (get x :name)))))
 (f)

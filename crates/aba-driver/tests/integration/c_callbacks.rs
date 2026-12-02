@@ -98,10 +98,10 @@ fn c_calls_a_plain_aba_function_that_handles_its_own_errors() {
             &format!(
                 r#"{APPLY}
 (contract checked [i32] i32)
-(defn checked [value]
+(def checked (fn [value]
   (match (u8 value)
     (Ok _) (+ value 1)
-    (Err _) 0))
+    (Err _) 0)))
 (println (show (unsafe (apply checked 41))))
 (println (show (unsafe (apply checked 256))))"#
             ),
@@ -119,11 +119,11 @@ fn c_passes_the_context_back_and_the_callback_keeps_its_state() {
             &format!(
                 r#"{APPLY_TWICE}
 (contract sample [i32] i32)
-(defn sample [start]
+(def sample (fn [start]
   (var count:i32 start)
   (unsafe (apply-twice
     (fn own [value] (set! count (+ count 1)) (+ count value))
-    3)))
+    3))))
 (println (show (sample 10)))
 (println (show (sample 0)))"#
             ),
@@ -140,8 +140,8 @@ fn c_callback_cannot_capture_without_context() {
         &format!(
             r#"{APPLY}
 (contract failed [i32] i32)
-(defn failed [offset]
-  (unsafe (apply (fn [value] (+ offset value)) 41)))"#
+(def failed (fn [offset]
+  (unsafe (apply (fn [value] (+ offset value)) 41))))"#
         ),
     );
     assert!(!output.status.success());
@@ -172,7 +172,7 @@ fn c_callback_panic_stops_the_host_without_returning_to_c() {
         &format!(
             r#"{APPLY}
 (contract fail [i32] i32)
-(defn fail [value] (panic "callback failed"))
+(def fail (fn [value] (panic "callback failed")))
 (unsafe (apply fail 41))
 (println "continued after the callback")"#
         ),
@@ -193,7 +193,7 @@ fn c_cannot_invoke_a_synchronous_callback_after_the_call() {
 @[unsafe (extern "C" callbacks "invoke_saved")]
 (contract invoke-saved (c-function))
 (contract add-one [i32] i32)
-(defn add-one [value] (+ value 1))
+(def add-one (fn [value] (+ value 1)))
 (unsafe (remember add-one))
 (println (show (unsafe (invoke-saved 41))))"#,
     );

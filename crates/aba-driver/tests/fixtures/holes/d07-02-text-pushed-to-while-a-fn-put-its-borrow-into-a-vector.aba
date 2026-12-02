@@ -3,12 +3,12 @@
 
 (contract Keeper! (alias (fn [mut Vector<Ref<str>>] nil)) "A fn that puts a borrow into what it is lent.")
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var word "inner")
   (var out:Vector<Ref<str>> [])
   (def r:Ref<str> word)
   (def f!:Keeper! (fn [o] (push! o r)))
   (f! out)
   (push! word "x")
-  (println (show out)))
+  (println (show out))))
 (main)

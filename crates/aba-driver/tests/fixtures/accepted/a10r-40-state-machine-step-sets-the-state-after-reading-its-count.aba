@@ -22,17 +22,17 @@
 
 (contract State (variant Idle (Run i64) Done) "A state.")
 (contract step! [mut State] nil "One step.")
-(defn step! [s]
+(def step! (fn [s]
   (match s
     State/Idle (set! s (State/Run 1))
     (State/Run n) (do (set! n (+ n 1)) (when (> n 2) (set! s State/Done)))
-    State/Done nil))
+    State/Done nil)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var s State/Idle)
   (var log:Vector<i64> ![])
   (for [i 0 4]
     (step! s)
     (push! log (match s State/Idle 0 (State/Run n) n State/Done 99)))
-  (println (show log)))
+  (println (show log))))
 (main)

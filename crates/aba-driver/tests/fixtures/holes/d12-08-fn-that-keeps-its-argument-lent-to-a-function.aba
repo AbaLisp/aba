@@ -2,11 +2,11 @@
 # Aba refuses this: the function's contract does not say the fn keeps what it is given.
 
 (contract call-it! [mut (fn mut [Ref<str>] usize) Ref<str>] usize "Calls a fn it was lent with s.")
-(defn call-it! [f s] (f s))
+(def call-it! (fn [f s] (f s)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var words:Vector<Ref<str>> [])
   (var keep! (fn own [s:Ref<str>] (push! words s) (len words)))
   (do (def a "a") (println (show (call-it! keep! a))) (println a))
-  (println (show (keep! "lit"))))
+  (println (show (keep! "lit")))))
 (main)

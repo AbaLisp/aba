@@ -8,9 +8,9 @@
 #
 #   rustc: error[E0505]: cannot move out of `a` because it is borrowed
 (contract Noisy (struct [name:str]) "Says when dropped.")
-(impl Drop Noisy (defn drop! [n] (print "dropped ") (println (get n :name)) nil))
+(impl Drop Noisy (def drop! (fn [n] (print "dropped ") (println (get n :name)) nil)))
 (contract eat [own Noisy] nil)
-(defn eat [value] nil)
+(def eat (fn [value] nil))
 (def a (Noisy :name "a"))
 (def r:Ref<Noisy> a)
 (eat a)

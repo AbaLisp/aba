@@ -15,16 +15,16 @@
 #       println!("{}", t.text.name);
 #   }
 (contract Res (struct [name:str]) "A resource that says when it is dropped.")
-(impl Drop Res (defn drop! [r] (print "drop ") (println (get r :name)) nil))
+(impl Drop Res (def drop! (fn [r] (print "drop ") (println (get r :name)) nil)))
 (contract make [str] Res "A new one.")
-(defn make [n] (print "make ") (println n) (Res :name (clone n)))
+(def make (fn [n] (print "make ") (println n) (Res :name (clone n))))
 (contract Tok<^s> (struct [text:Ref<^s Res> n:i64]) "Holds a borrow.")
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def base (make "base"))
   (var t (Tok :text base :n 1))
   (def f (fn [x:Res] (put! t :text x)))
   (do (def tmp (make "short")) (f tmp))
   (println "tmp is gone")
-  (println (get (get t :text) :name)))
+  (println (get (get t :text) :name))))
 (main)

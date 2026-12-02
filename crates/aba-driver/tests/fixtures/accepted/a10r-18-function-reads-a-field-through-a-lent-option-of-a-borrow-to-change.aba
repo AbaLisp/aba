@@ -17,9 +17,9 @@
 
 (contract Item (struct [name:str qty:i64]) "An item.")
 (contract beats [Option<Ref<mut Item>> i64] bool "Whether q is more.")
-(defn beats [best q] (match best (Some b) (> q (get b :qty)) None true))
+(def beats (fn [best q] (match best (Some b) (> q (get b :qty)) None true)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v ![(Item :name "a" :qty 1) (Item :name "b" :qty 5)])
   (var best:Option<Ref<mut Item>> None)
   (each! [it v]
@@ -27,5 +27,5 @@
   (match best (Some b) (put! b :qty 0) None nil)
   (print (show (get (get v 0) :qty)))
   (print " ")
-  (println (show (get (get v 1) :qty))))
+  (println (show (get (get v 1) :qty)))))
 (main)

@@ -2,8 +2,8 @@
 # Rust refuses the same: a closure that borrows `w: &'b` given back as `impl Fn + 'a`.
 
 (contract adder<^a ^b> [Ref<^a Vector<i64>> Ref<^b Vector<i64>>] (fn ^a [usize] usize) "Borrows the wrong one.")
-(defn adder [v w] (fn [x:usize] (+ x (len w))))
+(def adder (fn [v w] (fn [x:usize] (+ x (len w)))))
 (contract main [] nil "Runs.")
-(defn main []
-  (println "x"))
+(def main (fn []
+  (println "x")))
 (main)

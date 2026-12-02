@@ -52,7 +52,7 @@ fn aba_vector_maps_filters_folds_and_searches() {
 fn a_value_made_here_may_be_changed_where_it_is() {
     let ran = crate::support::run(
         r#"(contract make [] Vector<i64> "A new vector.")
-(defn make [] [1 2])
+(def make (fn [] [1 2]))
 (push! (make) 3)
 (println "pushed")"#,
     );

@@ -12,10 +12,10 @@ use aba_driver::session::Outcome;
 use crate::support::{failure, run};
 
 const AT: &str = r#"(contract at! [mut Vector<i64> usize] Ref<mut i64> "Item i, to change.")
-(defn at! [v i] (get v i))"#;
+(def at! (fn [v i] (get v i)))"#;
 
 const EAT: &str = r#"(contract eat-all [own Vector<i64>] usize "Takes a vector for good.")
-(defn eat-all [w] (len w))"#;
+(def eat-all (fn [w] (len w)))"#;
 
 const NOISY: &str = r#"(contract Noisy (struct [name:str]) "Has a drop! of its own.")"#;
 
@@ -51,25 +51,25 @@ fn a_function_cannot_name_a_top_level_var() {
     let cases = [
         // to read it
         r#"(contract total [] usize "Reads v.")
-(defn total [] (len v))"#,
+(def total (fn [] (len v)))"#,
         // to give it a new value
         r#"(contract reset! [] nil "Empties v.")
-(defn reset! [] (set! v []) nil)"#,
+(def reset! (fn [] (set! v []) nil))"#,
         // to change it in place
         r#"(contract grow! [] nil "Adds to v.")
-(defn grow! [] (push! v 4) nil)"#,
+(def grow! (fn [] (push! v 4) nil))"#,
         // to swap its value out
         r#"(contract empty! [] Vector<i64> "Takes what v held.")
-(defn empty! [] (replace! v []))"#,
+(def empty! (fn [] (replace! v [])))"#,
         // to lend it and borrow from it
         r#"(contract poke! [] nil "Changes item 0 of v.")
-(defn poke! [] (def r (at! v 0)) (set! r 9) nil)"#,
+(def poke! (fn [] (def r (at! v 0)) (set! r 9) nil))"#,
         // in a fn inside a function
         r#"(contract later [] (fn [] usize) "A fn that reads v.")
-(defn later [] (fn [] (len v)))"#,
+(def later (fn [] (fn [] (len v))))"#,
         // in an impl's function
         r#"(contract Noisy (struct [name:str]) "Has a drop! of its own.")
-(impl Drop Noisy (defn drop! [n] (pop! v) nil))"#,
+(impl Drop Noisy (def drop! (fn [n] (pop! v) nil)))"#,
     ];
     for case in cases {
         rejected(
@@ -84,7 +84,7 @@ fn a_generic_function_cannot_name_a_top_level_var() {
     rejected(
         r#"(var v [1 2 3])
 (contract shrink-any<T> [T] nil "Pops v.")
-(defn shrink-any [x] (pop! v) nil)
+(def shrink-any (fn [x] (pop! v) nil))
 (shrink-any 1)"#,
         Code::VarInFunction,
     );
@@ -94,7 +94,7 @@ fn a_generic_function_cannot_name_a_top_level_var() {
 fn a_var_inside_a_function_is_its_own() {
     // a local var, a parameter and a name a block of top-level code made
     let text = ran(r#"(contract count-to [i64] i64 "Counts up to n.")
-(defn count-to [n] (var i 0) (while (< i n) (set! i (+ i 1))) i)
+(def count-to (fn [n] (var i 0) (while (< i n) (set! i (+ i 1))) i))
 (println (show (count-to 3)))
 (do (var w [1 2]) (push! w 3) (println (show w)))"#);
     assert!(text.ends_with("3\n[1 2 3]"), "{text}");
@@ -104,7 +104,7 @@ fn a_var_inside_a_function_is_its_own() {
 fn top_level_code_changes_a_var_and_passes_it_in() {
     let text = ran(r#"(var count 0)
 (contract bump! [mut i64] nil "Counts one more.")
-(defn bump! [n] (set! n (+ n 1)) nil)
+(def bump! (fn [n] (set! n (+ n 1)) nil))
 (bump! count)
 (set! count (+ count 10))
 (for [i 0 2] (bump! count))
@@ -119,13 +119,13 @@ fn a_function_reads_a_static() {
     let text = ran(r#"@static
 (def limits [10 20])
 (contract first-ref [Vector<i64>] Ref<i64> "Item 0, borrowed.")
-(defn first-ref [w] (get w 0))
+(def first-ref (fn [w] (get w 0)))
 @static
 (def low (first-ref limits))
 (contract over? [i64] bool "Whether n is past the lowest limit.")
-(defn over? [n] (> n low))
+(def over? (fn [n] (> n low)))
 (contract count [] usize "How many limits.")
-(defn count [] (len limits))
+(def count (fn [] (len limits)))
 (println (show (over? 11)))
 (println (show (count)))"#);
     assert!(text.ends_with("true\n2"), "{text}");
@@ -139,7 +139,7 @@ fn a_function_cannot_name_a_top_level_ref_mut() {
 (var v [1 2 3])
 (def r (at! v 2))
 (contract poke! [] nil "Changes item 2 of v through r.")
-(defn poke! [] (set! r 9) nil)"#
+(def poke! (fn [] (set! r 9) nil))"#
         ),
         Code::VarInFunction,
     );
@@ -153,7 +153,7 @@ fn a_static_cannot_be_given_away() {
     let cases = [
         // a function
         r#"(contract f [] usize "Reads x.")
-(defn f [] (len x))
+(def f (fn [] (len x)))
 (eat-all x)"#,
         // a fn kept by a dread
         "(def d (dread (fn [] (len x))))\n(eat-all x)",
@@ -162,15 +162,15 @@ fn a_static_cannot_be_given_away() {
         "(do (eat-all x) (def k (fn [] (len x))) (k))",
         // a fn inside a function
         r#"(contract later [] (fn [] usize) "A fn that reads x.")
-(defn later [] (fn [] (len x)))
+(def later (fn [] (fn [] (len x))))
 (eat-all x)"#,
         // an impl's function
         r#"(contract Noisy (struct [name:str]) "Has a drop! of its own.")
-(impl Drop Noisy (defn drop! [n] (println (show (len x))) nil))
+(impl Drop Noisy (def drop! (fn [n] (println (show (len x))) nil)))
 (eat-all x)"#,
         // a copy of a generic function
         r#"(contract len-with<T> [T] usize "The length of x.")
-(defn len-with [t] (len x))
+(def len-with (fn [t] (len x)))
 (len-with 1)
 (eat-all x)"#,
     ];
@@ -190,7 +190,7 @@ fn a_top_level_def_that_is_not_static_can_be_given_away() {
 @static
 (def y [4 5])
 (contract f [] usize "Reads y.")
-(defn f [] (len y))
+(def f (fn [] (len y)))
 (println (show (eat-all x)))
 (println (show (f)))"#
     ));
@@ -205,7 +205,7 @@ fn a_function_cannot_name_a_top_level_def() {
             r#"{EAT}
 (def x [1 2 3])
 (contract f [] usize "Reads x.")
-(defn f [] (len x))"#
+(def f (fn [] (len x)))"#
         ),
         Code::VarInFunction,
     );
@@ -217,60 +217,60 @@ fn a_function_cannot_name_a_top_level_def() {
 #[test]
 fn no_call_reaches_a_top_level_var_a_borrow_holds() {
     let shrink = r#"(contract shrink [] nil "Pops v twice.")
-(defn shrink [] (pop! v) (pop! v) nil)"#;
+(def shrink (fn [] (pop! v) (pop! v) nil))"#;
     let cases = [
-        // a function called before its defn
+        // a function called before its def
         r#"(contract shrink [] nil "Pops v twice.")
 (contract f! [] nil "Borrows v, then calls shrink.")
-(defn f! [] (def r (at! v 2)) (shrink) (set! r 9) nil)
-(defn shrink [] (pop! v) (pop! v) nil)
+(def f! (fn [] (def r (at! v 2)) (shrink) (set! r 9) nil))
+(def shrink (fn [] (pop! v) (pop! v) nil))
 (f!)"#
             .to_string(),
         // a function that calls itself
         r#"(contract f! [bool] nil "Borrows v and calls itself, or shrinks v.")
-(defn f! [first]
+(def f! (fn [first]
   (if first
     (do (def r (at! v 2)) (f! false) (set! r 9) nil)
-    (do (pop! v) (pop! v) nil)))
+    (do (pop! v) (pop! v) nil))))
 (f! true)"#
             .to_string(),
         // a function passed as a value
         format!(
             r#"{shrink}
 (contract run [(fn [] nil)] nil "Calls its argument.")
-(defn run [k] (k))
+(def run (fn [k] (k)))
 (def r (at! v 2))
 (run shrink)
 (set! r 9)"#
         ),
         // a fn made in the function that borrows
         r#"(contract f! [] nil "Makes a fn, borrows v, calls the fn.")
-(defn f! [] (def k (fn [] (pop! v) (pop! v) nil)) (def r (at! v 2)) (k) (set! r 9) nil)
+(def f! (fn [] (def k (fn [] (pop! v) (pop! v) nil)) (def r (at! v 2)) (k) (set! r 9) nil))
 (f!)"#
             .to_string(),
         // a fn parameter
         format!(
             r#"{shrink}
 (contract run! [(fn [] nil)] nil "Borrows v, then calls its argument.")
-(defn run! [k] (def r (at! v 2)) (k) (set! r 9) nil)
+(def run! (fn [k] (def r (at! v 2)) (k) (set! r 9) nil))
 (run! shrink)"#
         ),
         // the function its own argument borrows from
         r#"(contract f! [Ref<mut i64>] nil "Shrinks v, then writes through r.")
-(defn f! [r] (pop! v) (pop! v) (set! r 9) nil)
+(def f! (fn [r] (pop! v) (pop! v) (set! r 9) nil))
 (f! (at! v 2))"#
             .to_string(),
         // a drop! run when a block ends
         format!(
             r#"{NOISY}
-(impl Drop Noisy (defn drop! [n] (pop! v) (pop! v) nil))
+(impl Drop Noisy (def drop! (fn [n] (pop! v) (pop! v) nil)))
 (def r (at! v 2))
 (do (def n (Noisy :name "n")) nil)
 (set! r 9)"#
         ),
         // a dread resumed by a function it is passed to, which borrows v
         r#"(contract go! [Dread<nil>] nil "Borrows v, resumes d.")
-(defn go! [d] (def r (at! v 2)) (resume d) (set! r 9) nil)
+(def go! (fn [d] (def r (at! v 2)) (resume d) (set! r 9) nil))
 (def d (dread (fn [] (pop! v) (pop! v) nil)))
 (go! d)"#
             .to_string(),
@@ -303,9 +303,9 @@ fn a_borrow_of_a_top_level_var_lives_across_calls() {
         r#"{AT}
 (var v [1 2 3])
 (contract double [i64] i64 "Twice n.")
-(defn double [n] (* n 2))
+(def double (fn [n] (* n 2)))
 (contract run [(fn [i64] i64) i64] i64 "Calls its argument.")
-(defn run [k n] (k n))
+(def run (fn [k n] (k n)))
 (do (def r (at! v 2))
     (set! r (run double 4)))
 (println (show v))"#
@@ -319,13 +319,13 @@ fn a_borrow_of_a_top_level_var_lives_across_calls() {
 #[test]
 fn a_static_is_made_where_it_is_written_and_a_lazy_one_when_first_read() {
     let source = r#"(contract make [str] str "Says when it makes one.")
-(defn make [s] (print "make ") (println s) (clone s))
+(def make (fn [s] (print "make ") (println s) (clone s)))
 @static
 (def greeting (make "eager"))
 @[static lazy]
 (def config (make "lazy"))
 (contract hello [] nil "Reads both.")
-(defn hello [] (println greeting) (println config))
+(def hello (fn [] (println greeting) (println config)))
 (println "start")
 (hello)
 (hello)"#;
@@ -368,12 +368,13 @@ fn static_and_lazy_go_on_a_top_level_def() {
 #[test]
 fn the_help_for_a_name_a_function_cannot_reach_fits_the_name() {
     let var = failure(
-        "(var count 0)\n(contract bump! [] nil \"B.\")\n(defn bump! [] (set! count 1) nil)",
+        "(var count 0)\n(contract bump! [] nil \"B.\")\n(def bump! (fn [] (set! count 1) nil))",
     );
     let help = var.help.unwrap_or_default();
     assert!(help.contains("mut parameter"), "{help}");
     assert!(!help.contains("@static"), "{help}");
-    let def = failure("(def rate 3)\n(contract tax [i64] i64 \"T.\")\n(defn tax [n] (* n rate))");
+    let def =
+        failure("(def rate 3)\n(contract tax [i64] i64 \"T.\")\n(def tax (fn [n] (* n rate)))");
     let help = def.help.unwrap_or_default();
     assert!(help.contains("@static (def rate ...)"), "{help}");
 }

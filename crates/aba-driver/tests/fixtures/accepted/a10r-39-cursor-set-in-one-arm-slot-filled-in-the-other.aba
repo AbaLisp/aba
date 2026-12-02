@@ -15,7 +15,7 @@
 #   }
 
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var a:Option<Vector<i64>> (Some ![1]))
   (var spare:Vector<i64> ![0])
   (var cur:Ref<mut Vector<i64>> spare)
@@ -24,5 +24,5 @@
     (Some v) (set! cur v)
     None (set! next (Some ![7])))
   (push! cur 5)
-  (println (show a)))
+  (println (show a))))
 (main)

@@ -8,13 +8,13 @@
 #       if let Some(r) = o { println!("{}", r.name); }
 #   }
 (contract Res (struct [name:str]) "A resource that says when it is dropped.")
-(impl Drop Res (defn drop! [r] (println "  dropped:") (println (get r :name)) nil))
+(impl Drop Res (def drop! (fn [r] (println "  dropped:") (println (get r :name)) nil)))
 (contract mk [own str] Vector<Res> "A vector of one.")
-(defn mk [n] [(Res :name n)])
+(def mk (fn [n] [(Res :name n)]))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def o:Option<Ref<Res>> (if true (get (mk "a") 0) None))
   (println "after")
   (match o (Some r) (println (get r :name)) None nil)
-  (println "end"))
+  (println "end")))
 (main)

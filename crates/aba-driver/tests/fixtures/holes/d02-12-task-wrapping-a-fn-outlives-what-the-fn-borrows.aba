@@ -4,10 +4,10 @@
 (contract Op (alias (fn [] i64)) "A fn.")
 (contract Task (struct [name:str run:Op]) "A task.")
 (contract wrap [own (fn [] i64)] Task "Wraps it.")
-(defn wrap [f] (Task :name "t" :run f))
+(def wrap (fn [f] (Task :name "t" :run f)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var keep:Vector<Task> [])
   (do (var v [1 2 3]) (push! keep (wrap (fn [] (len v)))) (println (show v)))
-  (println (show (len keep))))
+  (println (show (len keep)))))
 (main)

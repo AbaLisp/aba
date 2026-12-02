@@ -17,11 +17,11 @@
 
 (contract Src<^a> (variant (List Ref<^a Vector<str>>) (One Ref<^a str>)) "A source.")
 (contract first<^a> [Src<^a>] Option<Ref<^a str>> "The first.")
-(defn first [s] (match s (Src/List v) (get v 0) (Src/One x) (Some x)))
+(def first (fn [s] (match s (Src/List v) (get v 0) (Src/One x) (Some x))))
 (contract eat<^a> [own Vector<Src<^a>>] nil "Takes them.")
-(defn eat [v] nil)
+(def eat (fn [v] nil))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def v !["p" "q"])
   (def o "o")
   (def srcs ![(Src/List v) (Src/One o)])
@@ -29,5 +29,5 @@
   (each [s srcs]
     (match (first s) (Some f) (push! firsts f) None nil))
   (eat srcs)
-  (println (show firsts)))
+  (println (show firsts))))
 (main)

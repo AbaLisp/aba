@@ -3,13 +3,13 @@
 
 (contract Tok<^s> (variant (Word Ref<^s str>) End) "A token.")
 (contract words<^s> [Vector<Tok<^s>>] Vector<Ref<^s str>> "Every word.")
-(defn words [ts]
+(def words (fn [ts]
   (var out:Vector<Ref<^s str>> ![])
   (each [t ts] (match t (Tok/Word w) (push! out w) Tok/End nil))
-  out)
+  out))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def a "a") (def b "b")
   (def ws (words ![(Tok/Word a) Tok/End (Tok/Word b)]))
-  (println (show ws)))
+  (println (show ws))))
 (main)

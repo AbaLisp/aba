@@ -2,15 +2,15 @@
 # Rust takes the same, `v[0] = mk(&v[0].name);`, and prints: drop a, end, drop a.
 
 (contract N (struct [name:str]) "Says when it is dropped.")
-(impl Drop N (defn drop! [n] (print "drop ") (println (get n :name)) nil))
+(impl Drop N (def drop! (fn [n] (print "drop ") (println (get n :name)) nil)))
 (contract mk [str] N "Makes one.")
-(defn mk [s] (N :name (clone s)))
+(def mk (fn [s] (N :name (clone s))))
 (contract Holder (struct [slot:Option<N> items:Vector<N>]) "Holds some.")
 (contract reset! [mut Holder] nil "Sets both.")
-(defn reset! [h] (put! h :slot (Some (mk "fresh"))) (put! h :items ![]))
+(def reset! (fn [h] (put! h :slot (Some (mk "fresh"))) (put! h :items ![])))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var v ![(mk "a")])
   (put! v 0 (mk (get (get v 0) :name)))
-  (println "end"))
+  (println "end")))
 (main)

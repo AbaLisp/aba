@@ -30,19 +30,19 @@
 
 (contract Expr<^a> (variant (Var Ref<^a str>) (Add Expr<^a> Expr<^a>) (Num i64)) "An expression.")
 (contract vars!<^a> [Expr<^a> mut Vector<Ref<^a str>>] nil "Every variable.")
-(defn vars! [e out]
+(def vars! (fn [e out]
   (match e
     (Expr/Var n) (push! out n)
     (Expr/Num _) nil
-    (Expr/Add l r) (do (vars! l out) (vars! r out))))
+    (Expr/Add l r) (do (vars! l out) (vars! r out)))))
 (contract eval<^a> [Expr<^a> i64] i64 "Its value.")
-(defn eval [e x]
+(def eval (fn [e x]
   (match e
     (Expr/Var _) x
     (Expr/Num n) n
-    (Expr/Add l r) (+ (eval l x) (eval r x))))
+    (Expr/Add l r) (+ (eval l x) (eval r x)))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def x "x")
   (def y "y")
   (var out ![])
@@ -52,5 +52,5 @@
         (eval e 5)))
   (print (show v))
   (print " ")
-  (println (show out)))
+  (println (show out))))
 (main)

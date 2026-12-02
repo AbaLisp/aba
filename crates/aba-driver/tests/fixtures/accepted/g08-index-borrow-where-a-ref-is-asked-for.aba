@@ -16,17 +16,17 @@
 #   }
 
 (contract get-or [^a Vector<str> usize ^a str] Ref<^a str> "Item i, or the other text.")
-(defn get-or [v i other] (if (< i (len v)) (get v i) other))
+(def get-or (fn [v i other] (if (< i (len v)) (get v i) other)))
 (contract last [Vector<str>] Ref<str> "The last item.")
-(defn last [v]
+(def last (fn [v]
   (def n (len v))
-  (get v (- n 1)))
+  (get v (- n 1))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def v !["a" "b"])
   (def other "other")
   (def x:Ref<str> (get v 1))
   (println (get-or v 7 other))
   (println (last v))
-  (println x))
+  (println x)))
 (main)

@@ -13,10 +13,10 @@
 
 (contract Grid (struct [rows:Vector<Vector<i64>> n:i64]) "A grid.")
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var g (Grid :rows ![![1] ![2]] :n 0))
   (var it (iter! (get g :rows)))
   (put! g :n 4)
   (loop (match (next! it) (Some r) (push! r 9) None (break)))
-  (println (show g)))
+  (println (show g))))
 (main)

@@ -9,10 +9,10 @@
 #   }
 
 (contract or-else<T> [own Option<T> own T] T "What it holds, or d.")
-(defn or-else [o d] (match o (Some x) x None d))
+(def or-else (fn [o d] (match o (Some x) x None d)))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (println (show (or-else None 5)))
   (println (or-else (Some "s") "d"))
-  (println (or-else None "d")))
+  (println (or-else None "d"))))
 (main)

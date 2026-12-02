@@ -49,8 +49,8 @@ fn assert_codes(cases: &[(String, Code)]) {
 #[test]
 fn a_trait_call_goes_to_the_impl_for_its_argument_type() {
     let square = r#"(contract Square (struct [side:f64]) "A square.")"#;
-    let impls = r#"(impl Area Point (defn area [p] (* (get p :x) (get p :y))))
-(impl Area Square (defn area [s] (* (get s :side) (get s :side))))"#;
+    let impls = r#"(impl Area Point (def area (fn [p] (* (get p :x) (get p :y)))))
+(impl Area Square (def area (fn [s] (* (get s :side) (get s :side)))))"#;
     assert_values(&[
         (
             with(&[POINT, square, AREA, impls, "(area (Point :x 2.0 :y 3.0))"]),
@@ -71,10 +71,10 @@ fn a_trait_call_goes_to_the_impl_for_its_argument_type() {
 
 #[test]
 fn an_impl_must_match_its_trait() {
-    let wrong_return = r#"(impl Area Point (defn area [p] "big"))"#;
+    let wrong_return = r#"(impl Area Point (def area (fn [p] "big")))"#;
     let missing = "(impl Area Point)";
-    let extra = r#"(impl Area Point (defn area [p] 0.0) (defn size [p] 0.0))"#;
-    let arity = "(impl Area Point (defn area [p q] 0.0))";
+    let extra = r#"(impl Area Point (def area (fn [p] 0.0)) (def size (fn [p] 0.0)))"#;
+    let arity = "(impl Area Point (def area (fn [p q] 0.0)))";
     assert_codes(&[
         (with(&[POINT, AREA, wrong_return]), Code::TypeMismatch),
         (with(&[POINT, AREA, missing]), Code::ContractMismatch),
@@ -85,7 +85,7 @@ fn an_impl_must_match_its_trait() {
 
 #[test]
 fn trait_rules_are_checked_before_anything_runs() {
-    let impl_point = "(impl Area Point (defn area [p] 0.0))";
+    let impl_point = "(impl Area Point (def area (fn [p] 0.0)))";
     assert_codes(&[
         (with(&[POINT, AREA, "(area 1.0)"]), Code::MissingTrait),
         (
@@ -105,7 +105,7 @@ fn trait_rules_are_checked_before_anything_runs() {
             Code::AlreadyDefined,
         ),
         (
-            with(&[POINT, "(impl Nope Point (defn area [p] 0.0))"]),
+            with(&[POINT, "(impl Nope Point (def area (fn [p] 0.0)))"]),
             Code::UnknownName,
         ),
         (with(&[POINT, "(impl Copy Point)"]), Code::BadForm),
@@ -121,7 +121,7 @@ fn doc_prints_a_trait_and_its_contracts() {
 
 #[test]
 fn equal_comes_from_an_impl_or_from_at_equal() {
-    let impl_equal = "(impl Equal Point (defn == [a b] (== (get a :x) (get b :x))))";
+    let impl_equal = "(impl Equal Point (def == (fn [a b] (== (get a :x) (get b :x)))))";
     let pair = r#"@(derive Equal)
 (contract Pair (struct [a:i64 b:i64]) "Two numbers.")"#;
     let both = r#"@(derive Copy Equal)
@@ -170,7 +170,7 @@ fn equal_comes_from_an_impl_or_from_at_equal() {
 fn equal_is_never_assumed() {
     let held = r#"@(derive Equal)
 (contract Held (struct [p:Point]) "Holds a point.")"#;
-    let impl_equal = "(impl Equal Pair (defn == [a b] true))";
+    let impl_equal = "(impl Equal Pair (def == (fn [a b] true)))";
     let pair = r#"@(derive Equal)
 (contract Pair (struct [a:i64 b:i64]) "Two numbers.")"#;
     assert_codes(&[
@@ -181,7 +181,7 @@ fn equal_is_never_assumed() {
         (with(&[POINT, held]), Code::MissingTrait),
         (with(&[pair, impl_equal]), Code::AlreadyDefined),
         (
-            "(impl Equal i64 (defn == [a b] true))".to_string(),
+            "(impl Equal i64 (def == (fn [a b] true)))".to_string(),
             Code::AlreadyDefined,
         ),
     ]);
@@ -189,7 +189,7 @@ fn equal_is_never_assumed() {
 
 #[test]
 fn comp_is_built_from_compare() {
-    let impl_comp = "(impl Comp Point (defn compare [a b] (compare (get a :x) (get b :x))))";
+    let impl_comp = "(impl Comp Point (def compare (fn [a b] (compare (get a :x) (get b :x)))))";
     let small = "(Point :x 1.0 :y 9.0)";
     let big = "(Point :x 2.0 :y 0.0)";
     // <= and >= are "less, or equal", so they need Equal too, as Rust's
@@ -220,8 +220,8 @@ fn comp_is_built_from_compare() {
 
 #[test]
 fn show_and_repr_change_how_a_type_prints() {
-    let show = r#"(impl Show Point (defn show [p] "a point"))"#;
-    let repr = r#"(impl Repr Point (defn repr [p] "P"))"#;
+    let show = r#"(impl Show Point (def show (fn [p] "a point")))"#;
+    let repr = r#"(impl Repr Point (def repr (fn [p] "P")))"#;
     let p = "(def p (Point :x 1.0 :y 2.0))";
     assert_values(&[
         (with(&[POINT, show, p, "(println (show p))"]), "a point"),
@@ -402,18 +402,18 @@ fn a_token_reader_uses_all_three() {
 (contract Token (variant (Number i64) (Word char) Skip) "One piece of input.")
 (trait Weight "Things that add up." (contract weight [Self] i64 "How much it counts."))
 (impl Weight Token
-  (defn weight [t]
+  (def weight (fn [t]
     (match t
       (Token/Number n) n
       (Token/Word _) 1
-      Token/Skip 0)))
+      Token/Skip 0))))
 (contract kind-of [char] Kind "Sort a character.")
-(defn kind-of [c]
+(def kind-of (fn [c]
   (if (and (>= c '0') (<= c '9'))
     Kind/Digit
-    (if (== c ' ') Kind/Other Kind/Letter)))
+    (if (== c ' ') Kind/Other Kind/Letter))))
 (contract total [str] i64 "Add up the weight of every character.")
-(defn total [text]
+(def total (fn [text]
   (var sum 0)
   (each [c text]
     (def token (match (kind-of c)
@@ -421,7 +421,7 @@ fn a_token_reader_uses_all_three() {
       Kind/Letter (Token/Word c)
       Kind/Other Token/Skip))
     (set! sum (+ sum (weight token))))
-  sum)
+  sum))
 (total "a 7 b2")"#;
     assert_eq!(last(source), "6:i64");
 }
@@ -429,12 +429,12 @@ fn a_token_reader_uses_all_three() {
 #[test]
 fn an_impl_whose_bound_needs_itself_does_not_fit_instead_of_asking_without_end() {
     let needs_itself = r#"(trait Foo "Things with a foo." (contract foo [Self] i64 "A number."))
-(impl Foo T [T:Foo] (defn foo [x] 1))
+(impl Foo T [T:Foo] (def foo (fn [x] 1)))
 (foo 1)"#;
     let need_each_other = r#"(trait A "a" (contract a-of [Self] i64 "a"))
 (trait B "b" (contract b-of [Self] i64 "b"))
-(impl B T [T:A] (defn b-of [x] 1))
-(impl A T [T:B] (defn a-of [x] 2))
+(impl B T [T:A] (def b-of (fn [x] 1)))
+(impl A T [T:B] (def a-of (fn [x] 2)))
 (a-of 1)"#;
     for source in [needs_itself, need_each_other] {
         assert_eq!(
@@ -446,10 +446,10 @@ fn an_impl_whose_bound_needs_itself_does_not_fit_instead_of_asking_without_end()
     // impls that need each other through a built-in trait still check
     let through_built_in = [
         r#"(trait Foo "f" (contract foo [Self] i64 "x"))
-(impl Equal T [T:Foo] (defn == [x y] true))
-(impl Foo T [T:Equal] (defn foo [x] 1))
+(impl Equal T [T:Foo] (def == (fn [x y] true)))
+(impl Foo T [T:Equal] (def foo (fn [x] 1)))
 (println (show (== 1 1)))"#,
-        r#"(impl Show T [T:Show] (defn show [x] "s"))
+        r#"(impl Show T [T:Show] (def show (fn [x] "s")))
 (println (show true))"#,
     ];
     for source in through_built_in {

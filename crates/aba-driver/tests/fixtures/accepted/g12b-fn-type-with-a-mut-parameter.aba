@@ -9,10 +9,10 @@
 #   }
 
 (contract for-each!<T> [mut Vector<T> (fn [mut T] nil)] nil "Calls f with each item, lent to change.")
-(defn for-each! [items f] (each! [x items] (f x)))
+(def for-each! (fn [items f] (each! [x items] (f x))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var nums:Vector<i64> ![1 2 3])
   (for-each! nums (fn [n:i64] (set! n (* n 2)) nil))
-  (println (show nums)))
+  (println (show nums))))
 (main)

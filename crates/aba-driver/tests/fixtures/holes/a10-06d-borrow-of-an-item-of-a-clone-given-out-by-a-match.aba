@@ -14,9 +14,9 @@
 
 (contract main [] nil "Runs.")
 (contract View<^a> (struct [text:Ref<^a str> n:i64]) "A look at a text.")
-(defn main []
+(def main (fn []
   (def s "s")
   (def views [[(View :text s :n 1)]])
   (def r:Ref<Vector<View>> (match (get (clone views) 0) (Some v) v None (panic "n")))
-  (println (show (len r))))
+  (println (show (len r)))))
 (main)

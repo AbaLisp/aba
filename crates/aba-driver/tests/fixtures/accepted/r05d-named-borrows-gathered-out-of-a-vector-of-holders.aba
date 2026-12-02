@@ -1,10 +1,10 @@
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 (contract Token<^s> (struct [text:Ref<^s str> line:i64 own:str]) "A token.")
 (contract texts<^s> [Vector<Token<^s>>] Vector<Ref<^s str>> "Every text, each under the source.")
-(defn texts [ts] (var out:Vector<Ref<^s str>> ![]) (each [t ts] (push! out (get t :text))) out)
+(def texts (fn [ts] (var out:Vector<Ref<^s str>> ![]) (each [t ts] (push! out (get t :text))) out))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (def src "hello")
   (def r (do (def ts ![(Token :text src :line 1 :own "mine")]) (texts ts)))
-  (println (show r)))
+  (println (show r))))
 (main)

@@ -1,11 +1,11 @@
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 (contract Tok<^s> (struct [text:Ref<^s str> n:i64]) "A word and a count.")
 (contract two! [mut Tok mut Tok] nil "Changes both.")
-(defn two! [a b] (put! a :n 10) (put! b :n 20) (println (show (get a :n))))
+(def two! (fn [a b] (put! a :n 10) (put! b :n 20) (println (show (get a :n)))))
 (contract f [] nil "Lends item 0 to change twice in one call.")
-(defn f []
+(def f (fn []
   (def a "a")
   (var ws [(Tok :text a :n 1)])
   (two! (get ws 0) (get ws 0))
-  (each [w ws] (println (show (get w :n)))))
+  (each [w ws] (println (show (get w :n))))))
 (f)

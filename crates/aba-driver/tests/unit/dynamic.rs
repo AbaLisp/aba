@@ -8,13 +8,13 @@ use crate::support::run;
 const TREE: &str = r#"@(derive Equal)
 (contract Tree (variant Leaf (Node i64 Vector<Tree>)) "A tree of numbers.")
 (contract total [Tree] i64 "Every number in it, added.")
-(defn total [t]
+(def total (fn [t]
   (match t
     Tree/Leaf 0
     (Tree/Node n kids) (do
       (var sum n)
       (each [k kids] (set! sum (+ sum (total k))))
-      sum)))"#;
+      sum))))"#;
 
 fn last(source: &str) -> String {
     let result = run(source);

@@ -22,6 +22,6 @@
 (match (read-config "config.txt")
   (Ok config) (println (show (edits (text-view config) "enabled")))
   (Err error) (match (os-error error)
-                (Some _) (println "Configuration unavailable; using defaults")
-                None (println "Invalid configuration text; using defaults")))
+    (Some _) (println "Configuration unavailable; using defaults")
+    None (println "Invalid configuration text; using defaults")))
 (println "Setup complete")

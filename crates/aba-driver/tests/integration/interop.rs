@@ -106,9 +106,9 @@ fn a_rust_program_calls_the_functions_of_an_aba_file() {
         r#"(use aba/def) (use aba/io) (use aba/compare) (use aba/utf8)
 (contract Point (struct [x:i64 y:i64]) "A point.")
 (contract shout [str] str "The text, louder.")
-(defn shout [s] (do (var out (own-text s)) (append! out "!") (clone (text-view out))))
+(def shout (fn [s] (do (var out (own-text s)) (append! out "!") (clone (text-view out)))))
 (contract far? [Point] bool "Whether a point is far from the start.")
-(defn far? [p] (> (+ (get p :x) (get p :y)) 10))
+(def far? (fn [p] (> (+ (get p :x) (get p :y)) 10)))
 "#,
     )
     .expect("the Aba file");
@@ -570,9 +570,9 @@ fn rust_text_views_cannot_outlive_their_owner() {
 @(extern "Rust" std "string::String::as_str")
 (contract rust-view [String] Ref<str>)
 (contract dangling [String] Ref<str>)
-(defn dangling [anchor]
+(def dangling (fn [anchor]
   (def text (own-text "local"))
-  (rust-view text))"#,
+  (rust-view text)))"#,
     );
     assert!(
         errors.contains("a borrow of a value that ends with the call"),
@@ -593,7 +593,7 @@ fn a_c_program_calls_an_aba_export_with_a_record_by_value() {
 (contract Point (struct [x:f32 y:f32]))
 @(export [c])
 (contract shift [Point f32] Point)
-(defn shift [point dx] (Point :x (+ (get point :x) dx) :y (get point :y)))
+(def shift (fn [point dx] (Point :x (+ (get point :x) dx) :y (get point :y))))
 "#,
     )
     .unwrap();
@@ -645,7 +645,7 @@ fn a_c_export_rejects_an_aba_only_type_at_its_contract() {
         r#"(use aba/def)
 @(export [c])
 (contract global-values [] Array<i32 3>)
-(defn global-values [] [1 2 3])
+(def global-values (fn [] [1 2 3]))
 "#,
     )
     .unwrap();
@@ -686,7 +686,7 @@ fn a_c_export_alias_reports_its_use_and_template() {
 (defannotation exported :on [function-contract] [] `[(export [c])])
 @exported
 (contract unsupported [] Array<i32 3>)
-(defn unsupported [] [1 2 3])
+(def unsupported (fn [] [1 2 3]))
 "#,
     );
     assert!(
@@ -726,7 +726,7 @@ fn a_contract_file_separates_foreign_exports_and_aba_visibility() {
     std::fs::write(&contracts, source).unwrap();
     std::fs::write(
         &body,
-        "(use aba/def) (defn foreign [] 1) (defn both [] 2) (defn aba-only [] 3)",
+        "(use aba/def) (def foreign (fn [] 1)) (def both (fn [] 2)) (def aba-only (fn [] 3))",
     )
     .unwrap();
     std::fs::write(&main, "(import ports) (ports/both) (ports/aba-only)").unwrap();
@@ -775,7 +775,7 @@ fn a_failed_header_install_leaves_the_previous_library_in_place() {
     let dir = folder("c-export-install");
     std::fs::write(
         dir.join("answer.aba"),
-        "(use aba/def)\n@(export [c])\n(contract answer [] i32)\n(defn answer [] 42)\n",
+        "(use aba/def)\n@(export [c])\n(contract answer [] i32)\n(def answer (fn [] 42))\n",
     )
     .unwrap();
     std::fs::create_dir(dir.join("answer.h")).unwrap();
@@ -866,7 +866,7 @@ fn c_header_supplies_an_imported_record_and_function_signature() {
 (contract Position (c-type))
 {C_POINT_MOVE}
 (contract moved [Position i64] Point)
-(defn moved [point delta] (unsafe (move-point point delta)))
+(def moved (fn [point delta] (unsafe (move-point point delta))))
 (println (show (get (moved (Point :x 3 :y 9) 5) :x)))"#,
             C_POINT_DEPENDENCY.replacen("point {", "point-alias {", 1)
         ),
@@ -894,7 +894,7 @@ fn two_modules_import_the_same_c_type_through_different_typedefs() {
 {C_POINT_MOVE}
 @public
 (contract moved [Point i64] i32)
-(defn moved [point delta] (get (unsafe (move-point point delta)) :x))"#
+(def moved (fn [point delta] (get (unsafe (move-point point delta)) :x)))"#
         ),
     )
     .unwrap();
@@ -1146,7 +1146,7 @@ fn imported_c_bit_fields_round_trip_without_truncating_writes() {
                 r#"(use aba/def)
 {imports}
 (contract too-wide [] u32)
-(defn too-wide [] 4)
+(def too-wide (fn [] 4))
 (var original (unsafe (flags-make)))
 (put! original :mode {expression})"#
             ),
@@ -1168,15 +1168,15 @@ fn imported_c_bit_fields_round_trip_without_truncating_writes() {
 {imports}
 (contract Observed (struct [flags:Flags]))
 (impl Drop Observed
-  (defn drop! [value]
+  (def drop! (fn [value]
     (println (show (unsafe (flags-code (get value :flags)))))
-    nil))
+    nil)))
 @(export [c])
 (contract checked-write [u32] Result<nil str>)
-(defn checked-write [mode]
+(def checked-write (fn [mode]
   (var value (Observed :flags (unsafe (flags-make))))
   (put! (get value :flags) :mode mode)
-  (Ok nil))"#
+  (Ok nil)))"#
         ),
     )
     .unwrap();
@@ -1236,19 +1236,19 @@ fn opaque_c_pointer_identity_and_owned_cleanup_cross_the_cli() {
 {imports}
 (contract Counter (struct [raw:RawCounter]))
 (impl Drop Counter
-  (defn drop! [counter]
+  (def drop! (fn [counter]
     (unsafe (raw-drop (get counter :raw)))
-    nil))
+    nil)))
 (contract open-counter [i32] Result<Counter str>)
-(defn open-counter [count]
+(def open-counter (fn [count]
   (def raw (unsafe (raw-create count)))
   (if (unsafe (raw-valid raw))
     (Ok (Counter :raw raw))
-    (Err "no counter")))
+    (Err "no counter"))))
 (contract value [i32] Result<i32 str>)
-(defn value [count]
+(def value (fn [count]
   (def counter (try (open-counter count)))
-  (Ok (unsafe (raw-value (get counter :raw)))))
+  (Ok (unsafe (raw-value (get counter :raw))))))
 (println (show (value 41)))
 (println (show (value -1)))
 (println (show (unsafe (raw-drops))))

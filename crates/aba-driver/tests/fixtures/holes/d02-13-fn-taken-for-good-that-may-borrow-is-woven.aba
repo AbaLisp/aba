@@ -4,8 +4,8 @@
 (contract Op (alias (fn [] i64)) "A fn.")
 (contract Task (struct [name:str run:Op]) "A task.")
 (contract spawn [own (fn [] nil)] nil "Weaves it.")
-(defn spawn [f] (weave f))
+(def spawn (fn [f] (weave f)))
 (contract main [] nil "Runs.")
-(defn main []
-  (println "x"))
+(def main (fn []
+  (println "x")))
 (main)

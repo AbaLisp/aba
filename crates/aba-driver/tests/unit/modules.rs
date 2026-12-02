@@ -60,10 +60,10 @@ fn failure(test: &str, files: &[(&str, &str)]) -> (Kind, String) {
 }
 
 const QUEUE: &str = r#"(use aba/def) (contract start [] Vector<i64> "Not shared.")
-(defn start [] [7])
+(def start (fn [] [7]))
 @public
 (contract new [] Vector<i64> "A queue.")
-(defn new [] (start))
+(def new (fn [] (start)))
 "#;
 
 #[test]
@@ -250,13 +250,13 @@ fn types_traits_and_impls_cross_modules() {
 (contract Direction (enum [North South]) "A way.")
 @public
 (trait Area "Has an area." (contract area [Self] f64 "Its area."))
-(impl Area Point (defn area [p] (* (get p :x) (get p :y))))
+(impl Area Point (def area (fn [p] (* (get p :x) (get p :y)))))
 "#;
     let main = r#"(import shapes)
 (println (show (shapes/area (shapes/Point :x 2.0 :y 3.0))))
 (println (show (== shapes/Direction/South shapes/Direction/South)))
 (contract Square (struct [side:f64]) "A square.")
-(impl shapes/Area Square (defn area [s] (get s :side)))
+(impl shapes/Area Square (def area (fn [s] (get s :side))))
 (println (show (shapes/area (Square :side 4.0))))"#;
     let files = [("shapes.aba", shapes), ("main.aba", main)];
     assert_eq!(printed("types", &files), ["6.0", "true", "4.0"]);
@@ -365,7 +365,7 @@ fn an_import_path_stays_inside_the_importing_folder() {
 }
 
 const AT: &str = r#"(use aba/def) (use aba/io) (contract at! [mut Vector<i64> usize] Ref<mut i64> "Item i, to change.")
-(defn at! [v i] (get v i))
+(def at! (fn [v i] (get v i)))
 (var v [1 2 3])
 (def r (at! v 0))
 "#;
@@ -408,13 +408,13 @@ fn shared_names(tag: &str) -> String {
         r#"(use aba/def)
 @public
 (contract join [str str] str "Joins two texts.")
-(defn join [a b] "{tag}")
+(def join (fn [a b] "{tag}"))
 @public
 (contract Pair (struct [left:i64]) "A pair.")
 (defmacro twice [x] `(do ,x "{tag}"))
 @public
 (contract only-{tag} [] str "A name no other module has.")
-(defn only-{tag} [] "{tag}")
+(def only-{tag} (fn [] "{tag}"))
 "#
     )
 }
@@ -505,11 +505,11 @@ fn a_name_of_your_own_hides_one_a_use_brings() {
 fn a_private_name_is_not_reached_by_its_full_path() {
     let secret = r#"(use aba/def)
 (contract hidden [] i64 "Private.")
-(defn hidden [] 41)
+(def hidden (fn [] 41))
 (contract Priv (struct [x:i64]) "A private type.")
 @public
 (contract open [] i64 "Public.")
-(defn open [] 1)"#;
+(def open (fn [] 1))"#;
     for main in [
         "(import modt/secret)\n(modt/secret/hidden)",
         "(import modt/secret)\n(def p (modt/secret/Priv :x 3))",
@@ -529,10 +529,10 @@ fn two_files_cannot_be_one_module() {
     // `dup` is ./dup.aba for main.aba and ./mc/dup.aba for mc/z.aba
     let dup = |n: i64| {
         format!(
-            "(use aba/def)\n@public\n(contract which [] i64 \"Which file.\")\n(defn which [] {n})"
+            "(use aba/def)\n@public\n(contract which [] i64 \"Which file.\")\n(def which (fn [] {n}))"
         )
     };
-    let z = "(use aba/def)\n(import dup)\n@public\n(contract inner [] i64 \"Its own dup.\")\n(defn inner [] (dup/which))";
+    let z = "(use aba/def)\n(import dup)\n@public\n(contract inner [] i64 \"Its own dup.\")\n(def inner (fn [] (dup/which)))";
     for main in [
         "(import mc/z)\n(import dup)\n(dup/which)",
         "(import dup)\n(import mc/z)\n(z/inner)",
@@ -554,8 +554,8 @@ fn two_files_cannot_be_one_module() {
 #[test]
 fn one_file_cannot_be_two_modules() {
     // mc/p.aba is `mc/p` for main.aba and `p` for mc/z.aba
-    let p = "(use aba/def)\n@public\n(contract one [] i64 \"One.\")\n(defn one [] 1)";
-    let z = "(use aba/def)\n(import p)\n@public\n(contract inner [] i64 \"Through p.\")\n(defn inner [] (p/one))";
+    let p = "(use aba/def)\n@public\n(contract one [] i64 \"One.\")\n(def one (fn [] 1))";
+    let z = "(use aba/def)\n(import p)\n@public\n(contract inner [] i64 \"Through p.\")\n(def inner (fn [] (p/one)))";
     let (kind, text) = failure(
         "two-names",
         &[

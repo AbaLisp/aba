@@ -1,11 +1,11 @@
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 (contract Tok<^s> (struct [text:Ref<^s str> n:i64]) "A word and a count.")
 (contract f [] nil "o is set to None while the arm's name still changes it.")
-(defn f []
+(def f (fn []
   (def a "a")
   (var o (Some (Tok :text a :n 1)))
   (match o
     (Some t) (do (set! o None) (put! t :n 5) (println (show (get t :n))))
     None nil)
-  (println (show o)))
+  (println (show o))))
 (f)

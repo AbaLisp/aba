@@ -1,9 +1,9 @@
 (use aba/def) (use aba/io) (use aba/flow) (use aba/compare)
 (contract f [] nil "A fn that changes a var is called by a dread's fn.")
-(defn f []
+(def f (fn []
   (var n 0)
   (def bump (fn [] (set! n (+ n 5)) nil))
   (def d (dread (fn [] (def a 10) (def b 20) (bump) (println (show [a b])) nil)))
   (resume d)
-  (println "resumed"))
+  (println "resumed")))
 (f)

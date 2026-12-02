@@ -15,12 +15,12 @@
 (contract Op (alias (fn [i64] i64)) "An op.")
 (contract Task (struct [name:str run:Op]) "A task with what it runs.")
 (contract move-all! [mut Vector<Task> mut Vector<Task>] nil "Moves every task over.")
-(defn move-all! [from to]
-  (loop (match (pop! from) (Some t) (push! to t) None (break))))
+(def move-all! (fn [from to]
+  (loop (match (pop! from) (Some t) (push! to t) None (break)))))
 (contract main [] nil "Runs.")
-(defn main []
+(def main (fn []
   (var a ![(Task :name "a" :run (fn [x:i64] (* x 2)))])
   (var b:Vector<Task> ![])
   (move-all! a b)
-  (println (show (len b))))
+  (println (show (len b)))))
 (main)

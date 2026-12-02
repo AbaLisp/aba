@@ -15,10 +15,10 @@
 (contract main [] nil "Runs.")
 (contract View<^a> (struct [text:Ref<^a str> n:i64]) "A look at a text.")
 (contract inner<^a> [Option<View<^a>>] Ref<View<^a>> "Inner.")
-(defn inner [o] (match o (Some v) v None (panic "n")))
-(defn main []
+(def inner (fn [o] (match o (Some v) v None (panic "n"))))
+(def main (fn []
   (def s "s")
   (var views [(View :text s :n 1)])
   (def r (inner (pop! views)))
-  (println (get r :text)))
+  (println (get r :text))))
 (main)
